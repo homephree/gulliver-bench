@@ -96,12 +96,13 @@ export function App() {
   }, [project?.directory, read]);
 
   // Opening a target: the bench says which views there are of it, and the first is where it starts.
+  // What is selected changes with the target, never before it: a thing is asked about only in the target it is in.
   const open = useCallback(async (target: string, select: string | null = null) => {
-    setChosen(select);
     try {
       const catalogue = catalogues[target] ?? await call<Views>("views", { target });
       setCatalogues(now => ({ ...now, [target]: catalogue }));
       setLook(now => now?.target === target ? now : { target, view: catalogue.views[0].name, set: {}, focus: null, shut: [] });
+      setChosen(select);
     } catch (e) { setProblem(String(e)); }
   }, [catalogues]);
 
