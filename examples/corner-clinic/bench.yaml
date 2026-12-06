@@ -1,0 +1,9 @@
+# The project file of Corner Clinic, the small invented project the bench is built and tested on (DESIGN.md §3, §10).
+# Paths are relative to this file.
+title: Corner Clinic
+about: >-
+  A small general practice that cannot see working people outside working hours, and what it might do about it.
+  Invented, and small on purpose: about two dozen things across the packages of PHASe's core.
+library: gulliver.yaml     # Gulliver's library file: what common is
+variants: variants         # shared variants, one folder each
+changes: changes           # each person's own changes, in a folder under their name

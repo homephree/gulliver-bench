@@ -57,6 +57,7 @@ about: One paragraph saying what this project is. It is shown when the project o
 library: gulliver.yaml     # Gulliver's library file: what common is
 variants: variants         # shared variants, one folder each
 changes: changes           # each person's own changes, in a folder under their name
+tests: tests               # common's regression tests
 legend: legend.yaml        # optional: the bands of the map, which also order the text story (§6.1)
 ```
 
@@ -366,7 +367,7 @@ tests are kept and the code is written again to this design.
 
 | from | what | lines | how |
 |---|---|---|---|
-| expert-core | `kernel.rs`: Gulliver linked in | 140 | as it is |
+| expert-core | `kernel.rs`: Gulliver linked in | 140 | reworked at B0: one standing workspace for each library, opened in the project's folder and never the program's working directory |
 | expert-core | `views.rs`: resolving the catalogue's views | 707 | as it is, plus grouping by package |
 | explorer-view | `graph/`: view data to ELK to SVG; `measure`, `theme`, `scene` | 1,100 | as it is, as `bench-view` |
 | expert-core | `compare.rs`: the difference of two variants, the matrix | 223 | as it is |
@@ -397,6 +398,29 @@ Each step ends with something a person can use, and is not begun until the owner
 | **B6 Text** | the text story by bands, streamed; editing into Markdown; links checked; "mentioned in" | a variant explained in a document that follows the model | the same model gives the same words; a link to something removed is reported |
 | **B7 Agent** | the MCP face: read all, write mine, the four functions; the digest and skills | Claude Code working on a variant beside the person | a write outside my changes is refused |
 | **B8 Out** | packaging for macOS, Windows and Linux; the guide read through whole; Northvale brought across | something to hand to a colleague | the guide test; the three builds |
+
+### What B0 built (2026-12-06)
+
+The frame: `bench-core`, the one program `gulliver-bench`, the page in `web/`, Corner Clinic, and `tools/check.sh`.
+
+- **The project file** is read and checked; a wrong one says which line and what a project file may say. The library file
+  must be called `gulliver.yaml`, since that is how Gulliver finds one.
+- **Six commands** in the one table: `project`, `library`, `contents`, `stamp`, `guide`, `commands`. `contents` gives a
+  schema's classes or a model's elements by package.
+- **Four ways in**, all through `Bench::call` with the person as an argument: the window, `call`, `mcp`, and `serve` (the page
+  in a browser on this machine, for development). One thread owns the project and what Gulliver has loaded.
+- **The window** opens the project it is given, else the one the folder is in, else the last one; *Open…* asks for a file. The
+  last project is the one thing it keeps outside a project, in the program's settings folder.
+- **The page** shows the library by package in a list and laid out beside it, the project's first page, and the guide.
+- **Corner Clinic**: 25 things in five of PHASe core's packages, with three regression tests that pass.
+- **The guide** has five topics; a test fails for a command it does not mention.
+- **Checked** by 15 tests and `tools/check.sh`: the two-places test (nothing writes yet, so it proves the harness), the same
+  command giving the same answer from `call`, `mcp` and the page's bridge, a broken file left out and reported, the library
+  following the files. The page was looked at in a browser. The real window was started on Corner Clinic and its page was seen
+  to ask for and be given every command; it was not looked at by eye, and *Open…* was not tried.
+
+Left for later steps: nothing here draws a picture or selects a thing (B1); `mcp` offers every command because none writes yet,
+and the limit by path comes with the commands that write (B2, B7); packaging and an application icon of its own (B8).
 
 ## 13. Decisions
 

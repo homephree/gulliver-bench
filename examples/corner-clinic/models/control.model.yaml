@@ -1,0 +1,9 @@
+# Corner Clinic, package Control: who decides, who answers for what, and what could go wrong. INVENTED.
+id: corner-clinic
+schemas:
+  - default:@phase
+
+elements:
+  - {id: owner-practice-manager, type: Owner, properties: {name: ["Practice manager"]}}
+  - {id: dec-evening-opening, type: Decision, properties: {name: ["Whether and how to open in the evening"], date: ["2027-03"]}, references: {decidesOn: [opt-two-evenings, opt-saturday], ownedBy: [owner-practice-manager]}}
+  - {id: risk-rota, type: Risk, properties: {name: ["Too few staff volunteer for the evening rota"], likelihood: ["Medium"], impact: ["High"]}, references: {threatens: [opt-two-evenings], ownedBy: [owner-practice-manager]}}

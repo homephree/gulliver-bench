@@ -3,10 +3,25 @@
 One desktop program for working on [Gulliver](../gulliver) schemas and models: look at them as pictures and as text, change them
 in variants, compare and share those variants, and let an agent help within your own changes.
 
-**Nothing is built yet.** This repository starts clean from a design:
+**The first step is built**: the frame. The program opens a project and lists its library by package, from its window, from
+the command line and to an agent. Pictures, variants and the rest follow, a step at a time.
 
-- [DESIGN.md](DESIGN.md): the design to work through. §12 is the order of building; §13 is what the owner decided.
+- [DESIGN.md](DESIGN.md): the design. §12 is the order of building and what is built; §13 is what the owner decided.
 - [docs/PROPOSAL.md](docs/PROPOSAL.md): the owner's proposal it is worked out from, as written.
+
+## Run it
+
+Needs Rust 1.97 or later, Node 20 or later, and two checkouts beside this one: Gulliver (`../gulliver`) and PHASe (`../phase`).
+
+```bash
+tools/build-web.sh                                          # the page, into web/dist: first, and after changing web/
+cargo build
+target/debug/gulliver-bench examples/corner-clinic          # the window, on the small demo project
+target/debug/gulliver-bench help                            # the other ways in, and every command
+tools/check.sh                                              # everything that must hold
+```
+
+The guide is in the program, behind **?**. Its topics are the files in `crates/bench-core/guide/`.
 
 It follows two earlier programs, which stay where they are and are drawn on step by step (DESIGN.md §11):
 

@@ -1,0 +1,15 @@
+# Corner Clinic, package Operations: what runs day to day. INVENTED.
+id: corner-clinic
+schemas:
+  - default:@phase
+
+elements:
+  - {id: svc-day-surgery, type: Service, properties: {name: ["Daytime surgery"], description: ["Weekdays, half past eight to six."]}, references: {serves: [pop-working-adults, pop-carers], realisedBy: [sys-appointments, sys-patient-record], ownedBy: [owner-practice-manager]}}
+  - {id: svc-prescriptions, type: Service, properties: {name: ["Repeat prescriptions"], description: ["Ordered online or by phone and sent to a pharmacy."]}, references: {serves: [pop-working-adults], addresses: [need-repeat-prescription], realisedBy: [sys-patient-record]}}
+  - {id: proc-book-by-phone, type: Process, properties: {name: ["Booking by phone at eight in the morning"], description: ["The day's appointments are usually gone by twenty past eight."]}, references: {implements: [svc-day-surgery], performedBy: [staff-reception]}}
+  - {id: proc-consult, type: Process, properties: {name: ["Consultation"]}, references: {implements: [svc-day-surgery], performedBy: [staff-gps, staff-nurses]}}
+  - {id: sys-appointments, type: System, properties: {name: ["Appointment book"]}, references: {operatedBy: [staff-reception]}}
+  - {id: sys-patient-record, type: System, properties: {name: ["Patient record"]}, references: {operatedBy: [staff-gps, staff-nurses]}}
+  - {id: staff-gps, type: Staff, properties: {name: ["General practitioners"], description: ["Four partners and two salaried doctors."]}}
+  - {id: staff-nurses, type: Staff, properties: {name: ["Practice nurses"]}}
+  - {id: staff-reception, type: Staff, properties: {name: ["Reception team"]}}

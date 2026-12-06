@@ -11,7 +11,19 @@ Gulliver itself is a sibling checkout at `../gulliver` and is used unchanged.
 
 ## Where the build stands (2026-12-06)
 
-Nothing is built. The design is written and waits for the owner to read it and to answer §13.
+**B0, the frame, is built** (DESIGN.md §12, "What B0 built"): `crates/bench-core` (the project file, Gulliver linked in, the
+library by package, the one table of commands, the guide, the agent's face), `crates/gulliver-bench` (the one program: the
+window, `call`, `mcp`, `serve`), the page in `web/`, and Corner Clinic in `examples/`. B1 to B8 are not begun.
+
+## Run and check
+
+```bash
+tools/check.sh                                              # the page, the program with no warnings, every test, Corner Clinic by Gulliver
+tools/build-web.sh && cargo build -j 4                      # after changing web/, build the page before the program
+target/debug/gulliver-bench examples/corner-clinic          # the window
+target/debug/gulliver-bench serve examples/corner-clinic    # the same page at http://127.0.0.1:8796, for looking at it in a browser
+target/debug/gulliver-bench call library --project examples/corner-clinic
+```
 
 ## Working rules
 

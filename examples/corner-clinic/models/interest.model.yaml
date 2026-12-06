@@ -1,0 +1,10 @@
+# Corner Clinic, package Interest: who the clinic is for and what they need. INVENTED.
+id: corner-clinic
+schemas:
+  - default:@phase
+
+elements:
+  - {id: pop-working-adults, type: Population, properties: {name: ["Working-age adults registered at the clinic"], description: ["About 4,200 of the clinic's 7,500 patients."]}, references: {needs: [need-out-of-hours, need-repeat-prescription]}}
+  - {id: pop-carers, type: Population, properties: {name: ["People who care for a relative"], description: ["About 600 patients; most cannot leave the person they care for during the day."]}, references: {needs: [need-out-of-hours]}}
+  - {id: need-out-of-hours, type: Need, properties: {name: ["An appointment outside working hours"]}}
+  - {id: need-repeat-prescription, type: Need, properties: {name: ["A repeat prescription without a visit"]}}

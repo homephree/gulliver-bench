@@ -1,0 +1,157 @@
+//! Gulliver Bench, the one program (DESIGN.md §8). With no word after its name it is the window; with `call`, `mcp`
+//! or `serve` it is the same commands without one. Every way in ends at `Bench::call`, with who is asking.
+//!
+//! Who is asking is settled here, by the program, and handed to every call: `--as NAME`, else the name this machine
+//! knows the person by. No command works that out for itself.
+
+mod serve;
+
+use bench_core::{Bench, commands, project};
+use serde_json::Value;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use tauri::Manager;
+use tauri_plugin_dialog::DialogExt;
+
+const HELP: &str = "Gulliver Bench: schemas and models, looked at and changed in variants.
+
+  gulliver-bench                          the window, on the project this folder is in, or the last one opened
+  gulliver-bench path/to/bench.yaml       the window, on that project
+  gulliver-bench call NAME [ARGUMENTS]    one command, answered as JSON; ARGUMENTS is a JSON object
+  gulliver-bench mcp [bench.yaml]         the commands as tools for an agent, on standard input and output
+  gulliver-bench serve [bench.yaml]       the window's page in a browser on this machine, for development
+  gulliver-bench help                     this
+
+  --project FILE   the project file, or the folder it is in (for call; mcp and serve take it as their first word too)
+  --as NAME        who is asking: their changes are kept in a folder under this name
+  --port N         where serve listens on this machine (8796)
+";
+
+/// The word after a flag.
+fn value(args: &[String], name: &str) -> Option<String> {
+    args.iter().position(|arg| arg == name).and_then(|at| args.get(at + 1)).cloned()
+}
+
+/// Who is asking: `--as`, else this machine's name for them, made fit to be a folder's name.
+fn who(args: &[String]) -> Result<String, String> {
+    if let Some(name) = value(args, "--as") {
+        return project::person(&name).map(str::to_string);
+    }
+    let found = std::env::var("USER").or_else(|_| std::env::var("USERNAME")).unwrap_or_default();
+    let fit: String = found.trim().chars().map(|c| if c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.') { c } else { '-' }).collect();
+    let fit = fit.trim_start_matches('.').to_string();
+    Ok(if fit.is_empty() { "me".to_string() } else { fit })
+}
+
+/// The project file of the folder the program was started in, or of a folder above it.
+fn around() -> Option<PathBuf> {
+    let here = std::env::current_dir().ok()?;
+    here.ancestors().map(|folder| folder.join(project::PROJECT_FILE)).find(|file| file.is_file())
+}
+
+/// The project a headless form is asked for: named first, or by `--project`, or the one around.
+fn named(args: &[String], first: bool) -> Result<PathBuf, String> {
+    let positional = if first { args.first().filter(|word| !word.starts_with("--")).cloned() } else { None };
+    positional.or_else(|| value(args, "--project")).map(PathBuf::from).or_else(around).ok_or_else(|| format!("no project was named, and this folder is not in one.\n\n{HELP}"))
+}
+
+fn call(args: &[String]) -> Result<(), String> {
+    let Some(name) = args.first() else {
+        return Err(format!("call needs a command's name. The commands:\n{}", commands::listed()));
+    };
+    let arguments: Value = match args.get(1).filter(|word| !word.starts_with("--")) {
+        Some(text) => serde_json::from_str(text).map_err(|e| format!("the arguments are not JSON ({e}). Write them as an object: '{{\"target\": \"model:@id\"}}'"))?,
+        None => Value::Null,
+    };
+    let bench = Bench::open(&named(args, false)?)?;
+    let answer = bench.call(&who(args)?, name, &arguments)?;
+    println!("{}", serde_json::to_string_pretty(&answer).map_err(|e| e.to_string())?);
+    Ok(())
+}
+
+/// What the window holds: the open project, if there is one, and who is at it.
+struct Window {
+    bench: Mutex<Option<Arc<Bench>>>,
+    person: String,
+}
+
+/// Any row of the bench's command table, for the person at the window.
+#[tauri::command(async)]
+fn call_command(window: tauri::State<Window>, name: String, arguments: Value) -> Result<Value, String> {
+    let bench = window.bench.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let Some(bench) = bench else {
+        return Err("no project is open".into());
+    };
+    let started = std::time::Instant::now();
+    let answer = bench.call(&window.person, &name, &arguments);
+    // What the window asked for, on standard error: a way to see it working from where it was started.
+    if name != "stamp" {
+        eprintln!("{name}: {} in {:.0?}", if answer.is_ok() { "answered" } else { "refused" }, started.elapsed());
+    }
+    answer
+}
+
+/// Where the window keeps the one thing it remembers: the project it had open last.
+fn remembered(app: &tauri::AppHandle) -> Option<PathBuf> {
+    app.path().app_config_dir().ok().map(|folder| folder.join("last-project"))
+}
+
+fn open(app: &tauri::AppHandle, file: &Path) -> Result<(), String> {
+    let bench = Bench::open(file)?;
+    *app.state::<Window>().bench.lock().unwrap_or_else(|e| e.into_inner()) = Some(Arc::new(bench));
+    if let (Some(note), Ok(whole)) = (remembered(app), file.canonicalize()) {
+        let _ = note.parent().map(std::fs::create_dir_all);
+        let _ = std::fs::write(note, whole.display().to_string());
+    }
+    Ok(())
+}
+
+/// Asks the person for a project file and opens it. `false` if they chose none.
+#[tauri::command]
+async fn choose_project(app: tauri::AppHandle) -> Result<bool, String> {
+    let Some(picked) = app.dialog().file().set_title("Open a project file").add_filter("Project file (bench.yaml)", &["yaml", "yml"]).blocking_pick_file() else {
+        return Ok(false);
+    };
+    let file = picked.into_path().map_err(|e| e.to_string())?;
+    open(&app, &file).map(|()| true)
+}
+
+fn window(args: &[String]) -> Result<(), String> {
+    let person = who(args)?;
+    let asked = args.first().filter(|word| !word.starts_with("--")).map(PathBuf::from);
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .manage(Window { bench: Mutex::new(None), person })
+        .setup(move |app| {
+            // What was asked for; else the project this folder is in; else the one open last time.
+            let last = || remembered(app.handle()).and_then(|note| std::fs::read_to_string(note).ok()).map(|text| PathBuf::from(text.trim())).filter(|file| file.is_file());
+            if let Some(file) = asked.clone().or_else(around).or_else(last)
+                && let Err(problem) = open(app.handle(), &file)
+            {
+                eprintln!("{problem}");
+            }
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![call_command, choose_project])
+        .run(tauri::generate_context!())
+        .map_err(|e| format!("the window could not be opened: {e}"))
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let rest = args.get(1..).unwrap_or_default();
+    let outcome = match args.first().map(String::as_str) {
+        Some("help" | "--help" | "-h") => {
+            println!("{HELP}\nThe commands:\n{}", commands::listed());
+            Ok(())
+        }
+        Some("call") => call(rest),
+        Some("mcp") => named(rest, true).and_then(|file| Bench::open(&file)).and_then(|bench| bench_core::mcp::serve(&bench, &who(rest)?)),
+        Some("serve") => named(rest, true).and_then(|file| Bench::open(&file)).and_then(|bench| serve::serve(&bench, &who(rest)?, value(rest, "--port").and_then(|port| port.parse().ok()).unwrap_or(8796))),
+        _ => window(&args),
+    };
+    if let Err(problem) = outcome {
+        eprintln!("{problem}");
+        std::process::exit(1);
+    }
+}

@@ -1,0 +1,17 @@
+[package]
+name = "gulliver-bench"
+description = "Gulliver Bench, the one program: its window (a Tauri shell), and the same commands from the command line, to an agent, and to a browser on this machine."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+bench-core = { path = "../bench-core" }
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+serde_json.workspace = true

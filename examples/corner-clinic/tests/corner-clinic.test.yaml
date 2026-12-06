@@ -1,0 +1,28 @@
+# Common's regression tests for Corner Clinic (DESIGN.md §4.8): what the agreed model must say. A variant that means to change
+# one of these answers changes the test with it, and that is shown when the variant is adopted.
+#   gulliver test @corner-clinic --tests tests/corner-clinic.test.yaml
+id: corner-clinic
+tests:
+  - id: model-is-sound
+    check: true
+    expect: {accepted: true}
+
+  - id: needs-no-service-meets
+    description: "The need the whole project is about: nothing the clinic runs today meets it."
+    query: |
+      SELECT ?name WHERE {
+        ?need a default:Need ; default:name ?name .
+        FILTER NOT EXISTS { ?service a default:Service ; default:addresses ?need }
+      } ORDER BY ?name
+    expect:
+      rows:
+        - ["An appointment outside working hours"]
+
+  - id: every-option-has-a-cost
+    query: |
+      SELECT ?name WHERE {
+        ?option a default:Option ; default:name ?name .
+        FILTER NOT EXISTS { ?option default:incurs ?cost }
+      }
+    expect:
+      rows: []

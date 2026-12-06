@@ -1,0 +1,12 @@
+# Corner Clinic, package Planning and Investment: the options, and what each costs and gives. INVENTED.
+id: corner-clinic
+schemas:
+  - default:@phase
+
+elements:
+  - {id: opt-two-evenings, type: Option, properties: {name: ["Two evenings a week, staffed by rota"], status: ["Preferred"]}, references: {incurs: [cost-evening-staff], yields: [ben-fewer-missed], limitedBy: [con-lease]}}
+  - {id: opt-saturday, type: Option, properties: {name: ["Saturday mornings"], status: ["Considered"]}, references: {incurs: [cost-saturday-staff]}}
+  - {id: cost-evening-staff, type: Cost, properties: {name: ["Evening staffing"], amount: ["38000"], description: ["A doctor, a nurse and a receptionist for two evenings a week, for a year."]}}
+  - {id: cost-saturday-staff, type: Cost, properties: {name: ["Saturday staffing"], amount: ["31000"]}}
+  - {id: ben-fewer-missed, type: Benefit, properties: {name: ["Fewer missed appointments"], amount: ["9000"], description: ["People book a time they can keep."]}}
+  - {id: con-lease, type: Constraint, properties: {name: ["The building's lease allows opening until eight"]}}

@@ -1,0 +1,9 @@
+# Corner Clinic, package Policy: what is wrong and what is meant to be done about it. INVENTED.
+id: corner-clinic
+schemas:
+  - default:@phase
+
+elements:
+  - {id: prob-no-evening, type: Problem, properties: {name: ["Nobody who works nine to five can be seen without taking time off"]}}
+  - {id: obj-seen-within-a-week, type: Objective, properties: {name: ["Anyone registered can be seen within a week without missing work"]}, references: {addresses: [need-out-of-hours]}}
+  - {id: int-evening-opening, type: Intervention, properties: {name: ["Open in the evening"], description: ["Not yet decided how; see the options."]}, references: {achieves: [obj-seen-within-a-week], remediates: [prob-no-evening]}}

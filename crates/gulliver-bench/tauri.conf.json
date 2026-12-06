@@ -1,0 +1,13 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Gulliver Bench",
+  "version": "0.0.1",
+  "identifier": "tech.humphries.gulliver-bench",
+  "build": { "frontendDist": "../../web/dist" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [{ "title": "Gulliver Bench", "width": 1400, "height": 900 }],
+    "security": { "csp": null }
+  },
+  "bundle": { "active": false }
+}
