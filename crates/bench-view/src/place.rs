@@ -166,29 +166,6 @@ fn routes(node: &Value, at: &HashMap<String, Box4>, out: &mut HashMap<String, Ro
     }
 }
 
-/// A placed ELK graph as absolute places: every node's box (x, y, width, height) and every edge's
-/// route, by id. For a caller that composed its own ELK graph and draws its own shapes.
-pub fn absolute(
-    placed: &Value,
-) -> (
-    HashMap<String, (f64, f64, f64, f64)>,
-    HashMap<String, Vec<(f64, f64)>>,
-) {
-    let mut at = HashMap::new();
-    boxes(placed, 0.0, 0.0, &mut at);
-    let mut found = HashMap::new();
-    routes(placed, &at, &mut found);
-    (
-        at.into_iter()
-            .map(|(id, b)| (id, (b.x, b.y, b.width, b.height)))
-            .collect(),
-        found
-            .into_iter()
-            .map(|(id, (points, _))| (id, points))
-            .collect(),
-    )
-}
-
 fn shapes(
     node: &Node,
     at: &HashMap<String, Box4>,

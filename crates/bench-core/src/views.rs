@@ -815,12 +815,17 @@ const COUNT_ELEMENTS: &str =
 const COUNT_VALUES: &str = "SELECT ?p (COUNT(*) AS ?n) WHERE { ?e ?p ?o . FILTER(?p != rdf:type) \
     FILTER EXISTS { ?e a ?t . ?t a rdfs:Class } } GROUP BY ?p";
 
+/// How much of a schema the models written in it use.
+struct Usage {
+    /// How many elements there are of each class, by the class's id.
+    classes: BTreeMap<String, usize>,
+    /// How many values there are of each property, by the property's short name.
+    properties: BTreeMap<String, usize>,
+}
+
 /// How many elements of each class, and values of each property, the models written in a schema
 /// hold.
-fn usage(
-    kernel: &mut Kernel,
-    schema_id: &str,
-) -> Result<(BTreeMap<String, usize>, BTreeMap<String, usize>), String> {
+fn usage(kernel: &mut Kernel, schema_id: &str) -> Result<Usage, String> {
     let listing = kernel.listing()?;
     let models: Vec<String> = listing["ids"]
         .as_array()
@@ -834,8 +839,8 @@ fn usage(
         })
         .filter_map(|m| m["id"].as_str().map(str::to_string))
         .collect();
-    let (mut classes, mut properties): (BTreeMap<String, usize>, BTreeMap<String, usize>) =
-        (BTreeMap::new(), BTreeMap::new());
+    let mut classes: BTreeMap<String, usize> = BTreeMap::new();
+    let mut properties: BTreeMap<String, usize> = BTreeMap::new();
     let counted = |row: &[Option<String>]| {
         Some((
             row.first()?.clone()?,
@@ -864,7 +869,10 @@ fn usage(
             *properties.entry(short(&property).to_string()).or_default() += count;
         }
     }
-    Ok((classes, properties))
+    Ok(Usage {
+        classes,
+        properties,
+    })
 }
 
 /// The things at the top once every grouping is taken away. A thing keeps the things nested in it.
@@ -1239,8 +1247,8 @@ pub fn draw(project: &Project, kernel: &mut Kernel, ask: &Ask) -> Result<Drawn, 
             )?
         }
         "usage" => {
-            let (classes, properties) = usage(kernel, id)?;
-            used(all, &classes, &properties)
+            let usage = usage(kernel, id)?;
+            used(all, &usage.classes, &usage.properties)
         }
         "flow" => all,
         "map" => {
