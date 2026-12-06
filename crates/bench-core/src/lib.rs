@@ -1,13 +1,17 @@
 //! Gulliver Bench's core (DESIGN.md §8). Everything that knows anything is here: the project file, the library read
-//! through Gulliver, the one table of commands, the guide, and the agent's face. The window, the command line and
+//! through Gulliver, the views and what a selected thing says, the one table of commands, the guide, and the agent's
+//! face. The window, the command line and
 //! the agent all reach it the same way: `Bench::call`, with who is asking, a command's name and its arguments.
 
 pub mod commands;
 pub mod guide;
 mod kernel;
+pub mod legend;
 pub mod library;
 pub mod mcp;
 pub mod project;
+pub mod thing;
+pub mod views;
 
 use serde_json::Value;
 use std::path::Path;

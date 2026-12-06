@@ -1,0 +1,76 @@
+---
+title: Views
+about: Looking at a schema or a model as a picture: which views there are, grouping by package, and moving around.
+---
+
+# Views
+
+Choose a schema or a model in the list on the left and the bench draws it. The bar above the picture says which
+**view** it is and lets you choose another.
+
+## The views of a schema
+
+| view | shows |
+|---|---|
+| Class map | classes as boxes with their properties, and the links between them |
+| Inheritance | which class is a kind of which |
+| Around a class | one class, what it refers to and what refers to it |
+| Usage | each class with how many elements the models hold of it; what nothing uses is drawn pale |
+| Overview | every class as a tile, to find a way into something large |
+| Matrix | which class refers to which, as a grid |
+
+## The views of a model
+
+| view | shows |
+|---|---|
+| Flow | elements along the direction of their links |
+| Map | elements in bands, top to bottom: see *The map* |
+| Containment | elements nested by one link that you choose: what the link joins is drawn one inside the other |
+| Neighbourhood | one element and what is linked to it, a step at a time |
+| Trace | every path from one element to another, or everything downstream of one |
+| Overview | every element as a tile |
+| Matrix | how many links run from elements of one class to elements of another, as a grid |
+
+*Around a class*, *Neighbourhood* and *Trace* start from one thing. Select it first, then choose the view; or select it
+and press **Look around it** in the properties pane.
+
+## By package
+
+**Group by** puts things in containers: by **package**, by **class** (a model's elements), or not at all. A model's
+elements sit in the package of their class, as in the list on the left. Things whose class has no package are drawn
+under *No package*.
+
+Double-click a container to draw it **shut**, as one box that says how many things it holds; its links become the
+box's. Double-click again to open it. **Shut all** and **Open all** do every container at once. In a large model,
+shut everything and open the one package you are reading.
+
+## What else can be set
+
+- **Colour by**: by package or class, or by **the file that says it**, which shows how a model is spread across its
+  files. The foot of the picture says what each colour means.
+- **Properties**, **Links**, **Extends**, **Link names**: what is drawn in and between the boxes.
+- **Layout** and **Direction**: how the picture is arranged. *Layered* follows the links; *Packed* ignores them and
+  saves room.
+- **Reach**: how many links out a view that starts from one thing goes.
+- **Nest by** (Containment) and **To** (Trace) offer what is in the model you are looking at.
+
+Each view starts with what suits it. What you set stays until you choose another view.
+
+## Moving around
+
+Drag the ground to move the picture. Scroll to make it larger or smaller about the pointer. **Fit** brings it all back
+into the pane.
+
+The picture follows the files: when a file of the library changes, the bench draws the picture again and leaves it
+where you put it.
+
+## From the command line
+
+`views` lists the views of a target with everything that can be set. `view` draws one, and answers with the picture
+as SVG. `gulliver-bench render` writes the SVG out:
+
+```
+gulliver-bench call views '{"target": "model:@corner-clinic"}'
+gulliver-bench render model:@corner-clinic map --out map.svg
+gulliver-bench render schema:@phase around '{"focus": "Service", "depth": 2}' > around-service.svg
+```

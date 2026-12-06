@@ -1,0 +1,18 @@
+# The bands of Corner Clinic's map, top to bottom: from the people to what serves them.
+# A class sits in the first band that lists it; a class no band lists is left off the map.
+title: Corner Clinic, from the people to what serves them
+name: name
+abreast: 5
+bands:
+  - title: People
+    classes: [Population]
+  - title: What they need
+    classes: [Need, Problem]
+  - title: What is aimed for and proposed
+    classes: [Objective, Intervention, Option]
+  - title: Services
+    classes: [Service]
+  - title: Who does the work, and how
+    classes: [Process, Staff]
+  - title: Systems
+    classes: [System]

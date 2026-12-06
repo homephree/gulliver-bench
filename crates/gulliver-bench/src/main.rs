@@ -1,5 +1,5 @@
-//! Gulliver Bench, the one program (DESIGN.md §8). With no word after its name it is the window; with `call`, `mcp`
-//! or `serve` it is the same commands without one. Every way in ends at `Bench::call`, with who is asking.
+//! Gulliver Bench, the one program (DESIGN.md §8). With no word after its name it is the window; with `call`,
+//! `render`, `mcp` or `serve` it is the same commands without one. Every way in ends at `Bench::call`, with who is asking.
 //!
 //! Who is asking is settled here, by the program, and handed to every call: `--as NAME`, else the name this machine
 //! knows the person by. No command works that out for itself.
@@ -18,11 +18,14 @@ const HELP: &str = "Gulliver Bench: schemas and models, looked at and changed in
   gulliver-bench                          the window, on the project this folder is in, or the last one opened
   gulliver-bench path/to/bench.yaml       the window, on that project
   gulliver-bench call NAME [ARGUMENTS]    one command, answered as JSON; ARGUMENTS is a JSON object
+  gulliver-bench render TARGET [VIEW] [ARGUMENTS]
+                                          a view as SVG, on standard output, or into the file --out names
   gulliver-bench mcp [bench.yaml]         the commands as tools for an agent, on standard input and output
   gulliver-bench serve [bench.yaml]       the window's page in a browser on this machine, for development
   gulliver-bench help                     this
 
-  --project FILE   the project file, or the folder it is in (for call; mcp and serve take it as their first word too)
+  --project FILE   the project file, or the folder it is in (for call and render; mcp and serve take it as their first word too)
+  --out FILE       where render writes the picture
   --as NAME        who is asking: their changes are kept in a folder under this name
   --port N         where serve listens on this machine (8796)
 ";
@@ -67,6 +70,45 @@ fn call(args: &[String]) -> Result<(), String> {
     let answer = bench.call(&who(args)?, name, &arguments)?;
     println!("{}", serde_json::to_string_pretty(&answer).map_err(|e| e.to_string())?);
     Ok(())
+}
+
+/// A view as SVG: `render TARGET [VIEW] [ARGUMENTS]`. It is the `view` command, with the picture taken out of its
+/// answer and written where the person says.
+fn render(args: &[String]) -> Result<(), String> {
+    // The words that are not flags or what a flag takes.
+    let mut words = Vec::new();
+    let mut at = 0;
+    while let Some(word) = args.get(at) {
+        if word.starts_with("--") {
+            at += 2;
+        } else {
+            words.push(word.as_str());
+            at += 1;
+        }
+    }
+    let Some(target) = words.first() else {
+        return Err("render needs a target: a schema or a model, as `schema:@id` or `model:@id`. Then, if you like, a view's name and its arguments.\n\n  gulliver-bench render model:@corner-clinic flow --out flow.svg".into());
+    };
+    let mut arguments = match words.iter().skip(1).find(|word| word.starts_with('{')) {
+        Some(text) => serde_json::from_str(text).map_err(|e| format!("the arguments are not JSON ({e}). Write them as an object: '{{\"focus\": \"Service\"}}'"))?,
+        None => serde_json::json!({}),
+    };
+    arguments["target"] = Value::from(*target);
+    if let Some(view) = words.iter().skip(1).find(|word| !word.starts_with('{')) {
+        arguments["view"] = Value::from(*view);
+    }
+    let bench = Bench::open(&named(args, false)?)?;
+    let answer = bench.call(&who(args)?, "view", &arguments)?;
+    let Some(svg) = answer["svg"].as_str() else {
+        return Err(format!("{} is a grid, not a picture, and has no SVG. `gulliver-bench call view` answers it as rows and columns.", answer["title"].as_str().unwrap_or("this view")));
+    };
+    match value(args, "--out") {
+        Some(file) => std::fs::write(&file, svg).map_err(|e| format!("{file} could not be written: {e}")),
+        None => {
+            print!("{svg}");
+            Ok(())
+        }
+    }
 }
 
 /// What the window holds: the open project, if there is one, and who is at it.
@@ -146,6 +188,7 @@ fn main() {
             Ok(())
         }
         Some("call") => call(rest),
+        Some("render") => render(rest),
         Some("mcp") => named(rest, true).and_then(|file| Bench::open(&file)).and_then(|bench| bench_core::mcp::serve(&bench, &who(rest)?)),
         Some("serve") => named(rest, true).and_then(|file| Bench::open(&file)).and_then(|bench| serve::serve(&bench, &who(rest)?, value(rest, "--port").and_then(|port| port.parse().ok()).unwrap_or(8796))),
         _ => window(&args),

@@ -9,7 +9,7 @@ macro_rules! topics {
 }
 
 /// The program's topics, in reading order.
-pub const TOPICS: &[(&str, &str)] = topics!["what-this-is", "opening-a-project", "the-library-and-packages", "where-files-go", "the-command-line"];
+pub const TOPICS: &[(&str, &str)] = topics!["what-this-is", "opening-a-project", "the-library-and-packages", "views", "the-map", "selecting", "where-files-go", "the-command-line"];
 
 struct Topic {
     name: String,

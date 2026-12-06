@@ -17,17 +17,20 @@ What everyone on a project works from is called **common**. The bench never edit
 
 ## So far
 
-This is the first step of the build. The bench can:
+This is the second step of the build. The bench can:
 
 - open a project file;
 - list the library: every schema and model, the files that make each up, and its things **by package**;
+- draw a schema or a model as a **picture**, in any of the views, grouped by package;
+- show what a **selected** thing is: its properties, which file says each, and its links, each a click away;
 - show where the project's files are;
 - answer the same commands from the window, from the command line and to an agent.
 
-Pictures, the properties pane, variants, sharing, comparing and the text story come in the steps after.
+Variants, changing things, sharing, comparing and the text story come in the steps after.
 
 ## First
 
 1. Open a project: see *Opening a project*.
-2. On the left, open a model to see its packages and what is in each: see *The library and packages*.
-3. Read *Where files go* to see what the project holds.
+2. On the left, choose a model. It is drawn by package: see *Views*.
+3. Click a box and read the pane on the right: see *Selecting and the properties pane*.
+4. Read *Where files go* to see what the project holds.

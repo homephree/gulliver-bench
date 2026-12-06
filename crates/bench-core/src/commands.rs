@@ -6,7 +6,7 @@
 
 use crate::kernel::Kernel;
 use crate::project::{self, Project};
-use crate::{guide, library};
+use crate::{guide, library, thing, views};
 use serde_json::{Value, json};
 use std::path::Path;
 
@@ -52,6 +52,35 @@ pub const COMMANDS: &[Command] = &[
     Command { name: "project", about: "The open project: its title, what it is about, where its files are, and whose changes these are.", takes: &[], run: about_project },
     Command { name: "library", about: "What is on the library: every schema and model with the files that make it up, common's tests, and any file that could not be read.", takes: &[], run: |desk, _| library::listed(&desk.project, &desk.common) },
     Command { name: "contents", about: "One schema's classes, or one model's elements, grouped by package.", takes: &[TARGET], run: |desk, ask| library::contents(&mut desk.common, ask.text("target").unwrap_or_default()) },
+    Command { name: "views", about: "The views there are of a schema or a model: what each shows, and what a person can set about it.", takes: &[TARGET], run: |_, ask| views::catalogue(ask.text("target").unwrap_or_default()) },
+    Command {
+        name: "view",
+        about: "One view of a schema or a model, as a picture (SVG, laid out) with what its colours mean, or, for the matrix, as a grid.",
+        takes: &[
+            TARGET,
+            ("view", false, "Which view, as `views` names them. Without one, the first: the class map of a schema, the flow of a model."),
+            ("focus", false, "The thing the view starts from, for a view that starts from one: its id in full, the last part of its id, or its name."),
+            ("to", false, "Trace: where the paths end. Without it, everything downstream of `focus`."),
+            ("depth", false, "Around a class, neighbourhood: how many links out from `focus`. 1 if not said."),
+            ("group", false, "`package`, `class` (a model's elements) or `` for no grouping. Each view starts where `views` says."),
+            ("nest", false, "Containment: the name of the link to nest by."),
+            ("colour", false, "`file` colours each thing by the file that says it. Without it, by package or class."),
+            ("shut", false, "A list of the ids of containers to draw shut, as one box each. The answer's `containers` lists what can be."),
+            ("properties", false, "true or false: each box lists its properties."),
+            ("links", false, "true or false: the links are drawn."),
+            ("extends", false, "true or false: a schema's `extends` are drawn."),
+            ("names", false, "true or false: each link says its name."),
+            ("layout", false, "`layered`, `mrtree`, `rectpacking`, `stress` or `force`."),
+            ("direction", false, "`RIGHT` or `DOWN`."),
+        ],
+        run: |desk, ask| views::view(&desk.project, &mut desk.common, ask.arguments),
+    },
+    Command {
+        name: "thing",
+        about: "One class or element: what it is, its properties with the file that says each, and its links out and in.",
+        takes: &[TARGET, ("id", true, "The thing: its id in full, the last part of its id, or its name. `contents` lists them.")],
+        run: |desk, ask| thing::thing(&desk.project, &mut desk.common, ask.text("target").unwrap_or_default(), ask.text("id").unwrap_or_default()),
+    },
     Command { name: "stamp", about: "Looks at the library's files again. Its answer changes when any of them has: how the window knows to redraw.", takes: &[], run: |desk, _| Ok(json!({ "stamp": desk.common.refresh()? })) },
     Command {
         name: "guide",
@@ -66,19 +95,23 @@ fn about_project(desk: &mut Desk, ask: &Ask) -> Result<Value, String> {
     let project = &desk.project;
     let mine = project.changes_of(ask.person);
     let place = |path: &Path, holds: &str| json!({ "path": project.shown(path) + if path.is_dir() { "/" } else { "" }, "holds": holds, "there": path.exists() });
+    let mut places = vec![
+        place(&project.file, "The project file: the title, and where the rest is."),
+        place(&project.library, "Gulliver's library file: the schemas and models that make up common."),
+        place(&project.tests, "Common's regression tests: what the agreed model must say."),
+        place(&project.variants, "Shared variants, one folder each."),
+        place(&mine, "Your own changes, one folder for each variant you are working on. Made when you first change something."),
+    ];
+    if let Some(legend) = &project.legend {
+        places.insert(2, place(legend, "The legend: the bands of the map, which class sits in which."));
+    }
     Ok(json!({
         "title": project.title,
         "about": project.about,
         "directory": project.directory.display().to_string(),
         "person": ask.person,
         "variant": "common",
-        "places": [
-            place(&project.file, "The project file: the title, and where the rest is."),
-            place(&project.library, "Gulliver's library file: the schemas and models that make up common."),
-            place(&project.tests, "Common's regression tests: what the agreed model must say."),
-            place(&project.variants, "Shared variants, one folder each."),
-            place(&mine, "Your own changes, one folder for each variant you are working on. Made when you first change something."),
-        ],
+        "places": places,
     }))
 }
 

@@ -9,8 +9,10 @@ use gulliver::diagnostic::DiagnosticDocument;
 use gulliver::model::files::Kind;
 use gulliver::model::library::{LibraryRequest, list};
 use gulliver::model::standing::Standing;
+use gulliver::model::view::RawSelection;
 use gulliver::model::workspace::{Cell, QueryOutcome, QueryRequest};
 use serde_json::Value;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 fn problem(document: DiagnosticDocument) -> String {
@@ -25,6 +27,28 @@ pub fn short(iri: &str) -> &str {
 /// A SELECT's answer: each cell as text, IRIs in full; an unbound cell is `None`.
 pub struct Table {
     pub rows: Vec<Vec<Option<String>>>,
+}
+
+/// A schema or a model as Gulliver draws it: the things, and the links between them. A schema's things are its
+/// classes, and a class's `kind` is its package (`Class` when it has none); a model's are its elements, each with its
+/// class as `kind` and its literal properties as `details`.
+pub struct Seen {
+    pub things: Vec<SeenThing>,
+    pub links: Vec<SeenLink>,
+}
+
+pub struct SeenThing {
+    pub id: String,
+    pub kind: String,
+    pub label: String,
+    pub details: BTreeMap<String, Vec<String>>,
+}
+
+pub struct SeenLink {
+    pub from: String,
+    pub to: String,
+    /// The link's name in full: a property or a relationship type, or `extends` between classes.
+    pub name: String,
 }
 
 pub struct Kernel {
@@ -65,5 +89,25 @@ impl Kernel {
             QueryOutcome::Rows { rows, .. } => Ok(Table { rows: rows.into_iter().map(|row| row.into_iter().map(|cell| cell.as_ref().map(Cell::text)).collect()).collect() }),
             QueryOutcome::Boolean(_) => Err("the query is an ASK; a SELECT is needed here".into()),
         }
+    }
+
+    /// A schema or a model, by id, as Gulliver's own `view` gives it: everything it holds and what it imports, less
+    /// what it retracts.
+    pub fn view(&mut self, schema: bool, id: &str) -> Result<Seen, String> {
+        let workspace = self.standing.workspace().map_err(problem)?;
+        let drawn = if schema { workspace.view_schema_id(id, false, RawSelection::default(), None) } else { workspace.view_model_id(id, &[], false, RawSelection { all_properties: true, ..Default::default() }, None) };
+        let _ = gulliver::diagnostic::take_warnings();
+        let drawn = drawn.map_err(problem)?;
+        Ok(Seen {
+            things: drawn.nodes.into_iter().map(|node| SeenThing { id: node.id, kind: node.type_iri, label: node.label, details: node.details }).collect(),
+            links: drawn.edges.into_iter().map(|edge| SeenLink { from: edge.source, to: edge.target, name: edge.type_iri }).collect(),
+        })
+    }
+
+    /// The files that make up a schema or a model, in the order Gulliver numbers them: a query's `GRAPH ?g` names a
+    /// part as `gulliver:model/<id>/<number>`, and the number is a place in this list.
+    pub fn parts(&mut self, schema: bool, id: &str) -> Result<Vec<PathBuf>, String> {
+        let kind = if schema { Kind::Schema } else { Kind::Model };
+        Ok(self.standing.workspace().map_err(problem)?.part_paths(kind, id))
     }
 }

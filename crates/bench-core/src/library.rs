@@ -5,11 +5,34 @@
 use crate::kernel::{Kernel, short};
 use crate::project::Project;
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 
 /// What things with no package are listed under.
-const NO_PACKAGE: &str = "No package";
+pub const NO_PACKAGE: &str = "No package";
+
+/// Which file a part of the library is. Gulliver keeps each file of a schema or model as a part, and a query's
+/// `GRAPH ?g` names the part that says something as `gulliver:model/<id>/<number>`: the number is the file's place
+/// among the id's files. A model that takes something back is held as one whole, with no file to name.
+#[derive(Default)]
+pub struct Parts {
+    known: HashMap<(bool, String), Vec<String>>,
+}
+
+impl Parts {
+    /// The file a part's name stands for, as the project shows it.
+    pub fn file(&mut self, project: &Project, kernel: &mut Kernel, part: &str) -> Option<String> {
+        let (kind, rest) = part.strip_prefix("gulliver:")?.split_once('/')?;
+        let (id, number) = rest.rsplit_once('/')?;
+        let schema = match kind {
+            "schema" => true,
+            "model" => false,
+            _ => return None,
+        };
+        let files = self.known.entry((schema, id.to_string())).or_insert_with(|| kernel.parts(schema, id).unwrap_or_default().iter().map(|path| project.shown(path)).collect());
+        files.get(number.parse::<usize>().ok()?).cloned()
+    }
+}
 
 /// A target as commands take it: `schema:@id` or `model:@id`.
 pub fn target(text: &str) -> Result<(bool, &str), String> {

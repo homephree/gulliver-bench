@@ -1,10 +1,15 @@
 // Gulliver Bench's page (DESIGN.md §8): the bar, the library on the left, and beside it either the project's first
-// page or one schema or model laid out by package. It draws what the bench gives it and holds no rules.
+// page or one schema or model as a picture, with the properties of what is selected on the right. It draws what the
+// bench gives it and holds no rules: which views there are, what each can be set to, what a thing's properties and
+// links are, are all answers to commands.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { call, chooseProject, inWindow, type Contents, type Library as Listed, type Project, type Topic } from "./bench";
+import { call, chooseProject, inWindow, type Contents, type Grid, type Library as Listed, type Look, type Picture, type Project, type Selected, type Topic, type Views } from "./bench";
+import { Canvas } from "./Canvas";
 import { Guide } from "./Guide";
 import { Library } from "./Library";
+import { Properties } from "./Properties";
+import { Toolbar } from "./Toolbar";
 
 const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 
@@ -23,7 +28,7 @@ function First({ project, library, topics, onTopic }: { project: Project; librar
   return <main id="first">
     <h1>{project.title}</h1>
     {project.about ? <p className="about">{project.about}</p> : <p className="soft">Nothing says what this project is about yet. Add <code>about:</code> to its <code>bench.yaml</code> and it is shown here.</p>}
-    {library && <p>It holds <strong>{plural(count("schema"), "schema")}</strong>, <strong>{plural(count("model"), "model")}</strong> and {plural(library.tests.length, "test file")}. Choose one on the left to see it by package.</p>}
+    {library && <p>It holds <strong>{plural(count("schema"), "schema")}</strong>, <strong>{plural(count("model"), "model")}</strong> and {plural(library.tests.length, "test file")}. Choose one on the left to look at it.</p>}
     <div className="columns">
       <section>
         <h2>Where things are</h2>
@@ -40,29 +45,22 @@ function First({ project, library, topics, onTopic }: { project: Project; librar
   </main>;
 }
 
-function ByPackage({ contents }: { contents: Contents | string | undefined }) {
-  if (typeof contents === "string") return <main id="contents"><p className="problem">{contents}</p></main>;
-  if (!contents) return <main id="contents"><p className="soft">Reading…</p></main>;
-  const model = contents.kind === "model";
-  return <main id="contents">
-    <h1>{contents.id}</h1>
-    <p className="soft">A {contents.kind}: {plural(contents.count, model ? "thing" : "class", model ? "things" : "classes")} in {plural(contents.packages.length, "package")}.</p>
-    {contents.packages.map(p => <section key={p.name}>
-      <h2 className={p.unpackaged ? "soft" : ""}>{p.name} <span className="soft small">{p.things.length}</span></h2>
-      <table><tbody>{p.things.map(t => <tr key={t.id}><th>{t.name}</th>{model && <td>{t.class}</td>}<td className="soft"><code>{t.short}</code></td></tr>)}</tbody></table>
-    </section>)}
-  </main>;
-}
-
 export function App() {
   const [project, setProject] = useState<Project | null>(null);
   const [problem, setProblem] = useState("");
   const [started, setStarted] = useState(false);
   const [library, setLibrary] = useState<Listed | null>(null);
   const [contents, setContents] = useState<Record<string, Contents | string>>({});
-  const [shown, setShown] = useState<string | null>(null);
+  const [catalogues, setCatalogues] = useState<Record<string, Views>>({});
+  const [look, setLook] = useState<Look | null>(null);
+  // What is drawn, and what was asked to get it: so the canvas knows a different picture, which it fits to the pane,
+  // from the same one drawn again because a file changed, which it leaves where the person put it.
+  const [drawn, setDrawn] = useState<{ of: string; shown: Picture | Grid | null; problem: string } | null>(null);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [selected, setSelected] = useState<{ thing: Selected | null; problem: string }>({ thing: null, problem: "" });
   const [topics, setTopics] = useState<Topic[]>([]);
   const [guide, setGuide] = useState<{ topic: string | null } | null>(null);
+  const [turn, setTurn] = useState(0);
   const stamp = useRef<unknown>(null);
 
   // Everything the page shows, asked for again: at the start, and whenever the library's files have changed.
@@ -75,6 +73,7 @@ export function App() {
       return;
     }
     setStarted(true);
+    setTurn(now => now + 1);
     call<{ topics: Topic[] }>("guide").then(g => setTopics(g.topics), () => {});
     try {
       const listed = await call<Listed>("library");
@@ -96,22 +95,63 @@ export function App() {
     return () => clearInterval(tick);
   }, [project?.directory, read]);
 
+  // Opening a target: the bench says which views there are of it, and the first is where it starts.
+  const open = useCallback(async (target: string, select: string | null = null) => {
+    setChosen(select);
+    try {
+      const catalogue = catalogues[target] ?? await call<Views>("views", { target });
+      setCatalogues(now => ({ ...now, [target]: catalogue }));
+      setLook(now => now?.target === target ? now : { target, view: catalogue.views[0].name, set: {}, focus: null, shut: [] });
+    } catch (e) { setProblem(String(e)); }
+  }, [catalogues]);
+
+  // The picture: asked for whenever what is looked at changes, or the library's files have. Only what the person
+  // has set is sent; the bench knows where each view starts.
+  const view = look && catalogues[look.target]?.views.find(v => v.name === look.view);
+  const asked = look ? JSON.stringify(look) : "";
+  useEffect(() => {
+    if (!look) { setDrawn(null); return; }
+    let stale = false;
+    const takes = { target: look.target, view: look.view, ...look.set, ...(view?.focus && look.focus ? { focus: look.focus } : {}), ...(look.shut.length ? { shut: look.shut } : {}) };
+    call<Picture | Grid>("view", takes).then(shown => { if (!stale) setDrawn({ of: asked, shown, problem: "" }); }, e => { if (!stale) setDrawn({ of: asked, shown: null, problem: String(e) }); });
+    return () => { stale = true; };
+  }, [asked, turn]);
+
+  // What is selected: the bench says what it is.
+  useEffect(() => {
+    if (!look || !chosen) { setSelected({ thing: null, problem: "" }); return; }
+    let stale = false;
+    call<Selected>("thing", { target: look.target, id: chosen }).then(thing => { if (!stale) setSelected({ thing, problem: "" }); }, e => { if (!stale) setSelected({ thing: null, problem: String(e) }); });
+    return () => { stale = true; };
+  }, [look?.target, chosen, turn]);
+
   const closeGuide = useCallback(() => setGuide(null), []);
   if (!started) return null;
   if (!project) return <Open problem={problem} onOpened={read} />;
+  const home = () => { setLook(null); setChosen(null); };
+  const toggle = (id: string) => look && setLook({ ...look, shut: look.shut.includes(id) ? look.shut.filter(shut => shut !== id) : [...look.shut, id] });
+  const around = () => look && selected.thing && setLook({ ...look, view: selected.thing.around, set: {}, shut: [], focus: selected.thing.id });
+  // A view that starts from one thing starts from what is selected, when nothing was said.
+  const looked = (next: Look) => setLook(next.focus || !chosen ? next : { ...next, focus: chosen });
+  const listed = look && contents[look.target];
+  const from = look?.focus && listed && typeof listed === "object" ? listed.packages.flatMap(p => p.things).find(t => t.id === look.focus)?.name ?? look.focus : null;
   return <>
     <header id="bar">
-      <a id="project" title="This project's first page" onClick={() => setShown(null)}>{project.title}</a>
+      <a id="project" title="This project's first page" onClick={home}>{project.title}</a>
       <span className="chip" title="What everyone on the project works from. The bench never edits it; changes are made in variants, which come at a later step.">{project.variant}</span>
       <span className="who">
         <span id="person" title="Who you are here: your changes will be kept in a folder under this name.">{project.person}</span>
-        {inWindow() && <button title="Open another project" onClick={async () => { if (await chooseProject()) { setShown(null); setContents({}); setLibrary(null); read(); } }}>Open…</button>}
+        {inWindow() && <button title="Open another project" onClick={async () => { if (await chooseProject()) { home(); setContents({}); setCatalogues({}); setLibrary(null); read(); } }}>Open…</button>}
         <button className="help" title="How to: the guide" aria-label="The guide" onClick={() => setGuide({ topic: null })}>?</button>
       </span>
     </header>
-    <Library library={library} contents={contents} shown={shown} onShow={setShown} />
+    <Library library={library} contents={contents} shown={look?.target ?? null} chosen={chosen} onShow={target => open(target)} onChoose={open} />
     {problem && <p id="trouble" className="problem">{problem}</p>}
-    {shown ? <ByPackage contents={contents[shown]} /> : <First project={project} library={library} topics={topics} onTopic={topic => setGuide({ topic })} />}
+    {look && catalogues[look.target] ? <main id="look">
+      <Toolbar catalogue={catalogues[look.target]} look={look} picture={drawn?.shown?.kind === "picture" ? drawn.shown : null} from={from} onLook={looked} onGuide={topic => setGuide({ topic })} />
+      <Canvas shown={drawn?.shown ?? null} problem={drawn?.problem ?? ""} waiting={!drawn || drawn.of !== asked} chosen={chosen} fresh={drawn?.of ?? ""} onChoose={setChosen} onToggle={toggle} />
+      <Properties selected={selected.thing} problem={selected.problem} onChoose={setChosen} onOpen={open} onAround={around} onClose={() => setChosen(null)} onGuide={topic => setGuide({ topic })} />
+    </main> : <First project={project} library={library} topics={topics} onTopic={topic => setGuide({ topic })} />}
     {guide && <Guide topic={guide.topic} onTopic={topic => setGuide({ topic })} onClose={closeGuide} />}
   </>;
 }

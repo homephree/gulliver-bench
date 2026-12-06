@@ -7,3 +7,4 @@ about: >-
 library: gulliver.yaml     # Gulliver's library file: what common is
 variants: variants         # shared variants, one folder each
 changes: changes           # each person's own changes, in a folder under their name
+legend: legend.yaml

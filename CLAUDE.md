@@ -11,9 +11,14 @@ Gulliver itself is a sibling checkout at `../gulliver` and is used unchanged.
 
 ## Where the build stands (2026-12-06)
 
-**B0, the frame, is built** (DESIGN.md §12, "What B0 built"): `crates/bench-core` (the project file, Gulliver linked in, the
-library by package, the one table of commands, the guide, the agent's face), `crates/gulliver-bench` (the one program: the
-window, `call`, `mcp`, `serve`), the page in `web/`, and Corner Clinic in `examples/`. B1 to B8 are not begun.
+**B0, the frame, and B1, looking, are built** (DESIGN.md §12, "What B0 built" and "What B1 built"). B2 to B8 are not begun.
+
+- `crates/bench-view`: view data to ELK to SVG. Knows no Gulliver.
+- `crates/bench-core`: the project file, Gulliver linked in (`kernel.rs` only), the library by package, the views
+  (`views.rs`, `legend.rs`), what a selected thing says (`thing.rs`), the one table of commands, the guide, the agent's face.
+- `crates/gulliver-bench`: the one program: the window, `call`, `render`, `mcp`, `serve`.
+- `web/`: the page. It draws what commands answer; which views and controls there are comes from `views`.
+- `examples/corner-clinic`: the demo and test project, with a legend for its map.
 
 ## Run and check
 
@@ -23,6 +28,7 @@ tools/build-web.sh && cargo build -j 4                      # after changing web
 target/debug/gulliver-bench examples/corner-clinic          # the window
 target/debug/gulliver-bench serve examples/corner-clinic    # the same page at http://127.0.0.1:8796, for looking at it in a browser
 target/debug/gulliver-bench call library --project examples/corner-clinic
+target/debug/gulliver-bench render model:@corner-clinic map --project examples/corner-clinic > map.svg
 ```
 
 ## Working rules

@@ -1,7 +1,7 @@
 # One Rust workspace (DESIGN.md §8). Gulliver itself is a sibling checkout at ../gulliver, and PHASe at ../phase.
 [workspace]
 resolver = "3"
-members = ["crates/bench-core", "crates/gulliver-bench"]
+members = ["crates/bench-view", "crates/bench-core", "crates/gulliver-bench"]
 
 [workspace.package]
 version = "0.0.1"

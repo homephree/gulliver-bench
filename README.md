@@ -3,8 +3,10 @@
 One desktop program for working on [Gulliver](../gulliver) schemas and models: look at them as pictures and as text, change them
 in variants, compare and share those variants, and let an agent help within your own changes.
 
-**The first step is built**: the frame. The program opens a project and lists its library by package, from its window, from
-the command line and to an agent. Pictures, variants and the rest follow, a step at a time.
+**Two steps are built**: the frame, and looking. The program opens a project, lists its library by package, draws any schema
+or model in eleven views grouped by package, and shows what a selected thing is: its properties, the file that says each, and
+its links. All of it from its window, from the command line and to an agent. Variants, changing things and the rest follow, a
+step at a time.
 
 - [DESIGN.md](DESIGN.md): the design. §12 is the order of building and what is built; §13 is what the owner decided.
 - [docs/PROPOSAL.md](docs/PROPOSAL.md): the owner's proposal it is worked out from, as written.

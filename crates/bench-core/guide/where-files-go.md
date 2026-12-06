@@ -12,6 +12,7 @@ A project is a folder. This is what is in it.
 | `bench.yaml` | The project file: the title, and where the rest is. | you |
 | `gulliver.yaml` | Gulliver's library file: which files make up common. | you |
 | `models/`, `schemas/` | Common's own files. One file for each package, where that can be done. | you |
+| `legend.yaml` | The bands of the map: which class sits in which. Optional; see *The map*. | you |
 | `tests/` | Common's regression tests. | you |
 | `variants/` | Shared variants, one folder each. | the bench, when a variant is shared |
 | `changes/<your name>/` | Your own changes, one folder for each variant you are working on. | the bench, when you change something |

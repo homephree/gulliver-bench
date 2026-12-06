@@ -1,0 +1,212 @@
+//! View data to an ELK graph, in elkjs's JSON. Sizes are decided here, before ELK sees anything.
+//!
+//! Text is measured by a rule of thumb: a fixed share of the font size for each character.
+
+use super::data::{Graph, Link, LinkKind, Node};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::collections::HashSet;
+
+pub const TITLE_HEIGHT: f64 = 26.0;
+pub const KIND_HEIGHT: f64 = 12.0;
+pub const ROW_HEIGHT: f64 = 16.0;
+pub const PAD: f64 = 10.0;
+pub const TITLE_SIZE: f64 = 13.0;
+pub const KIND_SIZE: f64 = 10.0;
+pub const ROW_SIZE: f64 = 11.0;
+pub const LABEL_SIZE: f64 = 10.0;
+pub const GROUP_TITLE: f64 = 30.0;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Options {
+    /// Draw each box's compartment of rows.
+    pub rows: bool,
+    pub extends: bool,
+    pub references: bool,
+    /// Write a link's name on it, where it does not leave from a row.
+    pub labels: bool,
+    /// ELK's algorithm: `layered`, `mrtree`, `radial`, `rectpacking`, `force`, `stress`.
+    pub algorithm: String,
+    /// `RIGHT`, `DOWN`, `LEFT` or `UP`.
+    pub direction: String,
+    /// Ids of boxes or containers to keep in this order along the direction, whatever the links between them say:
+    /// a map's bands. The placer is given an unseen link from each to the next.
+    pub order: Vec<String>,
+    /// Pairs of ids, the first to be placed before the second along the direction: how a view wraps a long row of
+    /// boxes into several. The placer is given an unseen link for each.
+    pub before: Vec<(String, String)>,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Options { rows: true, extends: false, references: true, labels: true, algorithm: "layered".into(), direction: "RIGHT".into(), order: Vec::new(), before: Vec::new() }
+    }
+}
+
+/// The width of `text` at `size`, near enough for a sans-serif face.
+pub fn width(text: &str, size: f64) -> f64 {
+    text.chars().count() as f64 * size * 0.56
+}
+
+pub fn row_text(row: &super::data::Row) -> String {
+    format!("{}: {}{}", row.name, row.value, if row.many { " *" } else { "" })
+}
+
+/// Where a box's rows begin, below its kind line and its label.
+pub fn head(node: &Node) -> f64 {
+    TITLE_HEIGHT + if node.kind.is_some() { KIND_HEIGHT } else { 0.0 }
+}
+
+pub fn size(node: &Node, options: &Options) -> (f64, f64) {
+    let mut wide = width(&node.label, TITLE_SIZE);
+    if let Some(kind) = &node.kind {
+        wide = wide.max(width(kind, KIND_SIZE) + 12.0);
+    }
+    if let Some(holds) = node.holds {
+        wide = wide.max(width(&format!("{holds} inside"), ROW_SIZE));
+    }
+    let mut high = head(node);
+    if node.holds.is_some() {
+        high += ROW_HEIGHT + 4.0;
+    } else if options.rows && !node.rows.is_empty() {
+        for row in &node.rows {
+            wide = wide.max(width(&row_text(row), ROW_SIZE));
+        }
+        high += node.rows.len() as f64 * ROW_HEIGHT + 6.0;
+    }
+    ((wide + 2.0 * PAD).ceil().max(80.0), high)
+}
+
+pub fn port_id(node: &str, row: &str) -> String {
+    format!("{node}::{row}")
+}
+
+/// Whether a link is handed to ELK the other way round: `extends` under the tree and radial layouts, which grow from
+/// a root, and any link the view marked `back`.
+pub fn upside_down(options: &Options, link: &Link) -> bool {
+    link.back != (link.kind == LinkKind::Extends && matches!(options.algorithm.as_str(), "mrtree" | "radial"))
+}
+
+fn ported(options: &Options) -> bool {
+    options.rows && options.algorithm == "layered"
+}
+
+/// The links that are drawn, in the order both `graph` and `place::scene` number them.
+pub fn drawn<'a>(graph: &'a Graph, options: &Options) -> Vec<&'a Link> {
+    let mut known = HashSet::new();
+    graph.walk(&mut |node| {
+        known.insert(node.id.as_str());
+    });
+    graph
+        .links
+        .iter()
+        .filter(|link| match link.kind {
+            LinkKind::Extends => options.extends,
+            LinkKind::Reference | LinkKind::Relationship => options.references,
+        })
+        .filter(|link| known.contains(link.from.as_str()) && known.contains(link.to.as_str()))
+        .collect()
+}
+
+fn node(node: &Node, options: &Options, leaving: &HashSet<(&str, &str)>) -> Value {
+    if !node.children.is_empty() {
+        let top = GROUP_TITLE + if node.kind.is_some() { KIND_HEIGHT } else { 0.0 } + 6.0;
+        return json!({
+            "id": node.id,
+            "children": node.children.iter().map(|child| self::node(child, options, leaving)).collect::<Vec<_>>(),
+            "layoutOptions": {
+                "elk.padding": format!("[top={top},left=14,bottom=14,right=14]"),
+                "elk.nodeSize.constraints": "MINIMUM_SIZE",
+                "elk.nodeSize.minimum": format!("({},{})", width(&node.label, TITLE_SIZE) + 28.0, top + 14.0),
+            },
+        });
+    }
+    let (wide, high) = size(node, options);
+    let mut ports = Vec::new();
+    if ported(options) && node.holds.is_none() {
+        for (index, row) in node.rows.iter().enumerate() {
+            if leaving.contains(&(node.id.as_str(), row.name.as_str())) {
+                let y = head(node) + index as f64 * ROW_HEIGHT + ROW_HEIGHT / 2.0;
+                let (side, x) = if options.direction == "LEFT" { ("WEST", 0.0) } else { ("EAST", wide) };
+                ports.push(json!({ "id": port_id(&node.id, &row.name), "x": x, "y": y, "width": 0.0, "height": 0.0, "layoutOptions": { "elk.port.side": side } }));
+            }
+        }
+    }
+    let fixed = !ports.is_empty();
+    let mut out = json!({ "id": node.id, "width": wide, "height": high, "ports": ports });
+    if fixed {
+        out["layoutOptions"] = json!({ "elk.portConstraints": "FIXED_POS" });
+    }
+    out
+}
+
+/// Whether this link leaves from a row's port, and so wants no label.
+pub fn from_port(link: &Link, options: &Options) -> bool {
+    link.from_row && link.label.is_some() && ported(options)
+}
+
+/// The ELK graph: containers, boxes, a port for each row a link leaves from, and the links as edges held at the root.
+pub fn graph(graph: &Graph, options: &Options) -> Value {
+    let links = drawn(graph, options);
+    let mut plain = HashSet::new();
+    graph.walk(&mut |node| {
+        if node.children.is_empty() && node.holds.is_none() {
+            plain.insert(node.id.as_str());
+        }
+    });
+    let leaving: HashSet<(&str, &str)> =
+        links.iter().filter(|link| from_port(link, options) && plain.contains(link.from.as_str())).filter_map(|link| Some((link.from.as_str(), link.label.as_deref()?))).collect();
+
+    let mut known = HashSet::new();
+    graph.walk(&mut |node| {
+        known.insert(node.id.as_str());
+    });
+    let kept: Vec<&String> = options.order.iter().filter(|id| known.contains(id.as_str())).collect();
+    let pairs = kept.windows(2).map(|pair| (pair[0], pair[1])).chain(options.before.iter().filter(|(a, b)| known.contains(a.as_str()) && known.contains(b.as_str())).map(|(a, b)| (a, b)));
+    let ordering = pairs.enumerate().map(|(index, (a, b))| json!({ "id": format!("order{index}"), "sources": [a], "targets": [b] })).collect::<Vec<_>>();
+
+    let edges: Vec<Value> = links
+        .iter()
+        .enumerate()
+        .map(|(index, link)| {
+            let port = link.label.as_deref().filter(|label| leaving.contains(&(link.from.as_str(), *label)));
+            let source = port.map(|label| port_id(&link.from, label)).unwrap_or_else(|| link.from.clone());
+            let mut edge = if upside_down(options, link) {
+                json!({ "id": format!("e{index}"), "sources": [link.to], "targets": [source] })
+            } else {
+                json!({ "id": format!("e{index}"), "sources": [source], "targets": [link.to] })
+            };
+            if let (Some(label), None, true) = (&link.label, port, options.labels) {
+                edge["labels"] = json!([{ "id": format!("l{index}"), "text": label, "width": width(label, LABEL_SIZE) + 6.0, "height": 13.0 }]);
+            }
+            edge
+        })
+        .chain(ordering)
+        .collect();
+
+    let algorithm = match options.algorithm.as_str() {
+        "layered" | "mrtree" | "radial" | "rectpacking" | "force" | "stress" | "box" | "disco" => format!("org.eclipse.elk.{}", options.algorithm),
+        other => other.to_string(),
+    };
+    json!({
+        "id": "root",
+        "layoutOptions": {
+            "elk.algorithm": algorithm,
+            "elk.direction": options.direction,
+            "elk.hierarchyHandling": "INCLUDE_CHILDREN",
+            "elk.edgeRouting": "ORTHOGONAL",
+            "elk.spacing.nodeNode": "22",
+            "elk.spacing.edgeNode": "14",
+            "elk.spacing.edgeEdge": "8",
+            "elk.spacing.edgeLabel": "3",
+            "elk.layered.spacing.nodeNodeBetweenLayers": "56",
+            "elk.layered.spacing.edgeNodeBetweenLayers": "16",
+            "elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES",
+            "elk.stress.desiredEdgeLength": "190",
+            "elk.padding": "[top=20,left=20,bottom=20,right=20]",
+        },
+        "children": graph.nodes.iter().map(|child| node(child, options, &leaving)).collect::<Vec<_>>(),
+        "edges": edges,
+    })
+}

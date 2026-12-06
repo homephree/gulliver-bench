@@ -45,6 +45,9 @@ fn files(root: &Path) -> BTreeMap<String, Vec<u8>> {
 fn example(command: &str) -> Vec<Value> {
     match command {
         "contents" => vec![json!({ "target": "model:@corner-clinic" }), json!({ "target": "schema:@phase" })],
+        "views" => vec![json!({ "target": "model:@corner-clinic" }), json!({ "target": "schema:@phase" })],
+        "view" => vec![json!({ "target": "model:@corner-clinic" }), json!({ "target": "model:@corner-clinic", "view": "map" }), json!({ "target": "schema:@phase", "view": "matrix" })],
+        "thing" => vec![json!({ "target": "model:@corner-clinic", "id": "svc-day-surgery" }), json!({ "target": "schema:@phase", "id": "Service" })],
         "guide" => vec![Value::Null, json!({ "topic": "where-files-go" })],
         _ => vec![Value::Null],
     }
@@ -78,7 +81,7 @@ fn a_project_file_says_what_the_project_is_and_where_things_are() {
     assert_eq!(project["person"], PERSON);
     assert_eq!(project["variant"], "common");
     let places: Vec<(&str, bool)> = project["places"].as_array().unwrap().iter().map(|p| (p["path"].as_str().unwrap(), p["there"].as_bool().unwrap())).collect();
-    assert_eq!(places, [("bench.yaml", true), ("gulliver.yaml", true), ("tests/", true), ("variants", false), ("changes/tester", false)]);
+    assert_eq!(places, [("bench.yaml", true), ("gulliver.yaml", true), ("legend.yaml", true), ("tests/", true), ("variants", false), ("changes/tester", false)]);
     // The folder that holds a project file opens it too.
     assert_eq!(Bench::open(&demo()).unwrap().call(PERSON, "project", &Value::Null).unwrap()["title"], "Corner Clinic");
 }
@@ -149,7 +152,7 @@ fn a_call_without_what_it_needs_is_told_how() {
 #[test]
 fn the_person_is_an_argument_and_must_be_a_name() {
     let bench = Bench::open(&demo()).unwrap();
-    assert_eq!(bench.call("ann", "project", &Value::Null).unwrap()["places"][4]["path"], "changes/ann");
+    assert_eq!(bench.call("ann", "project", &Value::Null).unwrap()["places"].as_array().unwrap().last().unwrap()["path"], "changes/ann");
     for name in ["", "../ann", "a/b", ".hidden", "ann smith"] {
         assert!(bench.call(name, "project", &Value::Null).unwrap_err().contains("cannot be a person's name"), "{name}");
     }
@@ -191,7 +194,7 @@ fn the_guide_lists_its_topics_and_a_project_may_add_its_own() {
     let bench = Bench::open(&project).unwrap();
     let topics = bench.call(PERSON, "guide", &Value::Null).unwrap();
     let names: Vec<&str> = topics["topics"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
-    assert_eq!(names, ["what-this-is", "opening-a-project", "the-library-and-packages", "where-files-go", "the-command-line", "our-rules"]);
+    assert_eq!(names, ["what-this-is", "opening-a-project", "the-library-and-packages", "views", "the-map", "selecting", "where-files-go", "the-command-line", "our-rules"]);
     assert!(topics["topics"].as_array().unwrap().iter().all(|t| !t["title"].as_str().unwrap().is_empty() && !t["about"].as_str().unwrap().is_empty()));
     let ours = bench.call(PERSON, "guide", &json!({ "topic": "our-rules" })).unwrap();
     assert_eq!((ours["title"].as_str(), ours["projects"].as_bool()), (Some("Our rules"), Some(true)));

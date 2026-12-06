@@ -81,3 +81,28 @@ fn a_file_outside_the_project_is_named_by_the_way_there() {
     assert_eq!(library["ids"][0]["files"][0], "../../../phase/schemas/core/control.schema.yaml");
     assert_eq!(library["ids"][1]["files"][0], "models/control.model.yaml");
 }
+
+#[test]
+fn render_writes_the_picture_that_view_answers_with() {
+    let run = |arguments: &[&str]| {
+        let out = Command::new(PROGRAM).arg("render").args(arguments).args(["--project", &demo(), "--as", "ann"]).output().unwrap();
+        (out.status.success(), String::from_utf8_lossy(&out.stdout).to_string(), String::from_utf8_lossy(&out.stderr).to_string())
+    };
+    // On standard output, the same SVG the command answers with.
+    let (ok, printed, _) = run(&["model:@corner-clinic", "map"]);
+    assert!(ok && printed.starts_with("<svg "));
+    let (_, answered, _) = call(&["view", r#"{"target": "model:@corner-clinic", "view": "map"}"#]);
+    assert_eq!(serde_json::from_str::<Value>(&answered).unwrap()["svg"], printed);
+    // Into a file, with what the view takes, the flags in any place.
+    let file = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("around-service.svg");
+    let _ = std::fs::remove_file(&file);
+    let (ok, printed, _) = run(&["--out", file.to_str().unwrap(), "schema:@phase", "around", r#"{"focus": "Service", "depth": 2}"#]);
+    assert!(ok && printed.is_empty());
+    let written = std::fs::read_to_string(&file).unwrap();
+    assert!(written.starts_with("<svg ") && written.contains("data-element=\"https://humphries.tech/phase#Service\""));
+    // A grid has no picture, and a render with no target is told how.
+    let (ok, _, problem) = run(&["model:@corner-clinic", "matrix"]);
+    assert!(!ok && problem.contains("is a grid, not a picture"), "{problem}");
+    let (ok, _, problem) = run(&[]);
+    assert!(!ok && problem.contains("render needs a target"), "{problem}");
+}

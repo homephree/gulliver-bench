@@ -12,6 +12,7 @@ agent, so nothing can be done one way and not another.
 gulliver-bench                          the window, on the project this folder is in or the last one opened
 gulliver-bench path/to/bench.yaml       the window, on that project
 gulliver-bench call NAME [ARGUMENTS]    one command, answered as JSON
+gulliver-bench render TARGET [VIEW]      a view as SVG, on standard output or into the file `--out` names
 gulliver-bench mcp bench.yaml           the commands as tools for an agent
 gulliver-bench serve bench.yaml         the window's page in a browser on this computer, for development
 gulliver-bench help                     this, and the list of commands
@@ -26,6 +27,9 @@ gulliver-bench help                     this, and the list of commands
 | `project` | the open project: its title, what it is about, where its files are, whose changes these are |
 | `library` | every schema and model with its files, the tests, and any file that could not be read |
 | `contents` | one schema's classes or one model's elements, by package; takes `target` |
+| `views` | the views there are of a `target`, and what can be set about each |
+| `view` | one view of a `target`: a picture as SVG, or the matrix as a grid. *Views* says what it takes |
+| `thing` | one class or element: its properties, which file says each, its links out and in; takes `target` and `id` |
 | `stamp` | a value that changes when the library's files do |
 | `guide` | this guide: its topics, or one topic with `topic` |
 | `commands` | this table, as data |
@@ -37,6 +41,18 @@ gulliver-bench call contents '{"target": "model:@corner-clinic"}' --project exam
 ```
 
 A command called without something it needs answers with how to call it.
+
+## A picture as a file
+
+`render` draws a view and writes the SVG. It takes the target, then the view's name, then anything `view` takes as a
+JSON object:
+
+```
+gulliver-bench render model:@corner-clinic flow --out flow.svg --project examples/corner-clinic
+gulliver-bench render schema:@phase around '{"focus": "Service"}' > around-service.svg
+```
+
+Without `--out` the SVG goes to standard output. The file is written where you say; the bench does not keep it.
 
 ## An agent
 

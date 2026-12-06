@@ -311,8 +311,8 @@ A conversation pane inside the window comes later (§14). The MCP face is first 
 │  bench-core   project, people, variants, changes, share, compact, adopt,     │
 │               compare, text, checks, the guide, the agent's face.            │
 │               `kernel.rs` is the only module that touches Gulliver.          │
-│  bench-view   view data → scene → ELK → SVG; text measured from the theme's  │
-│               fonts; the matrix grid.                                        │
+│  bench-view   view data → ELK graph → placed scene → SVG. Knows no Gulliver, │
+│               no RDF and no file.                                            │
 │  gulliver     linked in, unchanged (a sibling checkout, ../gulliver)         │
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -323,7 +323,7 @@ It runs on macOS, Windows and Linux through Tauri, as Expert does now.
 gulliver-bench                         the window; opens the last project, or asks for one
 gulliver-bench path/to/bench.yaml      the window on that project
 gulliver-bench call <command> <json>   any row of the command table, answered as JSON
-gulliver-bench render <view> --out f   a view as an SVG file
+gulliver-bench render <target> <view>  a view as SVG, on standard output or into the file --out names
 gulliver-bench mcp bench.yaml --as p   the agent's face
 gulliver-bench serve bench.yaml        the window's page on this machine's loopback address, for development
 ```
@@ -368,13 +368,13 @@ tests are kept and the code is written again to this design.
 | from | what | lines | how |
 |---|---|---|---|
 | expert-core | `kernel.rs`: Gulliver linked in | 140 | reworked at B0: one standing workspace for each library, opened in the project's folder and never the program's working directory |
-| expert-core | `views.rs`: resolving the catalogue's views | 707 | as it is, plus grouping by package |
-| explorer-view | `graph/`: view data to ELK to SVG; `measure`, `theme`, `scene` | 1,100 | as it is, as `bench-view` |
+| expert-core | `views.rs`: resolving the catalogue's views | 707 | as it is, plus grouping by package (B1); it asks Gulliver through the standing workspace, not the working directory |
+| explorer-view | `graph/`: view data to ELK to SVG | 755 | as it is, as `bench-view` (B1). It needed none of the Explorer's `measure`, `theme` or `scene` |
 | expert-core | `compare.rs`: the difference of two variants, the matrix | 223 | as it is |
 | expert-core | `bench.rs`: layers, variants, drafts, operations | 1,026 | reworked: variants as folders, a file for each change |
 | expert-core | `commands.rs`, `tools.rs`: the command table and the helper's tools | 876 | reworked into one table with the person as an argument |
 | expert-core | `people.rs`: a person and where they were | 380 | reworked, smaller: a name and a last place |
-| expert-core | `guide.rs`, `export.rs`, `digest.rs`, `legend.rs` | 867 | as they are |
+| expert-core | `guide.rs`, `export.rs`, `digest.rs`, `legend.rs` | 867 | as they are. `legend.rs` came at B1, less its colourings and states (§14); `export.rs` is not carried so far: `render` writes SVG |
 | expert | the guide's topics, the skills | 14 + 8 files | rewritten to this design's words |
 | expert/web | canvas, inspector, library, toolbar | 2,000 | reworked: one page, fewer panes |
 | gulliver-expert | `main.rs`: `call`, `render`, `mcp` | 227 | as it is, in the one program |
@@ -422,6 +422,48 @@ The frame: `bench-core`, the one program `gulliver-bench`, the page in `web/`, C
 Left for later steps: nothing here draws a picture or selects a thing (B1); `mcp` offers every command because none writes yet,
 and the limit by path comes with the commands that write (B2, B7); packaging and an application icon of its own (B8).
 
+### What B1 built (2026-12-06)
+
+Looking: every view in the catalogue but the text, grouping by package, selecting, and the properties pane.
+
+- **`bench-view`** is Expert's view engine brought across as it was: four files, 755 lines, with its three tests. It needed
+  none of the Explorer's `measure`, `theme` or `scene`; it measures text by a rule of thumb. ELK is linked in as the crate
+  `elk-layout` (EPL-2.0 or GPL-3.0-or-later: §13's open question). None of it is in this repository.
+- **Gulliver is asked through the standing workspace** (`view_schema_id`, `view_model_id`), not through its command line's
+  entry, so a view does not depend on where the program was started. `kernel.rs` is still the only module that touches it.
+- **Three commands**: `views` (the catalogue for one target: each view, what can be set about it, the choices and where each
+  starts), `view` (a picture as SVG, laid out, with what its colours mean; or the matrix as a grid) and `thing` (what the
+  properties pane shows). `gulliver-bench render` writes a view's SVG to standard output or a file.
+- **Eleven views** (§5.2 less the text): class map, inheritance, around a class, usage, overview and matrix of a schema; flow,
+  map, containment, neighbourhood, trace, overview and matrix of a model.
+- **By package**: any picture grouped by package, by class or not at all; a container shut into one box and opened again. A
+  thing keeps its colour from one view to the next.
+- **Colour by the file that says it**: the form "where a thing is said" takes while there is only common. Common, the variant
+  and mine come with B2.
+- **The map and its legend**: `legend.yaml` says the bands, the property that is a name, how many abreast, and optionally the
+  links and their words. Corner Clinic has one, with six bands. Colourings and states are left out (§14).
+- **Selecting**: the properties pane says what a thing is, its properties each with the file that says it and whose that file
+  is, and its links out and in, each a click away. An element's class opens in its schema. A class shows the properties it
+  inherits with the class each comes from. In the picture the thing and its links are lit and the rest dimmed; **Look around
+  it** opens its neighbourhood.
+- **The page** has a toolbar, the picture and the properties pane. Its selectors are drawn from `views`; a test fails if the
+  page's source names a view or a layout.
+- **The guide** has three more topics, eight in all: *Views*, *The map*, *Selecting and the properties pane*.
+- **Checked** by 44 tests (15 before) and `tools/check.sh`. Every view of Corner Clinic and of PHASe's core is drawn and
+  tested as a picture: nothing drawn on top of anything else, every thing inside its package, the bands top to bottom, nesting,
+  a shut container, colour by file, and the same ask giving the same picture. An element's and a class's properties and links
+  are tested with their files. The page was looked at in a browser at 1400 by 900: every view, selecting from the picture and
+  from the list, walking by links, an element's class in its schema, *Look around it*, shutting a container, the guide. The
+  real window was not opened at this step.
+
+Known, and for B2 to settle: **the file that says a thing** comes from Gulliver, which keeps each file of a model apart. A model
+that takes something back is held as one whole, and then the pane says *file not known*. A person's changes take things back,
+so B2 has to say where a thing is said from the variant's own files.
+
+Left for later: the texts that mention a thing (B6); laying a picture out again with the old order as a hint (B2, §5.5);
+Gulliver's viewpoints, which this design does not ask for and the bench does not offer; PDF. A view or a selection asks Gulliver
+afresh each time: tens of milliseconds on Corner Clinic, not yet measured on anything large.
+
 ## 13. Decisions
 
 Taken by the owner on 2026-12-06, in answer to the first draft of this design.
@@ -454,7 +496,7 @@ Nothing here is lost; each is in a repository that stays as it is.
 | Accepting a draft into numbered files in `changes/` | gulliver-expert | replaced by variants and Adopt (§4.8) |
 | The conversation pane in the window | gulliver-expert, `helper.rs`, `Helper.tsx` | after B7 |
 | The source pool, scanning a document into a proposal, provenance | gulliver-expert, `sources.rs` | after B7, as functions of the agent |
-| The query pane, tests and saved questions | gulliver-expert | after B3; the commands exist from B1, the panes do not |
+| The query pane, tests and saved questions | gulliver-expert | after B3; the `query` command comes with the agent's face (B7) |
 | Home, levels for people, pinned questions | gulliver-explorer, `expert/` | with serving and sign-in |
 | Stories as stops on the map, Present, the frozen copy | gulliver-explorer, `expert/` | after B6, built on texts |
 | Colourings by money or certainty, states over time | gulliver-explorer, `legend.rs` | with stories |
