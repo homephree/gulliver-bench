@@ -4,23 +4,37 @@
 
 use serde::{Deserialize, Serialize};
 
+/// A view: a titled set of boxes and the links between them.
+///
+/// This is all a picture is made from. It is plain data, so a view can be built, tested and sent anywhere before it
+/// is placed or drawn.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Graph {
+    /// The view's title, carried through to the placed scene.
     pub title: String,
+    /// The outermost boxes. Each holds the boxes inside it.
     pub nodes: Vec<Node>,
+    /// Every link, however deep its two ends are. A link with an end that is no box of the view is not drawn.
     pub links: Vec<Link>,
 }
 
+/// A box: a class in a schema view, an element in a model view, or a grouping of other boxes.
+///
+/// A box with [`children`](Node::children) is drawn as a container around them. `Node::default()` gives an empty box
+/// to build on.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Node {
     /// The IRI of what this stands for, or a made-up id for a container that is only a grouping.
     pub id: String,
+    /// The name written on the box.
     pub label: String,
     /// The small line above the label: an element's class.
     pub kind: Option<String>,
+    /// The lines of the box's compartment, drawn when [`Options::rows`](crate::compose::Options::rows) is set.
     pub rows: Vec<Row>,
     /// Which colour of the theme: the caller gives the same number to things that belong together.
     pub tone: usize,
+    /// The boxes inside this one. A box that has any is a container.
     pub children: Vec<Node>,
     /// Only a grouping (a package, a class of elements), not a thing in the model.
     pub grouping: bool,
@@ -37,37 +51,55 @@ pub struct Node {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Mark {
+    /// Only the later of the two has it.
     Added,
+    /// Only the earlier of the two has it.
     Removed,
+    /// Both have it, and it is not the same in each.
     Changed,
 }
 
-/// One line of a box's compartment: a property and its range (schema) or its value (model). `to` is the id of the
-/// box it refers to, when it refers to one.
+/// One line of a box's compartment: a property and its range (schema) or its value (model).
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Row {
+    /// The property's name.
     pub name: String,
+    /// The property's range in a schema view, or its value in a model view.
     pub value: String,
+    /// The id of the box the row refers to, when it refers to one.
     pub to: Option<String>,
+    /// Whether the property may hold more than one value. Written as ` *` after the value.
     pub many: bool,
 }
 
+/// What a link says. It decides how the link is drawn, and which of [`Options`](crate::compose::Options) shows it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum LinkKind {
+    /// One class is a kind of another. Drawn dashed with a hollow arrowhead, when
+    /// [`Options::extends`](crate::compose::Options::extends) is set.
     Extends,
+    /// A property of one box refers to another. Drawn when
+    /// [`Options::references`](crate::compose::Options::references) is set.
     Reference,
+    /// A relationship between two elements of a model. Drawn when
+    /// [`Options::references`](crate::compose::Options::references) is set.
     Relationship,
 }
 
-/// A link between two boxes. `label` is the property or relationship type; with `from_row` the link leaves from the
-/// row of that name and needs no label of its own.
+/// A link between two boxes.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Link {
+    /// What the link says.
     pub kind: LinkKind,
+    /// The id of the box it leaves.
     pub from: String,
+    /// The id of the box it reaches.
     pub to: String,
+    /// The property or relationship type.
     pub label: Option<String>,
+    /// Whether the link leaves from the row named `label` of its box, and so needs no label of its own.
     pub from_row: bool,
+    /// In a comparison: what became of it.
     #[serde(default)]
     pub mark: Option<Mark>,
     /// Placed as if it ran the other way, and drawn as it is. A view sets this on the links that run against the
@@ -77,6 +109,7 @@ pub struct Link {
 }
 
 impl Node {
+    /// Calls `visit` with this box and then with every box inside it, each box before the boxes it holds.
     pub fn walk<'a>(&'a self, visit: &mut dyn FnMut(&'a Node)) {
         visit(self);
         for child in &self.children {
@@ -86,13 +119,27 @@ impl Node {
 }
 
 impl Graph {
+    /// Calls `visit` with every box of the view, however deep, each box before the boxes it holds.
     pub fn walk<'a>(&'a self, visit: &mut dyn FnMut(&'a Node)) {
         for node in &self.nodes {
             node.walk(visit);
         }
     }
 
-    /// The boxes that are things (not groupings), however deep.
+    /// Returns the boxes that are things (not groupings), however deep.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use bench_view::{Graph, Node};
+    ///
+    /// let need = Node { id: "need-1".into(), label: "A need".into(), ..Node::default() };
+    /// let package = Node { id: "package:interest".into(), grouping: true, children: vec![need], ..Node::default() };
+    /// let graph = Graph { nodes: vec![package], ..Graph::default() };
+    ///
+    /// let ids: Vec<&str> = graph.things().iter().map(|node| node.id.as_str()).collect();
+    /// assert_eq!(ids, ["need-1"]);
+    /// ```
     pub fn things(&self) -> Vec<&Node> {
         let mut out = Vec::new();
         self.walk(&mut |node| {
