@@ -1,27 +1,28 @@
-//! View data: boxes, some inside others, and the links between them, as plain objects. A box is a class in a schema
-//! view and an element in a model view; a box that holds others is drawn as a container. Every box carries the id of
-//! the thing it stands for, so a drawn shape can be clicked.
+//! View data: boxes, some inside others, and the links between them, as plain objects. A box is a
+//! class in a schema view and an element in a model view; a box that holds others is drawn as a
+//! container. Every box carries the id of the thing it stands for, so a drawn shape can be clicked.
 
 use serde::{Deserialize, Serialize};
 
 /// A view: a titled set of boxes and the links between them.
 ///
-/// This is all a picture is made from. It is plain data, so a view can be built, tested and sent anywhere before it
-/// is placed or drawn.
+/// This is all a picture is made from. It is plain data, so a view can be built, tested and sent
+/// anywhere before it is placed or drawn.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Graph {
     /// The view's title, carried through to the placed scene.
     pub title: String,
     /// The outermost boxes. Each holds the boxes inside it.
     pub nodes: Vec<Node>,
-    /// Every link, however deep its two ends are. A link with an end that is no box of the view is not drawn.
+    /// Every link, however deep its two ends are. A link with an end that is no box of the view is
+    /// not drawn.
     pub links: Vec<Link>,
 }
 
 /// A box: a class in a schema view, an element in a model view, or a grouping of other boxes.
 ///
-/// A box with [`children`](Node::children) is drawn as a container around them. `Node::default()` gives an empty box
-/// to build on.
+/// A box with [`children`](Node::children) is drawn as a container around them. `Node::default()`
+/// gives an empty box to build on.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Node {
     /// The IRI of what this stands for, or a made-up id for a container that is only a grouping.
@@ -30,7 +31,8 @@ pub struct Node {
     pub label: String,
     /// The small line above the label: an element's class.
     pub kind: Option<String>,
-    /// The lines of the box's compartment, drawn when [`Options::rows`](crate::compose::Options::rows) is set.
+    /// The lines of the box's compartment, drawn when
+    /// [`Options::rows`](crate::compose::Options::rows) is set.
     pub rows: Vec<Row>,
     /// Which colour of the theme: the caller gives the same number to things that belong together.
     pub tone: usize,
@@ -72,7 +74,8 @@ pub struct Row {
     pub many: bool,
 }
 
-/// What a link says. It decides how the link is drawn, and which of [`Options`](crate::compose::Options) shows it.
+/// What a link says. It decides how the link is drawn, and which of
+/// [`Options`](crate::compose::Options) shows it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum LinkKind {
     /// One class is a kind of another. Drawn dashed with a hollow arrowhead, when
@@ -97,19 +100,22 @@ pub struct Link {
     pub to: String,
     /// The property or relationship type.
     pub label: Option<String>,
-    /// Whether the link leaves from the row named `label` of its box, and so needs no label of its own.
+    /// Whether the link leaves from the row named `label` of its box, and so needs no label of its
+    /// own.
     pub from_row: bool,
     /// In a comparison: what became of it.
     #[serde(default)]
     pub mark: Option<Mark>,
-    /// Placed as if it ran the other way, and drawn as it is. A view sets this on the links that run against the
-    /// order it wants its containers in (a map's bands, top to bottom), so the placer keeps that order.
+    /// Placed as if it ran the other way, and drawn as it is. A view sets this on the links that
+    /// run against the order it wants its containers in (a map's bands, top to bottom), so the
+    /// placer keeps that order.
     #[serde(default)]
     pub back: bool,
 }
 
 impl Node {
-    /// Calls `visit` with this box and then with every box inside it, each box before the boxes it holds.
+    /// Calls `visit` with this box and then with every box inside it, each box before the boxes it
+    /// holds.
     pub fn walk<'a>(&'a self, visit: &mut dyn FnMut(&'a Node)) {
         visit(self);
         for child in &self.children {
@@ -134,7 +140,12 @@ impl Graph {
     /// use bench_view::{Graph, Node};
     ///
     /// let need = Node { id: "need-1".into(), label: "A need".into(), ..Node::default() };
-    /// let package = Node { id: "package:interest".into(), grouping: true, children: vec![need], ..Node::default() };
+    /// let package = Node {
+    ///     id: "package:interest".into(),
+    ///     grouping: true,
+    ///     children: vec![need],
+    ///     ..Node::default()
+    /// };
     /// let graph = Graph { nodes: vec![package], ..Graph::default() };
     ///
     /// let ids: Vec<&str> = graph.things().iter().map(|node| node.id.as_str()).collect();

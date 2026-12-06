@@ -1,6 +1,7 @@
-//! The placer: an ELK graph in, the same graph with positions out. One trait, so the layout engine can be changed
-//! without anything else knowing (DESIGN.md §5.1). Then the placed graph and the view data together give a scene:
-//! plain shapes with absolute positions, each knowing what it stands for.
+//! The placer: an ELK graph in, the same graph with positions out. One trait, so the layout engine
+//! can be changed without anything else knowing (DESIGN.md §5.1). Then the placed graph and the
+//! view data together give a scene: plain shapes with absolute positions, each knowing what it
+//! stands for.
 
 use super::compose::{self, Options};
 use super::data::{Graph, LinkKind, Mark, Node};
@@ -12,7 +13,8 @@ pub trait Placer {
     fn place(&self, graph: &Value) -> Result<Value, String>;
 }
 
-/// ELK as the `elk-layout` crate (elk-rs), in process: the same layout on every machine, and in tests.
+/// ELK as the `elk-layout` crate (elk-rs), in process: the same layout on every machine, and in
+/// tests.
 pub struct ElkRs;
 
 impl Placer for ElkRs {
@@ -24,9 +26,41 @@ impl Placer for ElkRs {
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "shape", rename_all = "lowercase")]
 pub enum Shape {
-    Container { x: f64, y: f64, width: f64, height: f64, label: String, kind: Option<String>, tone: usize, element: String, grouping: bool, mark: Option<Mark> },
-    Box { x: f64, y: f64, width: f64, height: f64, label: String, kind: Option<String>, tone: usize, element: String, rows: Vec<String>, holds: Option<usize>, mark: Option<Mark>, faded: bool },
-    Link { points: Vec<(f64, f64)>, kind: LinkKind, from: String, to: String, name: Option<String>, label: Option<(f64, f64, String)>, mark: Option<Mark> },
+    Container {
+        x: f64,
+        y: f64,
+        width: f64,
+        height: f64,
+        label: String,
+        kind: Option<String>,
+        tone: usize,
+        element: String,
+        grouping: bool,
+        mark: Option<Mark>,
+    },
+    Box {
+        x: f64,
+        y: f64,
+        width: f64,
+        height: f64,
+        label: String,
+        kind: Option<String>,
+        tone: usize,
+        element: String,
+        rows: Vec<String>,
+        holds: Option<usize>,
+        mark: Option<Mark>,
+        faded: bool,
+    },
+    Link {
+        points: Vec<(f64, f64)>,
+        kind: LinkKind,
+        from: String,
+        to: String,
+        name: Option<String>,
+        label: Option<(f64, f64, String)>,
+        mark: Option<Mark>,
+    },
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -50,10 +84,23 @@ struct Box4 {
 
 /// Every node's absolute box, by id. ELK gives a child's position inside its parent.
 fn boxes(node: &Value, dx: f64, dy: f64, out: &mut HashMap<String, Box4>) {
-    for child in node.get("children").and_then(Value::as_array).into_iter().flatten() {
+    for child in node
+        .get("children")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
         let (x, y) = (dx + number(child, "x"), dy + number(child, "y"));
         if let Some(id) = child.get("id").and_then(Value::as_str) {
-            out.insert(id.to_string(), Box4 { x, y, width: number(child, "width"), height: number(child, "height") });
+            out.insert(
+                id.to_string(),
+                Box4 {
+                    x,
+                    y,
+                    width: number(child, "width"),
+                    height: number(child, "height"),
+                },
+            );
         }
         boxes(child, x, y, out);
     }
@@ -61,51 +108,128 @@ fn boxes(node: &Value, dx: f64, dy: f64, out: &mut HashMap<String, Box4>) {
 
 type Route = (Vec<(f64, f64)>, Option<(f64, f64)>);
 
-/// Every edge's route and its label's place, by id, in absolute coordinates. An edge's points are given inside its
-/// `container`.
+/// Every edge's route and its label's place, by id, in absolute coordinates. An edge's points are
+/// given inside its `container`.
 fn routes(node: &Value, at: &HashMap<String, Box4>, out: &mut HashMap<String, Route>) {
-    for edge in node.get("edges").and_then(Value::as_array).into_iter().flatten() {
-        let (dx, dy) = edge.get("container").and_then(Value::as_str).and_then(|id| at.get(id)).map(|b| (b.x, b.y)).unwrap_or((0.0, 0.0));
+    for edge in node
+        .get("edges")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        let (dx, dy) = edge
+            .get("container")
+            .and_then(Value::as_str)
+            .and_then(|id| at.get(id))
+            .map(|b| (b.x, b.y))
+            .unwrap_or((0.0, 0.0));
         let point = |p: &Value| (dx + number(p, "x"), dy + number(p, "y"));
         let mut points = Vec::new();
-        for section in edge.get("sections").and_then(Value::as_array).into_iter().flatten() {
+        for section in edge
+            .get("sections")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
             if let Some(start) = section.get("startPoint") {
                 points.push(point(start));
             }
-            for bend in section.get("bendPoints").and_then(Value::as_array).into_iter().flatten() {
+            for bend in section
+                .get("bendPoints")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+            {
                 points.push(point(bend));
             }
             if let Some(end) = section.get("endPoint") {
                 points.push(point(end));
             }
         }
-        let label = edge.get("labels").and_then(Value::as_array).and_then(|labels| labels.first()).filter(|label| label.get("x").is_some()).map(point);
+        let label = edge
+            .get("labels")
+            .and_then(Value::as_array)
+            .and_then(|labels| labels.first())
+            .filter(|label| label.get("x").is_some())
+            .map(point);
         if let Some(id) = edge.get("id").and_then(Value::as_str) {
             out.insert(id.to_string(), (points, label));
         }
     }
-    for child in node.get("children").and_then(Value::as_array).into_iter().flatten() {
+    for child in node
+        .get("children")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
         routes(child, at, out);
     }
 }
 
-/// A placed ELK graph as absolute places: every node's box (x, y, width, height) and every edge's route, by id. For
-/// a caller that composed its own ELK graph and draws its own shapes.
-pub fn absolute(placed: &Value) -> (HashMap<String, (f64, f64, f64, f64)>, HashMap<String, Vec<(f64, f64)>>) {
+/// A placed ELK graph as absolute places: every node's box (x, y, width, height) and every edge's
+/// route, by id. For a caller that composed its own ELK graph and draws its own shapes.
+pub fn absolute(
+    placed: &Value,
+) -> (
+    HashMap<String, (f64, f64, f64, f64)>,
+    HashMap<String, Vec<(f64, f64)>>,
+) {
     let mut at = HashMap::new();
     boxes(placed, 0.0, 0.0, &mut at);
     let mut found = HashMap::new();
     routes(placed, &at, &mut found);
-    (at.into_iter().map(|(id, b)| (id, (b.x, b.y, b.width, b.height))).collect(), found.into_iter().map(|(id, (points, _))| (id, points)).collect())
+    (
+        at.into_iter()
+            .map(|(id, b)| (id, (b.x, b.y, b.width, b.height)))
+            .collect(),
+        found
+            .into_iter()
+            .map(|(id, (points, _))| (id, points))
+            .collect(),
+    )
 }
 
-fn shapes(node: &Node, at: &HashMap<String, Box4>, options: &Options, containers: &mut Vec<Shape>, leaves: &mut Vec<Shape>) {
+fn shapes(
+    node: &Node,
+    at: &HashMap<String, Box4>,
+    options: &Options,
+    containers: &mut Vec<Shape>,
+    leaves: &mut Vec<Shape>,
+) {
     let Some(b) = at.get(&node.id) else { return };
     if node.children.is_empty() {
-        let rows = if options.rows && node.holds.is_none() { node.rows.iter().map(compose::row_text).collect() } else { Vec::new() };
-        leaves.push(Shape::Box { x: b.x, y: b.y, width: b.width, height: b.height, label: node.label.clone(), kind: node.kind.clone(), tone: node.tone, element: node.id.clone(), rows, holds: node.holds, mark: node.mark, faded: node.faded });
+        let rows = if options.rows && node.holds.is_none() {
+            node.rows.iter().map(compose::row_text).collect()
+        } else {
+            Vec::new()
+        };
+        leaves.push(Shape::Box {
+            x: b.x,
+            y: b.y,
+            width: b.width,
+            height: b.height,
+            label: node.label.clone(),
+            kind: node.kind.clone(),
+            tone: node.tone,
+            element: node.id.clone(),
+            rows,
+            holds: node.holds,
+            mark: node.mark,
+            faded: node.faded,
+        });
     } else {
-        containers.push(Shape::Container { x: b.x, y: b.y, width: b.width, height: b.height, label: node.label.clone(), kind: node.kind.clone(), tone: node.tone, element: node.id.clone(), grouping: node.grouping, mark: node.mark });
+        containers.push(Shape::Container {
+            x: b.x,
+            y: b.y,
+            width: b.width,
+            height: b.height,
+            label: node.label.clone(),
+            kind: node.kind.clone(),
+            tone: node.tone,
+            element: node.id.clone(),
+            grouping: node.grouping,
+            mark: node.mark,
+        });
         for child in &node.children {
             shapes(child, at, options, containers, leaves);
         }
@@ -119,43 +243,73 @@ fn edge_of(b: &Box4, to: (f64, f64)) -> (f64, f64) {
     if dx == 0.0 && dy == 0.0 {
         return (cx, cy);
     }
-    let across = if dx == 0.0 { f64::INFINITY } else { b.width / 2.0 / dx.abs() };
-    let down = if dy == 0.0 { f64::INFINITY } else { b.height / 2.0 / dy.abs() };
+    let across = if dx == 0.0 {
+        f64::INFINITY
+    } else {
+        b.width / 2.0 / dx.abs()
+    };
+    let down = if dy == 0.0 {
+        f64::INFINITY
+    } else {
+        b.height / 2.0 / dy.abs()
+    };
     let t = across.min(down).min(1.0);
     (cx + dx * t, cy + dy * t)
 }
 
-/// The stress and force algorithms place by distance alone and take no account of a box's size, so boxes can land
-/// on each other (ELK's own behaviour, the same in its Java and JavaScript forms). This pushes the root's children
-/// apart until none overlap, keeps the padding, and resizes the root. The root's own links are then straight lines
-/// that no longer fit, so their routes are dropped and drawn afresh between the moved boxes.
+/// The stress and force algorithms place by distance alone and take no account of a box's size, so
+/// boxes can land on each other (ELK's own behaviour, the same in its Java and JavaScript forms).
+/// This pushes the root's children apart until none overlap, keeps the padding, and resizes the
+/// root. The root's own links are then straight lines that no longer fit, so their routes are
+/// dropped and drawn afresh between the moved boxes.
 fn spread(placed: &mut Value) {
-    let algorithm = placed["layoutOptions"]["elk.algorithm"].as_str().unwrap_or("");
+    let algorithm = placed["layoutOptions"]["elk.algorithm"]
+        .as_str()
+        .unwrap_or("");
     if !(algorithm.ends_with(".stress") || algorithm.ends_with(".force")) {
         return;
     }
     const GAP: f64 = 22.0;
     const PAD: f64 = 20.0;
-    let Some(children) = placed.get_mut("children").and_then(Value::as_array_mut) else { return };
-    let mut b: Vec<[f64; 4]> = children.iter().map(|c| [number(c, "x"), number(c, "y"), number(c, "width"), number(c, "height")]).collect();
+    let Some(children) = placed.get_mut("children").and_then(Value::as_array_mut) else {
+        return;
+    };
+    let mut b: Vec<[f64; 4]> = children
+        .iter()
+        .map(|c| {
+            [
+                number(c, "x"),
+                number(c, "y"),
+                number(c, "width"),
+                number(c, "height"),
+            ]
+        })
+        .collect();
     let mut moved = false;
-    // Rounds of pushing apart; a crowd that will not settle is first opened out about its middle, and tried again.
+    // Rounds of pushing apart; a crowd that will not settle is first opened out about its middle,
+    // and tried again.
     for round in 0..40 {
         let mut settled = false;
         for _ in 0..60 {
             let mut any = false;
             for i in 0..b.len() {
                 for j in i + 1..b.len() {
-                    let over_x = (b[i][0] + b[i][2]).min(b[j][0] + b[j][2]) - b[i][0].max(b[j][0]) + GAP;
-                    let over_y = (b[i][1] + b[i][3]).min(b[j][1] + b[j][3]) - b[i][1].max(b[j][1]) + GAP;
+                    let over_x =
+                        (b[i][0] + b[i][2]).min(b[j][0] + b[j][2]) - b[i][0].max(b[j][0]) + GAP;
+                    let over_y =
+                        (b[i][1] + b[i][3]).min(b[j][1] + b[j][3]) - b[i][1].max(b[j][1]) + GAP;
                     if over_x <= 0.01 || over_y <= 0.01 {
                         continue;
                     }
                     any = true;
-                    // Apart along the way that needs the smaller move; the one further left (or up, or first) goes back.
+                    // Apart along the way that needs the smaller move; the one further left (or up,
+                    // or first) goes back.
                     let axis = if over_x < over_y { 0 } else { 1 };
                     let over = if axis == 0 { over_x } else { over_y };
-                    let (ci, cj) = (b[i][axis] + b[i][axis + 2] / 2.0, b[j][axis] + b[j][axis + 2] / 2.0);
+                    let (ci, cj) = (
+                        b[i][axis] + b[i][axis + 2] / 2.0,
+                        b[j][axis] + b[j][axis + 2] / 2.0,
+                    );
                     let sign = if ci <= cj { 1.0 } else { -1.0 };
                     b[i][axis] -= sign * over / 2.0;
                     b[j][axis] += sign * over / 2.0;
@@ -193,13 +347,29 @@ fn spread(placed: &mut Value) {
     placed["width"] = width.into();
     placed["height"] = height.into();
     let root = placed["id"].as_str().unwrap_or("root").to_string();
-    for edge in placed.get_mut("edges").and_then(Value::as_array_mut).into_iter().flatten() {
-        if edge.get("container").and_then(Value::as_str).is_some_and(|c| c != root) {
+    for edge in placed
+        .get_mut("edges")
+        .and_then(Value::as_array_mut)
+        .into_iter()
+        .flatten()
+    {
+        if edge
+            .get("container")
+            .and_then(Value::as_str)
+            .is_some_and(|c| c != root)
+        {
             continue;
         }
-        let Some(edge) = edge.as_object_mut() else { continue };
+        let Some(edge) = edge.as_object_mut() else {
+            continue;
+        };
         edge.remove("sections");
-        for label in edge.get_mut("labels").and_then(Value::as_array_mut).into_iter().flatten() {
+        for label in edge
+            .get_mut("labels")
+            .and_then(Value::as_array_mut)
+            .into_iter()
+            .flatten()
+        {
             if let Some(label) = label.as_object_mut() {
                 label.remove("x");
             }
@@ -230,25 +400,46 @@ pub fn scene(placed: &Value, graph: &Graph, options: &Options) -> Placed {
                 }
                 (points, *label)
             }
-            // A link the algorithm did not route (stress and force route none; rectpacking and the like route none
-            // between containers): a straight line from the edge of one box to the edge of the other, named halfway.
+            // A link the algorithm did not route (stress and force route none; rectpacking and the
+            // like route none between containers): a straight line from the edge of one box to the
+            // edge of the other, named halfway.
             _ => match (at.get(&link.from), at.get(&link.to)) {
                 (Some(a), Some(b)) => {
                     let start = edge_of(a, (b.x + b.width / 2.0, b.y + b.height / 2.0));
                     let end = edge_of(b, (a.x + a.width / 2.0, a.y + a.height / 2.0));
-                    (vec![start, end], Some(((start.0 + end.0) / 2.0, (start.1 + end.1) / 2.0)))
+                    (
+                        vec![start, end],
+                        Some(((start.0 + end.0) / 2.0, (start.1 + end.1) / 2.0)),
+                    )
                 }
                 _ => continue,
             },
         };
-        let label = match (&link.label, label, options.labels && !compose::from_port(link, options)) {
+        let label = match (
+            &link.label,
+            label,
+            options.labels && !compose::from_port(link, options),
+        ) {
             (Some(text), Some((x, y)), true) => Some((x, y, text.clone())),
             _ => None,
         };
-        out.push(Shape::Link { points, kind: link.kind, from: link.from.clone(), to: link.to.clone(), name: link.label.clone(), label, mark: link.mark });
+        out.push(Shape::Link {
+            points,
+            kind: link.kind,
+            from: link.from.clone(),
+            to: link.to.clone(),
+            name: link.label.clone(),
+            label,
+            mark: link.mark,
+        });
     }
     out.extend(leaves);
-    Placed { title: graph.title.clone(), width: number(placed, "width"), height: number(placed, "height"), shapes: out }
+    Placed {
+        title: graph.title.clone(),
+        width: number(placed, "width"),
+        height: number(placed, "height"),
+        shapes: out,
+    }
 }
 
 #[cfg(test)]
@@ -258,28 +449,74 @@ mod tests {
 
     #[test]
     fn boxes_placed_by_distance_are_pushed_apart() {
-        let child = |id: &str, x: f64, y: f64| json!({ "id": id, "x": x, "y": y, "width": 100.0, "height": 40.0 });
+        let child = |id: &str, x: f64, y: f64| {
+            json!({
+                "id": id,
+                "x": x,
+                "y": y,
+                "width": 100.0,
+                "height": 40.0,
+            })
+        };
         let mut placed = json!({
             "id": "root", "width": 200.0, "height": 100.0,
             "layoutOptions": { "elk.algorithm": "org.eclipse.elk.stress" },
             "children": [child("a", 20.0, 20.0), child("b", 60.0, 30.0), child("c", 70.0, 25.0)],
-            "edges": [{ "id": "e0", "sources": ["a"], "targets": ["b"], "sections": [{ "startPoint": { "x": 70.0, "y": 40.0 }, "endPoint": { "x": 110.0, "y": 50.0 } }] }],
+            "edges": [{
+                "id": "e0",
+                "sources": ["a"],
+                "targets": ["b"],
+                "sections": [{
+                    "startPoint": { "x": 70.0, "y": 40.0 },
+                    "endPoint": { "x": 110.0, "y": 50.0 },
+                }],
+            }],
         });
         spread(&mut placed);
-        let b: Vec<[f64; 4]> = placed["children"].as_array().unwrap().iter().map(|c| [number(c, "x"), number(c, "y"), number(c, "width"), number(c, "height")]).collect();
+        let b: Vec<[f64; 4]> = placed["children"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| {
+                [
+                    number(c, "x"),
+                    number(c, "y"),
+                    number(c, "width"),
+                    number(c, "height"),
+                ]
+            })
+            .collect();
         for i in 0..b.len() {
             for j in i + 1..b.len() {
-                let apart = b[i][0] + b[i][2] <= b[j][0] || b[j][0] + b[j][2] <= b[i][0] || b[i][1] + b[i][3] <= b[j][1] || b[j][1] + b[j][3] <= b[i][1];
+                let apart = b[i][0] + b[i][2] <= b[j][0]
+                    || b[j][0] + b[j][2] <= b[i][0]
+                    || b[i][1] + b[i][3] <= b[j][1]
+                    || b[j][1] + b[j][3] <= b[i][1];
                 assert!(apart, "{i} and {j} still overlap");
             }
-            assert!(b[i][0] >= 20.0 && b[i][1] >= 20.0 && b[i][0] + b[i][2] <= number(&placed, "width") && b[i][1] + b[i][3] <= number(&placed, "height"));
+            assert!(
+                b[i][0] >= 20.0
+                    && b[i][1] >= 20.0
+                    && b[i][0] + b[i][2] <= number(&placed, "width")
+                    && b[i][1] + b[i][3] <= number(&placed, "height")
+            );
         }
-        assert!(placed["edges"][0].get("sections").is_none(), "a route between moved boxes is drawn afresh");
+        assert!(
+            placed["edges"][0].get("sections").is_none(),
+            "a route between moved boxes is drawn afresh"
+        );
     }
 
     #[test]
     fn a_layered_placing_is_left_alone() {
-        let mut placed = json!({ "id": "root", "layoutOptions": { "elk.algorithm": "org.eclipse.elk.layered" }, "children": [{ "id": "a", "x": 0.0, "y": 0.0, "width": 50.0, "height": 50.0 }, { "id": "b", "x": 10.0, "y": 10.0, "width": 50.0, "height": 50.0 }] });
+        let mut placed = json!({
+            "id": "root",
+            "layoutOptions": { "elk.algorithm": "org.eclipse.elk.layered" },
+            "children": [
+                { "id": "a", "x": 0.0, "y": 0.0, "width": 50.0, "height": 50.0 },
+                { "id": "b", "x": 10.0, "y": 10.0, "width": 50.0, "height": 50.0 },
+            ],
+        });
         let before = placed.clone();
         spread(&mut placed);
         assert_eq!(placed, before);
@@ -287,7 +524,12 @@ mod tests {
 
     #[test]
     fn a_straight_link_leaves_from_the_edge_of_its_box() {
-        let b = Box4 { x: 0.0, y: 0.0, width: 100.0, height: 40.0 };
+        let b = Box4 {
+            x: 0.0,
+            y: 0.0,
+            width: 100.0,
+            height: 40.0,
+        };
         assert_eq!(edge_of(&b, (300.0, 20.0)), (100.0, 20.0));
         assert_eq!(edge_of(&b, (50.0, -200.0)), (50.0, 0.0));
         assert_eq!(edge_of(&b, (50.0, 20.0)), (50.0, 20.0));

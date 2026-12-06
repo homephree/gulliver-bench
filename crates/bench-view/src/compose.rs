@@ -30,17 +30,26 @@ pub struct Options {
     pub algorithm: String,
     /// `RIGHT`, `DOWN`, `LEFT` or `UP`.
     pub direction: String,
-    /// Ids of boxes or containers to keep in this order along the direction, whatever the links between them say:
-    /// a map's bands. The placer is given an unseen link from each to the next.
+    /// Ids of boxes or containers to keep in this order along the direction, whatever the links
+    /// between them say: a map's bands. The placer is given an unseen link from each to the next.
     pub order: Vec<String>,
-    /// Pairs of ids, the first to be placed before the second along the direction: how a view wraps a long row of
-    /// boxes into several. The placer is given an unseen link for each.
+    /// Pairs of ids, the first to be placed before the second along the direction: how a view wraps
+    /// a long row of boxes into several. The placer is given an unseen link for each.
     pub before: Vec<(String, String)>,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Options { rows: true, extends: false, references: true, labels: true, algorithm: "layered".into(), direction: "RIGHT".into(), order: Vec::new(), before: Vec::new() }
+        Options {
+            rows: true,
+            extends: false,
+            references: true,
+            labels: true,
+            algorithm: "layered".into(),
+            direction: "RIGHT".into(),
+            order: Vec::new(),
+            before: Vec::new(),
+        }
     }
 }
 
@@ -50,12 +59,22 @@ pub fn width(text: &str, size: f64) -> f64 {
 }
 
 pub fn row_text(row: &super::data::Row) -> String {
-    format!("{}: {}{}", row.name, row.value, if row.many { " *" } else { "" })
+    format!(
+        "{}: {}{}",
+        row.name,
+        row.value,
+        if row.many { " *" } else { "" }
+    )
 }
 
 /// Where a box's rows begin, below its kind line and its label.
 pub fn head(node: &Node) -> f64 {
-    TITLE_HEIGHT + if node.kind.is_some() { KIND_HEIGHT } else { 0.0 }
+    TITLE_HEIGHT
+        + if node.kind.is_some() {
+            KIND_HEIGHT
+        } else {
+            0.0
+        }
 }
 
 pub fn size(node: &Node, options: &Options) -> (f64, f64) {
@@ -82,10 +101,12 @@ pub fn port_id(node: &str, row: &str) -> String {
     format!("{node}::{row}")
 }
 
-/// Whether a link is handed to ELK the other way round: `extends` under the tree and radial layouts, which grow from
-/// a root, and any link the view marked `back`.
+/// Whether a link is handed to ELK the other way round: `extends` under the tree and radial
+/// layouts, which grow from a root, and any link the view marked `back`.
 pub fn upside_down(options: &Options, link: &Link) -> bool {
-    link.back != (link.kind == LinkKind::Extends && matches!(options.algorithm.as_str(), "mrtree" | "radial"))
+    link.back
+        != (link.kind == LinkKind::Extends
+            && matches!(options.algorithm.as_str(), "mrtree" | "radial"))
 }
 
 fn ported(options: &Options) -> bool {
@@ -111,14 +132,26 @@ pub fn drawn<'a>(graph: &'a Graph, options: &Options) -> Vec<&'a Link> {
 
 fn node(node: &Node, options: &Options, leaving: &HashSet<(&str, &str)>) -> Value {
     if !node.children.is_empty() {
-        let top = GROUP_TITLE + if node.kind.is_some() { KIND_HEIGHT } else { 0.0 } + 6.0;
+        let top = GROUP_TITLE
+            + if node.kind.is_some() {
+                KIND_HEIGHT
+            } else {
+                0.0
+            }
+            + 6.0;
+        let children: Vec<Value> = node
+            .children
+            .iter()
+            .map(|child| self::node(child, options, leaving))
+            .collect();
+        let smallest = format!("({},{})", width(&node.label, TITLE_SIZE) + 28.0, top + 14.0);
         return json!({
             "id": node.id,
-            "children": node.children.iter().map(|child| self::node(child, options, leaving)).collect::<Vec<_>>(),
+            "children": children,
             "layoutOptions": {
                 "elk.padding": format!("[top={top},left=14,bottom=14,right=14]"),
                 "elk.nodeSize.constraints": "MINIMUM_SIZE",
-                "elk.nodeSize.minimum": format!("({},{})", width(&node.label, TITLE_SIZE) + 28.0, top + 14.0),
+                "elk.nodeSize.minimum": smallest,
             },
         });
     }
@@ -128,8 +161,19 @@ fn node(node: &Node, options: &Options, leaving: &HashSet<(&str, &str)>) -> Valu
         for (index, row) in node.rows.iter().enumerate() {
             if leaving.contains(&(node.id.as_str(), row.name.as_str())) {
                 let y = head(node) + index as f64 * ROW_HEIGHT + ROW_HEIGHT / 2.0;
-                let (side, x) = if options.direction == "LEFT" { ("WEST", 0.0) } else { ("EAST", wide) };
-                ports.push(json!({ "id": port_id(&node.id, &row.name), "x": x, "y": y, "width": 0.0, "height": 0.0, "layoutOptions": { "elk.port.side": side } }));
+                let (side, x) = if options.direction == "LEFT" {
+                    ("WEST", 0.0)
+                } else {
+                    ("EAST", wide)
+                };
+                ports.push(json!({
+                    "id": port_id(&node.id, &row.name),
+                    "x": x,
+                    "y": y,
+                    "width": 0.0,
+                    "height": 0.0,
+                    "layoutOptions": { "elk.port.side": side },
+                }));
             }
         }
     }
@@ -146,7 +190,8 @@ pub fn from_port(link: &Link, options: &Options) -> bool {
     link.from_row && link.label.is_some() && ported(options)
 }
 
-/// The ELK graph: containers, boxes, a port for each row a link leaves from, and the links as edges held at the root.
+/// The ELK graph: containers, boxes, a port for each row a link leaves from, and the links as edges
+/// held at the root.
 pub fn graph(graph: &Graph, options: &Options) -> Value {
     let links = drawn(graph, options);
     let mut plain = HashSet::new();
@@ -155,30 +200,58 @@ pub fn graph(graph: &Graph, options: &Options) -> Value {
             plain.insert(node.id.as_str());
         }
     });
-    let leaving: HashSet<(&str, &str)> =
-        links.iter().filter(|link| from_port(link, options) && plain.contains(link.from.as_str())).filter_map(|link| Some((link.from.as_str(), link.label.as_deref()?))).collect();
+    let leaving: HashSet<(&str, &str)> = links
+        .iter()
+        .filter(|link| from_port(link, options) && plain.contains(link.from.as_str()))
+        .filter_map(|link| Some((link.from.as_str(), link.label.as_deref()?)))
+        .collect();
 
     let mut known = HashSet::new();
     graph.walk(&mut |node| {
         known.insert(node.id.as_str());
     });
-    let kept: Vec<&String> = options.order.iter().filter(|id| known.contains(id.as_str())).collect();
-    let pairs = kept.windows(2).map(|pair| (pair[0], pair[1])).chain(options.before.iter().filter(|(a, b)| known.contains(a.as_str()) && known.contains(b.as_str())).map(|(a, b)| (a, b)));
-    let ordering = pairs.enumerate().map(|(index, (a, b))| json!({ "id": format!("order{index}"), "sources": [a], "targets": [b] })).collect::<Vec<_>>();
+    let kept: Vec<&String> = options
+        .order
+        .iter()
+        .filter(|id| known.contains(id.as_str()))
+        .collect();
+    let pairs = kept.windows(2).map(|pair| (pair[0], pair[1])).chain(
+        options
+            .before
+            .iter()
+            .filter(|(a, b)| known.contains(a.as_str()) && known.contains(b.as_str()))
+            .map(|(a, b)| (a, b)),
+    );
+    let ordering = pairs
+        .enumerate()
+        .map(|(index, (a, b))| {
+            json!({ "id": format!("order{index}"), "sources": [a], "targets": [b] })
+        })
+        .collect::<Vec<_>>();
 
     let edges: Vec<Value> = links
         .iter()
         .enumerate()
         .map(|(index, link)| {
-            let port = link.label.as_deref().filter(|label| leaving.contains(&(link.from.as_str(), *label)));
-            let source = port.map(|label| port_id(&link.from, label)).unwrap_or_else(|| link.from.clone());
+            let port = link
+                .label
+                .as_deref()
+                .filter(|label| leaving.contains(&(link.from.as_str(), *label)));
+            let source = port
+                .map(|label| port_id(&link.from, label))
+                .unwrap_or_else(|| link.from.clone());
             let mut edge = if upside_down(options, link) {
                 json!({ "id": format!("e{index}"), "sources": [link.to], "targets": [source] })
             } else {
                 json!({ "id": format!("e{index}"), "sources": [source], "targets": [link.to] })
             };
             if let (Some(label), None, true) = (&link.label, port, options.labels) {
-                edge["labels"] = json!([{ "id": format!("l{index}"), "text": label, "width": width(label, LABEL_SIZE) + 6.0, "height": 13.0 }]);
+                edge["labels"] = json!([{
+                    "id": format!("l{index}"),
+                    "text": label,
+                    "width": width(label, LABEL_SIZE) + 6.0,
+                    "height": 13.0,
+                }]);
             }
             edge
         })
@@ -186,9 +259,16 @@ pub fn graph(graph: &Graph, options: &Options) -> Value {
         .collect();
 
     let algorithm = match options.algorithm.as_str() {
-        "layered" | "mrtree" | "radial" | "rectpacking" | "force" | "stress" | "box" | "disco" => format!("org.eclipse.elk.{}", options.algorithm),
+        "layered" | "mrtree" | "radial" | "rectpacking" | "force" | "stress" | "box" | "disco" => {
+            format!("org.eclipse.elk.{}", options.algorithm)
+        }
         other => other.to_string(),
     };
+    let children: Vec<Value> = graph
+        .nodes
+        .iter()
+        .map(|child| node(child, options, &leaving))
+        .collect();
     json!({
         "id": "root",
         "layoutOptions": {
@@ -206,7 +286,7 @@ pub fn graph(graph: &Graph, options: &Options) -> Value {
             "elk.stress.desiredEdgeLength": "190",
             "elk.padding": "[top=20,left=20,bottom=20,right=20]",
         },
-        "children": graph.nodes.iter().map(|child| node(child, options, &leaving)).collect::<Vec<_>>(),
+        "children": children,
         "edges": edges,
     })
 }

@@ -1,7 +1,7 @@
-//! Gulliver Bench's core (DESIGN.md §8). Everything that knows anything is here: the project file, the library read
-//! through Gulliver, the views and what a selected thing says, the one table of commands, the guide, and the agent's
-//! face. The window, the command line and
-//! the agent all reach it the same way: `Bench::call`, with who is asking, a command's name and its arguments.
+//! Gulliver Bench's core (DESIGN.md §8). Everything that knows anything is here: the project file,
+//! the library read through Gulliver, the views and what a selected thing says, the one table of
+//! commands, the guide, and the agent's face. The window, the command line and the agent all reach
+//! it the same way: `Bench::call`, with who is asking, a command's name and its arguments.
 
 pub mod commands;
 pub mod guide;
@@ -25,8 +25,9 @@ struct Job {
     answer: mpsc::Sender<Result<Value, String>>,
 }
 
-/// An open project. One thread owns it and every workspace Gulliver has loaded for it; a call is a message to that
-/// thread. So a `Bench` can be held by a window, a server or a test and called from any thread.
+/// An open project. One thread owns it and every workspace Gulliver has loaded for it; a call is a
+/// message to that thread. So a `Bench` can be held by a window, a server or a test and called from
+/// any thread.
 pub struct Bench {
     jobs: mpsc::Sender<Job>,
 }
@@ -51,18 +52,32 @@ impl Bench {
                     }
                 };
                 for job in waiting {
-                    let _ = job.answer.send(commands::call(&mut desk, &job.person, &job.name, &job.arguments));
+                    let _ = job.answer.send(commands::call(
+                        &mut desk,
+                        &job.person,
+                        &job.name,
+                        &job.arguments,
+                    ));
                 }
             })
             .map_err(|e| format!("the bench could not start: {e}"))?;
-        said.recv().map_err(|_| "the bench stopped while opening the project".to_string())??;
+        said.recv()
+            .map_err(|_| "the bench stopped while opening the project".to_string())??;
         Ok(Bench { jobs })
     }
 
     /// Any row of the command table, for one person.
     pub fn call(&self, person: &str, name: &str, arguments: &Value) -> Result<Value, String> {
         let (answer, said) = mpsc::channel();
-        self.jobs.send(Job { person: person.to_string(), name: name.to_string(), arguments: arguments.clone(), answer }).map_err(|_| "the bench has stopped".to_string())?;
-        said.recv().map_err(|_| "the bench stopped before it answered".to_string())?
+        self.jobs
+            .send(Job {
+                person: person.to_string(),
+                name: name.to_string(),
+                arguments: arguments.clone(),
+                answer,
+            })
+            .map_err(|_| "the bench has stopped".to_string())?;
+        said.recv()
+            .map_err(|_| "the bench stopped before it answered".to_string())?
     }
 }

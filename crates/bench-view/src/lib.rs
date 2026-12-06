@@ -1,8 +1,9 @@
-//! The view engine (DESIGN.md §5.1): view data, composed into an ELK graph, placed by ELK, drawn as SVG. Brought
-//! across from Gulliver Expert's `expert-view` as it was.
+//! The view engine (DESIGN.md §5.1): view data, composed into an ELK graph, placed by ELK, drawn as
+//! SVG. Brought across from Gulliver Expert's `expert-view` as it was.
 //!
-//! Nothing here knows Gulliver, RDF or a file: `bench-core` resolves a view into view data and this crate does the
-//! rest, so a picture is plain data until the last step and can be tested before it is drawn.
+//! Nothing here knows Gulliver, RDF or a file: `bench-core` resolves a view into view data and this
+//! crate does the rest, so a picture is plain data until the last step and can be tested before it
+//! is drawn.
 //!
 //! ```text
 //! view data ──compose──▶ ELK graph ──place──▶ placed scene ──draw──▶ SVG

@@ -1,8 +1,8 @@
-//! B1, looking (DESIGN.md §12): every view in the catalogue drawn as a picture, grouping by package, what a selected
-//! thing says, and the rule that the page holds no list of its own.
+//! B1, looking (DESIGN.md §12): every view in the catalogue drawn as a picture, grouping by
+//! package, what a selected thing says, and the rule that the page holds no list of its own.
 //!
-//! A picture is tested as what it is, the SVG the bench answers with: which boxes are in it, where each was put, and
-//! what is inside what.
+//! A picture is tested as what it is, the SVG the bench answers with: which boxes are in it, where
+//! each was put, and what is inside what.
 
 use bench_core::{Bench, views};
 use serde_json::{Value, json};
@@ -32,20 +32,31 @@ struct Placed {
 
 impl Placed {
     fn holds(&self, other: &Placed) -> bool {
-        other.x >= self.x && other.y >= self.y && other.x + other.width <= self.x + self.width + 0.5 && other.y + other.height <= self.y + self.height + 0.5
+        other.x >= self.x
+            && other.y >= self.y
+            && other.x + other.width <= self.x + self.width + 0.5
+            && other.y + other.height <= self.y + self.height + 0.5
     }
 
     fn overlaps(&self, other: &Placed) -> bool {
-        self.x < other.x + other.width && other.x < self.x + self.width && self.y < other.y + other.height && other.y < self.y + self.height
+        self.x < other.x + other.width
+            && other.x < self.x + self.width
+            && self.y < other.y + other.height
+            && other.y < self.y + self.height
     }
 }
 
 fn attribute<'a>(tag: &'a str, name: &str) -> &'a str {
-    let from = tag.find(&format!(" {name}=\"")).unwrap_or_else(|| panic!("no {name} in {tag}")) + name.len() + 3;
+    let from = tag
+        .find(&format!(" {name}=\""))
+        .unwrap_or_else(|| panic!("no {name} in {tag}"))
+        + name.len()
+        + 3;
     &tag[from..from + tag[from..].find('"').unwrap()]
 }
 
-/// The shapes of one kind in a picture (`box` or `container`), each with the rectangle drawn for it.
+/// The shapes of one kind in a picture (`box` or `container`), each with the rectangle drawn for
+/// it.
 fn shapes(svg: &str, kind: &str) -> Vec<Placed> {
     svg.split("<g class=\"")
         .skip(1)
@@ -53,13 +64,29 @@ fn shapes(svg: &str, kind: &str) -> Vec<Placed> {
         .map(|group| {
             let rect = &group[group.find("<rect").unwrap()..];
             let number = |name: &str| attribute(rect, name).parse::<f64>().unwrap();
-            Placed { id: attribute(&group[..group.find('>').unwrap()], "data-element").replace("&amp;", "&"), x: number("x"), y: number("y"), width: number("width"), height: number("height") }
+            Placed {
+                id: attribute(&group[..group.find('>').unwrap()], "data-element")
+                    .replace("&amp;", "&"),
+                x: number("x"),
+                y: number("y"),
+                width: number("width"),
+                height: number("height"),
+            }
         })
         .collect()
 }
 
 fn links(svg: &str) -> Vec<(String, String, String)> {
-    svg.split("<g class=\"link").skip(1).map(|group| (attribute(group, "data-from").to_string(), attribute(group, "data-name").to_string(), attribute(group, "data-to").to_string())).collect()
+    svg.split("<g class=\"link")
+        .skip(1)
+        .map(|group| {
+            (
+                attribute(group, "data-from").to_string(),
+                attribute(group, "data-name").to_string(),
+                attribute(group, "data-to").to_string(),
+            )
+        })
+        .collect()
 }
 
 fn short(id: &str) -> &str {
@@ -67,7 +94,9 @@ fn short(id: &str) -> &str {
 }
 
 fn view(bench: &Bench, arguments: Value) -> Value {
-    bench.call(PERSON, "view", &arguments).unwrap_or_else(|problem| panic!("{arguments}: {problem}"))
+    bench
+        .call(PERSON, "view", &arguments)
+        .unwrap_or_else(|problem| panic!("{arguments}: {problem}"))
 }
 
 fn svg(answer: &Value) -> &str {
@@ -75,27 +104,53 @@ fn svg(answer: &Value) -> &str {
 }
 
 fn key(answer: &Value) -> Vec<&str> {
-    answer["key"].as_array().unwrap().iter().map(|entry| entry["name"].as_str().unwrap()).collect()
+    answer["key"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| entry["name"].as_str().unwrap())
+        .collect()
 }
 
-/// What every picture must be: something in it, nothing on top of anything else, every box inside the picture.
+/// What every picture must be: something in it, nothing on top of anything else, every box inside
+/// the picture.
 fn sound(answer: &Value) {
     let (picture, title) = (svg(answer), answer["title"].as_str().unwrap());
-    assert!(picture.starts_with("<svg ") && picture.trim_end().ends_with("</svg>"), "{title} is not an SVG");
+    assert!(
+        picture.starts_with("<svg ") && picture.trim_end().ends_with("</svg>"),
+        "{title} is not an SVG"
+    );
     let boxes = shapes(picture, "box");
     assert!(!boxes.is_empty(), "{title} has nothing in it");
-    let (width, height) = (answer["width"].as_f64().unwrap(), answer["height"].as_f64().unwrap());
+    let (width, height) = (
+        answer["width"].as_f64().unwrap(),
+        answer["height"].as_f64().unwrap(),
+    );
     for (index, one) in boxes.iter().enumerate() {
-        assert!(one.x >= 0.0 && one.y >= 0.0 && one.x + one.width <= width + 0.5 && one.y + one.height <= height + 0.5, "{title}: {} is off the picture", one.id);
+        assert!(
+            one.x >= 0.0
+                && one.y >= 0.0
+                && one.x + one.width <= width + 0.5
+                && one.y + one.height <= height + 0.5,
+            "{title}: {} is off the picture",
+            one.id
+        );
         for other in &boxes[index + 1..] {
-            assert!(!one.overlaps(other), "{title}: {} is drawn on top of {}", one.id, other.id);
+            assert!(
+                !one.overlaps(other),
+                "{title}: {} is drawn on top of {}",
+                one.id,
+                other.id
+            );
         }
     }
 }
 
 /// The views a target's catalogue lists, with the thing each needs to start from.
 fn every_view(bench: &Bench, target: &str, focus: &str) -> Vec<(String, Value)> {
-    let catalogue = bench.call(PERSON, "views", &json!({ "target": target })).unwrap();
+    let catalogue = bench
+        .call(PERSON, "views", &json!({ "target": target }))
+        .unwrap();
     catalogue["views"]
         .as_array()
         .unwrap()
@@ -115,36 +170,101 @@ fn every_view(bench: &Bench, target: &str, focus: &str) -> Vec<(String, Value)> 
 fn every_view_of_a_model_is_drawn() {
     let bench = bench();
     let drawn = every_view(&bench, MODEL, "svc-day-surgery");
-    assert_eq!(drawn.iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>(), ["flow", "map", "containment", "neighbourhood", "trace", "overview", "matrix"]);
+    assert_eq!(
+        drawn
+            .iter()
+            .map(|(name, _)| name.as_str())
+            .collect::<Vec<_>>(),
+        [
+            "flow",
+            "map",
+            "containment",
+            "neighbourhood",
+            "trace",
+            "overview",
+            "matrix"
+        ]
+    );
     for (name, answer) in &drawn {
         if name == "matrix" {
             assert_eq!(answer["kind"], "grid");
             continue;
         }
-        assert_eq!((answer["kind"].as_str(), answer["view"].as_str()), (Some("picture"), Some(name.as_str())));
+        assert_eq!(
+            (answer["kind"].as_str(), answer["view"].as_str()),
+            (Some("picture"), Some(name.as_str()))
+        );
         sound(answer);
     }
     let of = |name: &str| &drawn.iter().find(|(known, _)| known == name).unwrap().1;
     // The flow: every element, every link, by package.
-    assert_eq!((of("flow")["things"].as_u64(), of("flow")["links"].as_u64()), (Some(25), Some(31)));
-    assert_eq!(key(of("flow")), ["Control", "Interest", "Operations", "Planning and Investment", "Policy"]);
+    assert_eq!(
+        (of("flow")["things"].as_u64(), of("flow")["links"].as_u64()),
+        (Some(25), Some(31))
+    );
+    assert_eq!(
+        key(of("flow")),
+        [
+            "Control",
+            "Interest",
+            "Operations",
+            "Planning and Investment",
+            "Policy"
+        ]
+    );
     // The overview: every element as a tile, and no lines.
-    assert_eq!((of("overview")["things"].as_u64(), of("overview")["links"].as_u64()), (Some(25), Some(0)));
+    assert_eq!(
+        (
+            of("overview")["things"].as_u64(),
+            of("overview")["links"].as_u64()
+        ),
+        (Some(25), Some(0))
+    );
     // The neighbourhood of the day surgery: itself and the seven things one link away.
-    let near: Vec<String> = shapes(svg(of("neighbourhood")), "box").iter().map(|placed| short(&placed.id).to_string()).collect();
+    let near: Vec<String> = shapes(svg(of("neighbourhood")), "box")
+        .iter()
+        .map(|placed| short(&placed.id).to_string())
+        .collect();
     assert_eq!(near.len(), 8);
-    assert!(near.contains(&"svc-day-surgery".to_string()) && near.contains(&"proc-consult".to_string()) && !near.contains(&"svc-prescriptions".to_string()));
+    assert!(
+        near.contains(&"svc-day-surgery".to_string())
+            && near.contains(&"proc-consult".to_string())
+            && !near.contains(&"svc-prescriptions".to_string())
+    );
     // The trace from it: only what its links lead to, and the ends it may be asked for.
-    let traced: Vec<String> = shapes(svg(of("trace")), "box").iter().map(|placed| short(&placed.id).to_string()).collect();
-    assert!(traced.contains(&"staff-reception".to_string()) && !traced.contains(&"proc-consult".to_string()), "a process points at the service, so it is not downstream of it");
-    assert_eq!(of("trace")["choices"]["to"].as_array().unwrap().len(), traced.len() - 1);
+    let traced: Vec<String> = shapes(svg(of("trace")), "box")
+        .iter()
+        .map(|placed| short(&placed.id).to_string())
+        .collect();
+    assert!(
+        traced.contains(&"staff-reception".to_string())
+            && !traced.contains(&"proc-consult".to_string()),
+        "a process points at the service, so it is not downstream of it"
+    );
+    assert_eq!(
+        of("trace")["choices"]["to"].as_array().unwrap().len(),
+        traced.len() - 1
+    );
 }
 
 #[test]
 fn every_view_of_a_schema_is_drawn() {
     let bench = bench();
     let drawn = every_view(&bench, SCHEMA, "Service");
-    assert_eq!(drawn.iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>(), ["class-map", "inheritance", "around", "usage", "overview", "matrix"]);
+    assert_eq!(
+        drawn
+            .iter()
+            .map(|(name, _)| name.as_str())
+            .collect::<Vec<_>>(),
+        [
+            "class-map",
+            "inheritance",
+            "around",
+            "usage",
+            "overview",
+            "matrix"
+        ]
+    );
     for (name, answer) in drawn.iter().filter(|(name, _)| name != "matrix") {
         assert_eq!(answer["view"].as_str(), Some(name.as_str()));
         sound(answer);
@@ -153,80 +273,222 @@ fn every_view_of_a_schema_is_drawn() {
     // The class map: every class, in its package, each package a container.
     let map = svg(of("class-map"));
     assert_eq!(shapes(map, "box").len(), 30);
-    let packages: Vec<String> = shapes(map, "container").iter().map(|placed| placed.id.clone()).collect();
-    assert_eq!(packages, ["package::Control", "package::Delivery", "package::Evidence and Research", "package::Interest", "package::Operations", "package::Planning and Investment", "package::Policy", "package::No package"]);
+    let packages: Vec<String> = shapes(map, "container")
+        .iter()
+        .map(|placed| placed.id.clone())
+        .collect();
+    assert_eq!(
+        packages,
+        [
+            "package::Control",
+            "package::Delivery",
+            "package::Evidence and Research",
+            "package::Interest",
+            "package::Operations",
+            "package::Planning and Investment",
+            "package::Policy",
+            "package::No package"
+        ]
+    );
     // Inheritance: only `extends`, and one for every class that is a kind of another.
     let kinds = links(svg(of("inheritance")));
     assert_eq!(kinds.len(), 29);
-    assert!(kinds.iter().all(|(_, name, _)| name.is_empty()), "an extends has no name of its own");
-    assert_eq!(kinds.iter().filter(|(_, _, to)| short(to) == "Element").count(), 28);
-    assert!(kinds.iter().any(|(from, _, to)| short(from) == "Strategy" && short(to) == "Intervention"), "a strategy is a kind of intervention");
+    assert!(
+        kinds.iter().all(|(_, name, _)| name.is_empty()),
+        "an extends has no name of its own"
+    );
+    assert_eq!(
+        kinds
+            .iter()
+            .filter(|(_, _, to)| short(to) == "Element")
+            .count(),
+        28
+    );
+    assert!(
+        kinds
+            .iter()
+            .any(|(from, _, to)| short(from) == "Strategy" && short(to) == "Intervention"),
+        "a strategy is a kind of intervention"
+    );
     // Around Service: Service, and only classes one link from it.
-    let around: Vec<String> = shapes(svg(of("around")), "box").iter().map(|placed| short(&placed.id).to_string()).collect();
-    assert!(around.contains(&"Service".to_string()) && around.contains(&"Population".to_string()) && !around.contains(&"Risk".to_string()), "{around:?}");
+    let around: Vec<String> = shapes(svg(of("around")), "box")
+        .iter()
+        .map(|placed| short(&placed.id).to_string())
+        .collect();
+    assert!(
+        around.contains(&"Service".to_string())
+            && around.contains(&"Population".to_string())
+            && !around.contains(&"Risk".to_string()),
+        "{around:?}"
+    );
     // Usage: Corner Clinic has two services and no project.
     let usage = svg(of("usage"));
     assert!(usage.contains("«2 elements»") && usage.contains("«0 elements»"));
     // The matrix says which class refers to which.
     let matrix = of("matrix");
-    let (row, column) = (matrix["rows"].as_array().unwrap().iter().position(|row| row == "Service").unwrap(), matrix["columns"].as_array().unwrap().iter().position(|column| column == "Population").unwrap());
+    let (row, column) = (
+        matrix["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .position(|row| row == "Service")
+            .unwrap(),
+        matrix["columns"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .position(|column| column == "Population")
+            .unwrap(),
+    );
     assert_eq!(matrix["cells"][row][column], "serves");
 }
 
 #[test]
 fn by_package_every_thing_is_drawn_inside_its_package() {
     let bench = bench();
-    let contents = bench.call(PERSON, "contents", &json!({ "target": MODEL })).unwrap();
-    let flow = view(&bench, json!({ "target": MODEL, "view": "flow", "group": "package" }));
+    let contents = bench
+        .call(PERSON, "contents", &json!({ "target": MODEL }))
+        .unwrap();
+    let flow = view(
+        &bench,
+        json!({ "target": MODEL, "view": "flow", "group": "package" }),
+    );
     let (containers, boxes) = (shapes(svg(&flow), "container"), shapes(svg(&flow), "box"));
     assert_eq!(containers.len(), 5);
     for package in contents["packages"].as_array().unwrap() {
-        let container = containers.iter().find(|placed| placed.id == format!("package::{}", package["name"].as_str().unwrap())).unwrap();
+        let container = containers
+            .iter()
+            .find(|placed| placed.id == format!("package::{}", package["name"].as_str().unwrap()))
+            .unwrap();
         for thing in package["things"].as_array().unwrap() {
-            let placed = boxes.iter().find(|placed| placed.id == thing["id"].as_str().unwrap()).unwrap_or_else(|| panic!("{} is not in the picture", thing["short"]));
-            assert!(container.holds(placed), "{} is not inside {}", thing["short"], package["name"]);
+            let placed = boxes
+                .iter()
+                .find(|placed| placed.id == thing["id"].as_str().unwrap())
+                .unwrap_or_else(|| panic!("{} is not in the picture", thing["short"]));
+            assert!(
+                container.holds(placed),
+                "{} is not inside {}",
+                thing["short"],
+                package["name"]
+            );
         }
     }
-    // The list on the left and the picture group the same way: the same packages, the same things in each.
-    assert_eq!(flow["groups"].as_array().unwrap().len(), contents["packages"].as_array().unwrap().len());
+    // The list on the left and the picture group the same way: the same packages, the same things
+    // in each.
+    assert_eq!(
+        flow["groups"].as_array().unwrap().len(),
+        contents["packages"].as_array().unwrap().len()
+    );
     // By class, and by nothing.
-    let by_class = view(&bench, json!({ "target": MODEL, "view": "flow", "group": "class" }));
-    assert!(shapes(svg(&by_class), "container").iter().any(|placed| placed.id == "class::Service"));
+    let by_class = view(
+        &bench,
+        json!({ "target": MODEL, "view": "flow", "group": "class" }),
+    );
+    assert!(
+        shapes(svg(&by_class), "container")
+            .iter()
+            .any(|placed| placed.id == "class::Service")
+    );
     assert!(key(&by_class).contains(&"Service"));
-    assert!(shapes(svg(&view(&bench, json!({ "target": MODEL, "view": "flow", "group": "" }))), "container").is_empty());
-    assert!(bench.call(PERSON, "view", &json!({ "target": SCHEMA, "group": "class" })).unwrap_err().contains("cannot be grouped by class"));
+    assert!(
+        shapes(
+            svg(&view(
+                &bench,
+                json!({ "target": MODEL, "view": "flow", "group": "" })
+            )),
+            "container"
+        )
+        .is_empty()
+    );
+    assert!(
+        bench
+            .call(
+                PERSON,
+                "view",
+                &json!({ "target": SCHEMA, "group": "class" })
+            )
+            .unwrap_err()
+            .contains("cannot be grouped by class")
+    );
 }
 
 #[test]
 fn the_map_has_the_legends_bands_from_top_to_bottom() {
     let bench = bench();
     let map = view(&bench, json!({ "target": MODEL, "view": "map" }));
-    assert_eq!(key(&map), ["People", "What they need", "What is aimed for and proposed", "Services", "Who does the work, and how", "Systems"]);
+    assert_eq!(
+        key(&map),
+        [
+            "People",
+            "What they need",
+            "What is aimed for and proposed",
+            "Services",
+            "Who does the work, and how",
+            "Systems"
+        ]
+    );
     let bands = shapes(svg(&map), "container");
-    assert_eq!(bands.iter().map(|band| band.id.as_str()).collect::<Vec<_>>(), ["band::0", "band::1", "band::2", "band::3", "band::4", "band::5"]);
+    assert_eq!(
+        bands
+            .iter()
+            .map(|band| band.id.as_str())
+            .collect::<Vec<_>>(),
+        [
+            "band::0", "band::1", "band::2", "band::3", "band::4", "band::5"
+        ]
+    );
     for pair in bands.windows(2) {
-        assert!(pair[0].y + pair[0].height <= pair[1].y, "{} is not above {}", pair[0].id, pair[1].id);
+        assert!(
+            pair[0].y + pair[0].height <= pair[1].y,
+            "{} is not above {}",
+            pair[0].id,
+            pair[1].id
+        );
     }
     // Only what the legend places is on the map: a cost is in no band.
     let boxes = shapes(svg(&map), "box");
     assert_eq!(boxes.len(), 18);
-    assert!(boxes.iter().all(|placed| !short(&placed.id).starts_with("cost-")));
+    assert!(
+        boxes
+            .iter()
+            .all(|placed| !short(&placed.id).starts_with("cost-"))
+    );
     let people = bands.iter().find(|band| band.id == "band::0").unwrap();
-    assert!(people.holds(boxes.iter().find(|placed| short(&placed.id) == "pop-working-adults").unwrap()));
+    assert!(
+        people.holds(
+            boxes
+                .iter()
+                .find(|placed| short(&placed.id) == "pop-working-adults")
+                .unwrap()
+        )
+    );
 }
 
 #[test]
 fn a_project_with_no_legend_is_told_how_to_have_a_map() {
-    let project = Path::new(env!("CARGO_TARGET_TMPDIR")).parent().unwrap().join("corner-clinic-no-legend");
+    let project = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .parent()
+        .unwrap()
+        .join("corner-clinic-no-legend");
     let _ = std::fs::remove_dir_all(&project);
     std::fs::create_dir_all(project.join("models")).unwrap();
-    for file in ["gulliver.yaml", "models/operations.model.yaml", "models/interest.model.yaml", "models/control.model.yaml"] {
+    for file in [
+        "gulliver.yaml",
+        "models/operations.model.yaml",
+        "models/interest.model.yaml",
+        "models/control.model.yaml",
+    ] {
         std::fs::copy(demo().join(file), project.join(file)).unwrap();
     }
     std::fs::write(project.join("bench.yaml"), "title: No legend\n").unwrap();
     let bench = Bench::open(&project).unwrap();
-    let problem = bench.call(PERSON, "view", &json!({ "target": MODEL, "view": "map" })).unwrap_err();
-    assert!(problem.contains("legend: legend.yaml") && problem.contains("the-map"), "{problem}");
+    let problem = bench
+        .call(PERSON, "view", &json!({ "target": MODEL, "view": "map" }))
+        .unwrap_err();
+    assert!(
+        problem.contains("legend: legend.yaml") && problem.contains("the-map"),
+        "{problem}"
+    );
     // Every other view of it is still there.
     sound(&view(&bench, json!({ "target": MODEL, "view": "flow" })));
 }
@@ -235,40 +497,108 @@ fn a_project_with_no_legend_is_told_how_to_have_a_map() {
 fn containment_nests_by_the_link_that_is_chosen() {
     let bench = bench();
     let loose = view(&bench, json!({ "target": MODEL, "view": "containment" }));
-    let offered: Vec<&str> = loose["choices"]["nest"].as_array().unwrap().iter().map(|choice| choice[0].as_str().unwrap()).collect();
-    assert!(offered.contains(&"realisedBy") && offered.contains(&"needs"), "{offered:?}");
-    let nested = view(&bench, json!({ "target": MODEL, "view": "containment", "nest": "needs" }));
+    let offered: Vec<&str> = loose["choices"]["nest"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|choice| choice[0].as_str().unwrap())
+        .collect();
+    assert!(
+        offered.contains(&"realisedBy") && offered.contains(&"needs"),
+        "{offered:?}"
+    );
+    let nested = view(
+        &bench,
+        json!({ "target": MODEL, "view": "containment", "nest": "needs" }),
+    );
     sound(&nested);
     // A population holds what it needs, and the link that nests is drawn as nesting, not as a line.
-    let holder = shapes(svg(&nested), "container").into_iter().find(|placed| short(&placed.id) == "pop-working-adults").expect("the population is drawn as a container");
-    let need = shapes(svg(&nested), "box").into_iter().find(|placed| short(&placed.id) == "need-repeat-prescription").unwrap();
+    let holder = shapes(svg(&nested), "container")
+        .into_iter()
+        .find(|placed| short(&placed.id) == "pop-working-adults")
+        .expect("the population is drawn as a container");
+    let need = shapes(svg(&nested), "box")
+        .into_iter()
+        .find(|placed| short(&placed.id) == "need-repeat-prescription")
+        .unwrap();
     assert!(holder.holds(&need));
-    assert!(links(svg(&nested)).iter().all(|(from, name, to)| !(name == "needs" && short(from) == "pop-working-adults" && short(to) == "need-repeat-prescription")));
+    assert!(
+        links(svg(&nested))
+            .iter()
+            .all(|(from, name, to)| !(name == "needs"
+                && short(from) == "pop-working-adults"
+                && short(to) == "need-repeat-prescription"))
+    );
 }
 
 #[test]
 fn a_shut_container_is_one_box_that_says_how_many_it_holds() {
     let bench = bench();
     let open = view(&bench, json!({ "target": MODEL, "view": "flow" }));
-    assert!(open["containers"].as_array().unwrap().contains(&json!("package::Operations")));
-    let shut = view(&bench, json!({ "target": MODEL, "view": "flow", "shut": ["package::Operations"] }));
+    assert!(
+        open["containers"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("package::Operations"))
+    );
+    let shut = view(
+        &bench,
+        json!({ "target": MODEL, "view": "flow", "shut": ["package::Operations"] }),
+    );
     sound(&shut);
     assert!(svg(&shut).contains("9 inside"));
-    assert!(shapes(svg(&shut), "box").iter().any(|placed| placed.id == "package::Operations"));
-    assert_eq!(shut["things"].as_u64(), Some(17), "sixteen things still drawn, and the one box that stands for nine");
-    assert_eq!(shut["groups"], open["groups"], "what is a grouping does not change when it is shut");
+    assert!(
+        shapes(svg(&shut), "box")
+            .iter()
+            .any(|placed| placed.id == "package::Operations")
+    );
+    assert_eq!(
+        shut["things"].as_u64(),
+        Some(17),
+        "sixteen things still drawn, and the one box that stands for nine"
+    );
+    assert_eq!(
+        shut["groups"], open["groups"],
+        "what is a grouping does not change when it is shut"
+    );
 }
 
 #[test]
 fn colour_by_file_says_which_file_says_each_thing() {
     let bench = bench();
-    let by_file = view(&bench, json!({ "target": MODEL, "view": "flow", "colour": "file" }));
-    assert_eq!(key(&by_file), ["models/control.model.yaml", "models/interest.model.yaml", "models/operations.model.yaml", "models/planning-investment.model.yaml", "models/policy.model.yaml"]);
-    // Corner Clinic keeps one file for each package, so every package is one colour: the container takes it.
+    let by_file = view(
+        &bench,
+        json!({ "target": MODEL, "view": "flow", "colour": "file" }),
+    );
+    assert_eq!(
+        key(&by_file),
+        [
+            "models/control.model.yaml",
+            "models/interest.model.yaml",
+            "models/operations.model.yaml",
+            "models/planning-investment.model.yaml",
+            "models/policy.model.yaml"
+        ]
+    );
+    // Corner Clinic keeps one file for each package, so every package is one colour: the container
+    // takes it.
     let picture = svg(&by_file);
-    let tone = |id: &str| attribute(&picture[picture.find(&format!("data-element=\"{id}\"")).unwrap() - 30..], "data-tone").to_string();
+    let tone = |id: &str| {
+        attribute(
+            &picture[picture.find(&format!("data-element=\"{id}\"")).unwrap() - 30..],
+            "data-tone",
+        )
+        .to_string()
+    };
     let boxes = shapes(picture, "box");
-    let id = |name: &str| boxes.iter().find(|placed| short(&placed.id) == name).unwrap().id.clone();
+    let id = |name: &str| {
+        boxes
+            .iter()
+            .find(|placed| short(&placed.id) == name)
+            .unwrap()
+            .id
+            .clone()
+    };
     assert_eq!(tone(&id("svc-day-surgery")), tone(&id("staff-gps")));
     assert_ne!(tone(&id("svc-day-surgery")), tone(&id("pop-carers")));
 }
@@ -276,9 +606,21 @@ fn colour_by_file_says_which_file_says_each_thing() {
 #[test]
 fn the_same_ask_gives_the_same_picture() {
     let bench = bench();
-    for arguments in [json!({ "target": MODEL, "view": "flow" }), json!({ "target": MODEL, "view": "map" }), json!({ "target": SCHEMA, "view": "class-map" })] {
-        assert_eq!(view(&bench, arguments.clone()), view(&bench, arguments.clone()), "{arguments}");
-        assert_eq!(view(&bench, arguments.clone()), view(&self::bench(), arguments.clone()), "{arguments}: another bench on the same files");
+    for arguments in [
+        json!({ "target": MODEL, "view": "flow" }),
+        json!({ "target": MODEL, "view": "map" }),
+        json!({ "target": SCHEMA, "view": "class-map" }),
+    ] {
+        assert_eq!(
+            view(&bench, arguments.clone()),
+            view(&bench, arguments.clone()),
+            "{arguments}"
+        );
+        assert_eq!(
+            view(&bench, arguments.clone()),
+            view(&self::bench(), arguments.clone()),
+            "{arguments}: another bench on the same files"
+        );
     }
 }
 
@@ -286,55 +628,272 @@ fn the_same_ask_gives_the_same_picture() {
 fn a_view_asked_for_wrongly_is_told_how() {
     let bench = bench();
     let wrong = |arguments: Value| bench.call(PERSON, "view", &arguments).unwrap_err();
-    assert!(wrong(json!({ "target": MODEL, "view": "class-map" })).contains("flow, map, containment"));
-    assert!(wrong(json!({ "target": MODEL, "view": "neighbourhood" })).contains("starts from one element"));
-    assert!(wrong(json!({ "target": MODEL, "view": "neighbourhood", "focus": "nobody" })).contains("`nobody` is not in this view"));
-    assert!(wrong(json!({ "target": MODEL, "view": "flow", "layout": "sideways" })).contains("`layered` (Layered)"));
-    assert!(wrong(json!({ "target": MODEL, "view": "trace", "focus": "staff-gps", "to": "svc-day-surgery" })).contains("no path leads"));
+    assert!(
+        wrong(json!({ "target": MODEL, "view": "class-map" })).contains("flow, map, containment")
+    );
+    assert!(
+        wrong(json!({ "target": MODEL, "view": "neighbourhood" }))
+            .contains("starts from one element")
+    );
+    assert!(
+        wrong(json!({ "target": MODEL, "view": "neighbourhood", "focus": "nobody" }))
+            .contains("`nobody` is not in this view")
+    );
+    assert!(
+        wrong(json!({ "target": MODEL, "view": "flow", "layout": "sideways" }))
+            .contains("`layered` (Layered)")
+    );
+    let no_path = json!({
+        "target": MODEL,
+        "view": "trace",
+        "focus": "staff-gps",
+        "to": "svc-day-surgery",
+    });
+    assert!(wrong(no_path).contains("no path leads"));
     assert!(wrong(json!({ "target": "corner-clinic" })).contains("`schema:@id` or `model:@id`"));
-    assert!(wrong(json!({ "target": MODEL, "sideways": true })).contains("`sideways` is not an argument of view"));
+    assert!(
+        wrong(json!({ "target": MODEL, "sideways": true }))
+            .contains("`sideways` is not an argument of view")
+    );
 }
 
 #[test]
 fn a_selected_element_says_what_it_is_its_properties_and_its_links() {
     let bench = bench();
-    let thing = bench.call(PERSON, "thing", &json!({ "target": MODEL, "id": "svc-day-surgery" })).unwrap();
-    assert_eq!((thing["kind"].as_str(), thing["name"].as_str(), thing["short"].as_str(), thing["package"].as_str()), (Some("element"), Some("Daytime surgery"), Some("svc-day-surgery"), Some("Operations")));
-    assert_eq!(thing["class"], json!({ "id": "https://humphries.tech/phase#Service", "name": "Service", "target": "schema:@phase" }));
+    let thing = bench
+        .call(
+            PERSON,
+            "thing",
+            &json!({ "target": MODEL, "id": "svc-day-surgery" }),
+        )
+        .unwrap();
+    assert_eq!(
+        (
+            thing["kind"].as_str(),
+            thing["name"].as_str(),
+            thing["short"].as_str(),
+            thing["package"].as_str()
+        ),
+        (
+            Some("element"),
+            Some("Daytime surgery"),
+            Some("svc-day-surgery"),
+            Some("Operations")
+        )
+    );
+    assert_eq!(
+        thing["class"],
+        json!({
+            "id": "https://humphries.tech/phase#Service",
+            "name": "Service",
+            "target": "schema:@phase",
+        })
+    );
     // Each property with the file that says it, and whose that file is.
-    let properties: Vec<(&str, &str, &str, &str)> = thing["properties"].as_array().unwrap().iter().map(|p| (p["name"].as_str().unwrap(), p["value"].as_str().unwrap(), p["file"].as_str().unwrap(), p["where"].as_str().unwrap())).collect();
-    assert_eq!(properties, [("name", "Daytime surgery", "models/operations.model.yaml", "common"), ("description", "Weekdays, half past eight to six.", "models/operations.model.yaml", "common")]);
-    let named = |links: &Value| links.as_array().unwrap().iter().map(|link| format!("{} {}", link["name"].as_str().unwrap(), short(link["id"].as_str().unwrap()))).collect::<Vec<_>>();
+    let properties: Vec<(&str, &str, &str, &str)> = thing["properties"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| {
+            (
+                p["name"].as_str().unwrap(),
+                p["value"].as_str().unwrap(),
+                p["file"].as_str().unwrap(),
+                p["where"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        properties,
+        [
+            (
+                "name",
+                "Daytime surgery",
+                "models/operations.model.yaml",
+                "common"
+            ),
+            (
+                "description",
+                "Weekdays, half past eight to six.",
+                "models/operations.model.yaml",
+                "common"
+            )
+        ]
+    );
+    let named = |links: &Value| {
+        links
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|link| {
+                format!(
+                    "{} {}",
+                    link["name"].as_str().unwrap(),
+                    short(link["id"].as_str().unwrap())
+                )
+            })
+            .collect::<Vec<_>>()
+    };
     let mut out = named(&thing["out"]);
     out.sort();
-    assert_eq!(out, ["ownedBy owner-practice-manager", "realisedBy sys-appointments", "realisedBy sys-patient-record", "serves pop-carers", "serves pop-working-adults"]);
-    assert_eq!(named(&thing["in"]), ["implements proc-book-by-phone", "implements proc-consult"]);
-    // A link in is said by the file of the thing it comes from; each link says what is at its other end.
-    let need = bench.call(PERSON, "thing", &json!({ "target": MODEL, "id": "An appointment outside working hours" })).unwrap();
-    let from: Vec<(&str, &str, &str)> = need["in"].as_array().unwrap().iter().map(|link| (link["label"].as_str().unwrap(), link["kind"].as_str().unwrap(), link["file"].as_str().unwrap())).collect();
-    assert!(from.contains(&("Anyone registered can be seen within a week without missing work", "Objective", "models/policy.model.yaml")), "a name is said in full, though its box cuts it short: {from:?}");
-    assert!(from.contains(&("People who care for a relative", "Population", "models/interest.model.yaml")), "{from:?}");
-    assert_eq!(bench.call(PERSON, "thing", &json!({ "target": MODEL, "id": "Anyone registered can be seen within a week without missing work" })).unwrap()["short"], "obj-seen-within-a-week");
-    // A thing is found by its id in full, the last part of its id, or its name; one that is not there is said so.
-    let by_id = bench.call(PERSON, "thing", &json!({ "target": MODEL, "id": thing["id"] })).unwrap();
+    assert_eq!(
+        out,
+        [
+            "ownedBy owner-practice-manager",
+            "realisedBy sys-appointments",
+            "realisedBy sys-patient-record",
+            "serves pop-carers",
+            "serves pop-working-adults"
+        ]
+    );
+    assert_eq!(
+        named(&thing["in"]),
+        ["implements proc-book-by-phone", "implements proc-consult"]
+    );
+    // A link in is said by the file of the thing it comes from; each link says what is at its other
+    // end.
+    let need = bench
+        .call(
+            PERSON,
+            "thing",
+            &json!({ "target": MODEL, "id": "An appointment outside working hours" }),
+        )
+        .unwrap();
+    let from: Vec<(&str, &str, &str)> = need["in"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|link| {
+            (
+                link["label"].as_str().unwrap(),
+                link["kind"].as_str().unwrap(),
+                link["file"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    assert!(
+        from.contains(&(
+            "Anyone registered can be seen within a week without missing work",
+            "Objective",
+            "models/policy.model.yaml"
+        )),
+        "a name is said in full, though its box cuts it short: {from:?}"
+    );
+    assert!(
+        from.contains(&(
+            "People who care for a relative",
+            "Population",
+            "models/interest.model.yaml"
+        )),
+        "{from:?}"
+    );
+    let by_name = json!({
+        "target": MODEL,
+        "id": "Anyone registered can be seen within a week without missing work",
+    });
+    assert_eq!(
+        bench.call(PERSON, "thing", &by_name).unwrap()["short"],
+        "obj-seen-within-a-week"
+    );
+    // A thing is found by its id in full, the last part of its id, or its name; one that is not
+    // there is said so.
+    let by_id = bench
+        .call(
+            PERSON,
+            "thing",
+            &json!({ "target": MODEL, "id": thing["id"] }),
+        )
+        .unwrap();
     assert_eq!(by_id, thing);
-    assert!(bench.call(PERSON, "thing", &json!({ "target": MODEL, "id": "nobody" })).unwrap_err().contains("`contents` lists what is"));
+    assert!(
+        bench
+            .call(PERSON, "thing", &json!({ "target": MODEL, "id": "nobody" }))
+            .unwrap_err()
+            .contains("`contents` lists what is")
+    );
 }
 
 #[test]
 fn a_selected_class_says_its_own_properties_and_those_it_inherits() {
     let bench = bench();
-    let class = bench.call(PERSON, "thing", &json!({ "target": SCHEMA, "id": "Service" })).unwrap();
-    assert_eq!((class["kind"].as_str(), class["package"].as_str(), class["about"].as_str(), class["around"].as_str()), (Some("class"), Some("Operations"), Some("Something provided to a population on agreed terms."), Some("around")));
+    let class = bench
+        .call(
+            PERSON,
+            "thing",
+            &json!({ "target": SCHEMA, "id": "Service" }),
+        )
+        .unwrap();
+    assert_eq!(
+        (
+            class["kind"].as_str(),
+            class["package"].as_str(),
+            class["about"].as_str(),
+            class["around"].as_str()
+        ),
+        (
+            Some("class"),
+            Some("Operations"),
+            Some("Something provided to a population on agreed terms."),
+            Some("around")
+        )
+    );
     let properties = class["properties"].as_array().unwrap();
     let serves = properties.iter().find(|p| p["name"] == "serves").unwrap();
-    assert_eq!((serves["value"].as_str(), serves["to"]["label"].as_str(), serves["note"].as_str(), serves["from"].as_str(), serves["file"].as_str()), (Some("Population"), Some("Population"), Some("any number"), None, Some("../../../phase/schemas/core/operations.schema.yaml")));
+    assert_eq!(
+        (
+            serves["value"].as_str(),
+            serves["to"]["label"].as_str(),
+            serves["note"].as_str(),
+            serves["from"].as_str(),
+            serves["file"].as_str()
+        ),
+        (
+            Some("Population"),
+            Some("Population"),
+            Some("any number"),
+            None,
+            Some("../../../phase/schemas/core/operations.schema.yaml")
+        )
+    );
     let name = properties.iter().find(|p| p["name"] == "name").unwrap();
-    assert_eq!((name["value"].as_str(), name["from"].as_str(), name["file"].as_str()), (Some("string"), Some("Element"), Some("../../../phase/schemas/core/element.schema.yaml")));
-    let named = |links: &Value| links.as_array().unwrap().iter().map(|link| format!("{} {}", link["name"].as_str().unwrap(), link["label"].as_str().unwrap())).collect::<Vec<_>>();
-    assert!(named(&class["out"]).contains(&"extends Element".to_string()) && named(&class["out"]).contains(&"serves Population".to_string()));
+    assert_eq!(
+        (
+            name["value"].as_str(),
+            name["from"].as_str(),
+            name["file"].as_str()
+        ),
+        (
+            Some("string"),
+            Some("Element"),
+            Some("../../../phase/schemas/core/element.schema.yaml")
+        )
+    );
+    let named = |links: &Value| {
+        links
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|link| {
+                format!(
+                    "{} {}",
+                    link["name"].as_str().unwrap(),
+                    link["label"].as_str().unwrap()
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    assert!(
+        named(&class["out"]).contains(&"extends Element".to_string())
+            && named(&class["out"]).contains(&"serves Population".to_string())
+    );
     assert!(named(&class["in"]).contains(&"implements Process".to_string()));
-    let element = bench.call(PERSON, "thing", &json!({ "target": SCHEMA, "id": "Element" })).unwrap();
+    let element = bench
+        .call(
+            PERSON,
+            "thing",
+            &json!({ "target": SCHEMA, "id": "Element" }),
+        )
+        .unwrap();
     assert!(named(&element["in"]).contains(&"extended by Service".to_string()));
     assert!(element["package"].is_null());
 }
@@ -342,26 +901,57 @@ fn a_selected_class_says_its_own_properties_and_those_it_inherits() {
 #[test]
 fn the_page_holds_no_list_of_views_or_of_what_can_be_set() {
     let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web/src");
-    // The names of the views, and of the layouts and directions: words the page could only have if it kept a list.
-    // (The other controls' names and values are everyday words, `links` or `package`, and prove nothing by being on
-    // the page.)
+    // The names of the views, and of the layouts and directions: words the page could only have if
+    // it kept a list. (The other controls' names and values are everyday words, `links` or
+    // `package`, and prove nothing by being on the page.)
     let mut names: Vec<&str> = views::VIEWS.iter().map(|view| view.name).collect();
-    names.extend(views::CONTROLS.iter().filter(|control| matches!(control.name, "layout" | "direction")).flat_map(|control| control.choices.iter().map(|(value, _)| *value)));
-    assert!(names.contains(&"neighbourhood") && names.contains(&"rectpacking") && names.contains(&"DOWN"));
+    names.extend(
+        views::CONTROLS
+            .iter()
+            .filter(|control| matches!(control.name, "layout" | "direction"))
+            .flat_map(|control| control.choices.iter().map(|(value, _)| *value)),
+    );
+    assert!(
+        names.contains(&"neighbourhood")
+            && names.contains(&"rectpacking")
+            && names.contains(&"DOWN")
+    );
     for entry in std::fs::read_dir(&source).unwrap().flatten() {
         let text = std::fs::read_to_string(entry.path()).unwrap();
         for name in &names {
             for quote in ['"', '\'', '`'] {
-                assert!(!text.contains(&format!("{quote}{name}{quote}")), "{} names `{name}`: which views there are and what can be set is the bench's to say (the `views` command), not the page's", entry.path().display());
+                assert!(
+                    !text.contains(&format!("{quote}{name}{quote}")),
+                    "{} names `{name}`: which views there are and what can be set is the bench's \
+                     to say (the `views` command), not the page's",
+                    entry.path().display()
+                );
             }
         }
     }
-    // What it draws instead: the catalogue, where every control says its choices and where it starts.
-    let catalogue = bench().call(PERSON, "views", &json!({ "target": MODEL })).unwrap();
+    // What it draws instead: the catalogue, where every control says its choices and where it
+    // starts.
+    let catalogue = bench()
+        .call(PERSON, "views", &json!({ "target": MODEL }))
+        .unwrap();
     for listed in catalogue["views"].as_array().unwrap() {
-        assert!(!listed["title"].as_str().unwrap().is_empty() && listed["about"].as_str().unwrap().ends_with('.'));
+        assert!(
+            !listed["title"].as_str().unwrap().is_empty()
+                && listed["about"].as_str().unwrap().ends_with('.')
+        );
         for control in listed["controls"].as_array().unwrap() {
-            assert!(control["tick"] == true || control["asked"] == true || control["choices"].as_array().unwrap().iter().any(|choice| choice[0] == control["starts"]), "{}: {}", listed["name"], control["name"]);
+            assert!(
+                control["tick"] == true
+                    || control["asked"] == true
+                    || control["choices"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .any(|choice| choice[0] == control["starts"]),
+                "{}: {}",
+                listed["name"],
+                control["name"]
+            );
         }
     }
 }

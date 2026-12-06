@@ -1,6 +1,6 @@
-//! The resolve step of a view (DESIGN.md §5.1): a target and a kind of view give view data, which `bench-view` places
-//! and draws. Brought across from Gulliver Expert's `views.rs`, with grouping by package added (§5.3). The catalogue
-//! (§5.2), less the text view, which is B6:
+//! The resolve step of a view (DESIGN.md §5.1): a target and a kind of view give view data, which
+//! `bench-view` places and draws. Brought across from Gulliver Expert's `views.rs`, with grouping
+//! by package added (§5.3). The catalogue (§5.2), less the text view, which is B6:
 //!
 //! | view | of | what |
 //! |---|---|---|
@@ -16,8 +16,8 @@
 //! | `overview` | both | everything as tiles, packed |
 //! | `matrix` | both | which of these link to which of those: a grid, not a picture |
 //!
-//! The catalogue is data (`VIEWS`, `CONTROLS`): the page draws its selectors from what `views` answers and holds no
-//! list of its own.
+//! The catalogue is data (`VIEWS`, `CONTROLS`): the page draws its selectors from what `views`
+//! answers and holds no list of its own.
 
 use crate::kernel::{Kernel, short};
 use crate::legend::Legend;
@@ -55,8 +55,9 @@ pub struct View {
     pub controls: &'static [(&'static str, Start)],
 }
 
-/// Something a person can set about a picture. With `choices` it is one of several; with none, and not `asked`, it is
-/// on or off; `asked` means the choices come with the picture, because they depend on what is in it.
+/// Something a person can set about a picture. With `choices` it is one of several; with none, and
+/// not `asked`, it is on or off; `asked` means the choices come with the picture, because they
+/// depend on what is in it.
 pub struct Control {
     pub name: &'static str,
     pub title: &'static str,
@@ -65,17 +66,78 @@ pub struct Control {
 }
 
 pub const CONTROLS: &[Control] = &[
-    Control { name: "group", title: "Group by", choices: &[("package", "Package"), ("class", "Class"), ("", "Nothing")], asked: false },
-    Control { name: "colour", title: "Colour by", choices: &[("", "Package or class"), ("file", "The file that says it")], asked: false },
-    Control { name: "nest", title: "Nest by", choices: &[("", "Nothing")], asked: true },
-    Control { name: "to", title: "To", choices: &[("", "Everything downstream")], asked: true },
-    Control { name: "depth", title: "Reach", choices: &[("1", "1 step"), ("2", "2 steps"), ("3", "3 steps")], asked: false },
-    Control { name: "layout", title: "Layout", choices: &[("layered", "Layered"), ("mrtree", "Tree"), ("rectpacking", "Packed"), ("stress", "Stress"), ("force", "Force")], asked: false },
-    Control { name: "direction", title: "Direction", choices: &[("RIGHT", "Across"), ("DOWN", "Down")], asked: false },
-    Control { name: "properties", title: "Properties", choices: &[], asked: false },
-    Control { name: "links", title: "Links", choices: &[], asked: false },
-    Control { name: "extends", title: "Extends", choices: &[], asked: false },
-    Control { name: "names", title: "Link names", choices: &[], asked: false },
+    Control {
+        name: "group",
+        title: "Group by",
+        choices: &[("package", "Package"), ("class", "Class"), ("", "Nothing")],
+        asked: false,
+    },
+    Control {
+        name: "colour",
+        title: "Colour by",
+        choices: &[("", "Package or class"), ("file", "The file that says it")],
+        asked: false,
+    },
+    Control {
+        name: "nest",
+        title: "Nest by",
+        choices: &[("", "Nothing")],
+        asked: true,
+    },
+    Control {
+        name: "to",
+        title: "To",
+        choices: &[("", "Everything downstream")],
+        asked: true,
+    },
+    Control {
+        name: "depth",
+        title: "Reach",
+        choices: &[("1", "1 step"), ("2", "2 steps"), ("3", "3 steps")],
+        asked: false,
+    },
+    Control {
+        name: "layout",
+        title: "Layout",
+        choices: &[
+            ("layered", "Layered"),
+            ("mrtree", "Tree"),
+            ("rectpacking", "Packed"),
+            ("stress", "Stress"),
+            ("force", "Force"),
+        ],
+        asked: false,
+    },
+    Control {
+        name: "direction",
+        title: "Direction",
+        choices: &[("RIGHT", "Across"), ("DOWN", "Down")],
+        asked: false,
+    },
+    Control {
+        name: "properties",
+        title: "Properties",
+        choices: &[],
+        asked: false,
+    },
+    Control {
+        name: "links",
+        title: "Links",
+        choices: &[],
+        asked: false,
+    },
+    Control {
+        name: "extends",
+        title: "Extends",
+        choices: &[],
+        asked: false,
+    },
+    Control {
+        name: "names",
+        title: "Link names",
+        choices: &[],
+        asked: false,
+    },
 ];
 
 use Start::{Is, Off, On};
@@ -89,7 +151,16 @@ pub const VIEWS: &[View] = &[
         about: "Classes as boxes with their properties, and the links between them.",
         focus: false,
         grid: false,
-        controls: &[("group", Is("package")), ("colour", Is("")), ("layout", Is("layered")), ("direction", Is("DOWN")), ("properties", On), ("links", On), ("extends", Off), ("names", On)],
+        controls: &[
+            ("group", Is("package")),
+            ("colour", Is("")),
+            ("layout", Is("layered")),
+            ("direction", Is("DOWN")),
+            ("properties", On),
+            ("links", On),
+            ("extends", Off),
+            ("names", On),
+        ],
     },
     View {
         name: "inheritance",
@@ -99,7 +170,12 @@ pub const VIEWS: &[View] = &[
         about: "Which class is a kind of which.",
         focus: false,
         grid: false,
-        controls: &[("group", Is("")), ("colour", Is("")), ("layout", Is("layered")), ("direction", Is("RIGHT"))],
+        controls: &[
+            ("group", Is("")),
+            ("colour", Is("")),
+            ("layout", Is("layered")),
+            ("direction", Is("RIGHT")),
+        ],
     },
     View {
         name: "around",
@@ -109,17 +185,33 @@ pub const VIEWS: &[View] = &[
         about: "One class, what it refers to and what refers to it.",
         focus: true,
         grid: false,
-        controls: &[("depth", Is("1")), ("colour", Is("")), ("layout", Is("layered")), ("direction", Is("RIGHT")), ("properties", On), ("links", On), ("names", On)],
+        controls: &[
+            ("depth", Is("1")),
+            ("colour", Is("")),
+            ("layout", Is("layered")),
+            ("direction", Is("RIGHT")),
+            ("properties", On),
+            ("links", On),
+            ("names", On),
+        ],
     },
     View {
         name: "usage",
         title: "Usage",
         schema: true,
         model: false,
-        about: "Each class with how many elements the models hold of it, and each property with how many values. What nothing uses is drawn pale.",
+        about: "Each class with how many elements the models hold of it, and each property with \
+                how many values. What nothing uses is drawn pale.",
         focus: false,
         grid: false,
-        controls: &[("group", Is("package")), ("layout", Is("layered")), ("direction", Is("DOWN")), ("properties", On), ("links", On), ("names", On)],
+        controls: &[
+            ("group", Is("package")),
+            ("layout", Is("layered")),
+            ("direction", Is("DOWN")),
+            ("properties", On),
+            ("links", On),
+            ("names", On),
+        ],
     },
     View {
         name: "flow",
@@ -129,14 +221,23 @@ pub const VIEWS: &[View] = &[
         about: "Elements along the direction of their links.",
         focus: false,
         grid: false,
-        controls: &[("group", Is("package")), ("colour", Is("")), ("layout", Is("layered")), ("direction", Is("DOWN")), ("properties", Off), ("links", On), ("names", On)],
+        controls: &[
+            ("group", Is("package")),
+            ("colour", Is("")),
+            ("layout", Is("layered")),
+            ("direction", Is("DOWN")),
+            ("properties", Off),
+            ("links", On),
+            ("names", On),
+        ],
     },
     View {
         name: "map",
         title: "Map",
         schema: false,
         model: true,
-        about: "Elements in bands a room can read, top to bottom. The project's legend says which class sits in which band.",
+        about: "Elements in bands a room can read, top to bottom. The project's legend says which \
+                class sits in which band.",
         focus: false,
         grid: false,
         controls: &[("names", On)],
@@ -149,7 +250,15 @@ pub const VIEWS: &[View] = &[
         about: "Elements nested by one link: what the link joins is drawn one inside the other.",
         focus: false,
         grid: false,
-        controls: &[("nest", Is("")), ("colour", Is("")), ("layout", Is("layered")), ("direction", Is("RIGHT")), ("properties", Off), ("links", On), ("names", On)],
+        controls: &[
+            ("nest", Is("")),
+            ("colour", Is("")),
+            ("layout", Is("layered")),
+            ("direction", Is("RIGHT")),
+            ("properties", Off),
+            ("links", On),
+            ("names", On),
+        ],
     },
     View {
         name: "neighbourhood",
@@ -159,17 +268,32 @@ pub const VIEWS: &[View] = &[
         about: "One element and what is linked to it, a step at a time.",
         focus: true,
         grid: false,
-        controls: &[("depth", Is("1")), ("colour", Is("")), ("layout", Is("layered")), ("direction", Is("RIGHT")), ("properties", On), ("names", On)],
+        controls: &[
+            ("depth", Is("1")),
+            ("colour", Is("")),
+            ("layout", Is("layered")),
+            ("direction", Is("RIGHT")),
+            ("properties", On),
+            ("names", On),
+        ],
     },
     View {
         name: "trace",
         title: "Trace",
         schema: false,
         model: true,
-        about: "Every path from one element to another along the links, or everything downstream of one.",
+        about: "Every path from one element to another along the links, or everything downstream \
+                of one.",
         focus: true,
         grid: false,
-        controls: &[("to", Is("")), ("colour", Is("")), ("layout", Is("layered")), ("direction", Is("RIGHT")), ("properties", Off), ("names", On)],
+        controls: &[
+            ("to", Is("")),
+            ("colour", Is("")),
+            ("layout", Is("layered")),
+            ("direction", Is("RIGHT")),
+            ("properties", Off),
+            ("names", On),
+        ],
     },
     View {
         name: "overview",
@@ -181,23 +305,40 @@ pub const VIEWS: &[View] = &[
         grid: false,
         controls: &[("group", Is("package")), ("colour", Is(""))],
     },
-    View { name: "matrix", title: "Matrix", schema: true, model: true, about: "Which of these link to which of those, as a grid.", focus: false, grid: true, controls: &[] },
+    View {
+        name: "matrix",
+        title: "Matrix",
+        schema: true,
+        model: true,
+        about: "Which of these link to which of those, as a grid.",
+        focus: false,
+        grid: true,
+        controls: &[],
+    },
 ];
 
 /// The views there are of one kind of target, in the catalogue's order.
 fn of_kind(schema: bool) -> impl Iterator<Item = &'static View> {
-    VIEWS.iter().filter(move |view| if schema { view.schema } else { view.model })
+    VIEWS
+        .iter()
+        .filter(move |view| if schema { view.schema } else { view.model })
 }
 
 fn find(schema: bool, name: &str) -> Result<&'static View, String> {
-    of_kind(schema).find(|view| view.name == name).ok_or_else(|| {
-        let known: Vec<&str> = of_kind(schema).map(|view| view.name).collect();
-        format!("there is no view called `{name}` of a {}. The views of one: {}.", if schema { "schema" } else { "model" }, known.join(", "))
-    })
+    of_kind(schema)
+        .find(|view| view.name == name)
+        .ok_or_else(|| {
+            let known: Vec<&str> = of_kind(schema).map(|view| view.name).collect();
+            format!(
+                "there is no view called `{name}` of a {}. The views of one: {}.",
+                if schema { "schema" } else { "model" },
+                known.join(", ")
+            )
+        })
 }
 
-/// The catalogue for one target, as the page draws its selectors from it: each view with its controls, each control
-/// with its choices and where it starts.
+/// The catalogue for one target, as the page draws its selectors from it: each view with its
+/// controls, each control with its choices and where it starts.
 pub fn catalogue(target: &str) -> Result<Value, String> {
     let (schema, _) = library::target(target)?;
     let views: Vec<Value> = of_kind(schema)
@@ -208,23 +349,42 @@ pub fn catalogue(target: &str) -> Result<Value, String> {
                 .filter_map(|(name, start)| {
                     let control = CONTROLS.iter().find(|control| control.name == *name)?;
                     // A schema has no classes of elements to group by.
-                    let choices: Vec<Value> = control.choices.iter().filter(|(value, _)| !(schema && *name == "group" && *value == "class")).map(|(value, title)| json!([value, title])).collect();
+                    let choices: Vec<Value> = control
+                        .choices
+                        .iter()
+                        .filter(|(value, _)| !(schema && *name == "group" && *value == "class"))
+                        .map(|(value, title)| json!([value, title]))
+                        .collect();
                     let starts = match start {
                         On => json!(true),
                         Off => json!(false),
                         Is(value) => json!(value),
                     };
-                    Some(json!({ "name": name, "title": control.title, "choices": choices, "tick": control.choices.is_empty(), "asked": control.asked, "starts": starts }))
+                    Some(json!({
+                        "name": name,
+                        "title": control.title,
+                        "choices": choices,
+                        "tick": control.choices.is_empty(),
+                        "asked": control.asked,
+                        "starts": starts,
+                    }))
                 })
                 .collect();
-            json!({ "name": view.name, "title": view.title, "about": view.about, "focus": view.focus, "grid": view.grid, "controls": controls })
+            json!({
+                "name": view.name,
+                "title": view.title,
+                "about": view.about,
+                "focus": view.focus,
+                "grid": view.grid,
+                "controls": controls,
+            })
         })
         .collect();
     Ok(json!({ "target": target, "kind": if schema { "schema" } else { "model" }, "views": views }))
 }
 
-/// What is asked for: a target, a view of it, and whatever the person has set. What they have not set is where the
-/// view starts.
+/// What is asked for: a target, a view of it, and whatever the person has set. What they have not
+/// set is where the view starts.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
 pub struct Ask {
@@ -256,12 +416,18 @@ struct Set<'a> {
 
 impl Set<'_> {
     fn start(&self, name: &str) -> Option<Start> {
-        self.view.controls.iter().find(|(control, _)| *control == name).map(|(_, start)| *start)
+        self.view
+            .controls
+            .iter()
+            .find(|(control, _)| *control == name)
+            .map(|(_, start)| *start)
     }
 
     /// A control that is one of several. A view that does not listen to it has it empty.
     fn choice(&self, name: &str, said: &Option<String>) -> Result<String, String> {
-        let Some(start) = self.start(name) else { return Ok(String::new()) };
+        let Some(start) = self.start(name) else {
+            return Ok(String::new());
+        };
         let value = match (said, start) {
             (Some(said), _) => said.clone(),
             (None, Is(value)) => value.to_string(),
@@ -271,8 +437,15 @@ impl Set<'_> {
         if let Some(control) = control.filter(|control| !control.asked)
             && !control.choices.iter().any(|(known, _)| *known == value)
         {
-            let known: Vec<String> = control.choices.iter().map(|(value, title)| format!("`{value}` ({title})")).collect();
-            return Err(format!("`{name}` cannot be `{value}`. It is one of: {}.", known.join(", ")));
+            let known: Vec<String> = control
+                .choices
+                .iter()
+                .map(|(value, title)| format!("`{value}` ({title})"))
+                .collect();
+            return Err(format!(
+                "`{name}` cannot be `{value}`. It is one of: {}.",
+                known.join(", ")
+            ));
         }
         Ok(value)
     }
@@ -288,14 +461,18 @@ impl Set<'_> {
     }
 
     fn depth(&self) -> usize {
-        let said = self.ask.depth.as_ref().and_then(|depth| depth.as_u64().or_else(|| depth.as_str().and_then(|text| text.parse().ok())));
+        let said = self.ask.depth.as_ref().and_then(|depth| {
+            depth
+                .as_u64()
+                .or_else(|| depth.as_str().and_then(|text| text.parse().ok()))
+        });
         said.unwrap_or(1).clamp(1, 6) as usize
     }
 }
 
-/// Everything in a target, before a view chooses among it: every thing as a box at the top, with its rows, and
-/// every link. `package` says which package each thing is in; one with none is not listed. `name` is each thing's
-/// name in full, where a box's label had to be cut short to fit.
+/// Everything in a target, before a view chooses among it: every thing as a box at the top, with
+/// its rows, and every link. `package` says which package each thing is in; one with none is not
+/// listed. `name` is each thing's name in full, where a box's label had to be cut short to fit.
 pub struct Whole {
     pub schema: bool,
     pub graph: Graph,
@@ -303,12 +480,18 @@ pub struct Whole {
     pub name: HashMap<String, String>,
 }
 
-const PROPERTIES: &str = "SELECT ?class ?p ?range ?dt ?max WHERE { ?s sh:targetClass ?class ; sh:property ?ps . ?ps sh:path ?p . \
-    OPTIONAL { ?ps sh:class ?range } OPTIONAL { ?ps sh:datatype ?dt } OPTIONAL { ?ps sh:maxCount ?max } } ORDER BY ?class ?p";
+const PROPERTIES: &str = "SELECT ?class ?p ?range ?dt ?max \
+    WHERE { ?s sh:targetClass ?class ; sh:property ?ps . ?ps sh:path ?p . \
+    OPTIONAL { ?ps sh:class ?range } OPTIONAL { ?ps sh:datatype ?dt } \
+    OPTIONAL { ?ps sh:maxCount ?max } } ORDER BY ?class ?p";
 const PACKAGES: &str = "SELECT ?class ?package WHERE { ?class gul:package ?package }";
 
 fn clip(text: &str, most: usize) -> String {
-    if text.chars().count() > most { format!("{}…", text.chars().take(most).collect::<String>()) } else { text.to_string() }
+    if text.chars().count() > most {
+        format!("{}…", text.chars().take(most).collect::<String>())
+    } else {
+        text.to_string()
+    }
 }
 
 /// A schema: its classes, each with its properties, and the links between them.
@@ -317,16 +500,38 @@ fn schema(kernel: &mut Kernel, id: &str) -> Result<Whole, String> {
     let mut rows: BTreeMap<String, Vec<Row>> = BTreeMap::new();
     let mut links = Vec::new();
     for cells in kernel.select(true, id, PROPERTIES)?.rows {
-        let cell = |at: usize| cells.get(at).and_then(|cell| cell.as_deref()).unwrap_or_default();
+        let cell = |at: usize| {
+            cells
+                .get(at)
+                .and_then(|cell| cell.as_deref())
+                .unwrap_or_default()
+        };
         let (class, property, range, datatype, max) = (cell(0), cell(1), cell(2), cell(3), cell(4));
         if short(property) == "type" {
             continue;
         }
         let to = (!range.is_empty()).then(|| range.to_string());
-        let named = if range.is_empty() { short(datatype) } else { short(range) };
-        rows.entry(class.to_string()).or_default().push(Row { name: short(property).to_string(), value: named.to_string(), to: to.clone(), many: max != "1" });
+        let named = if range.is_empty() {
+            short(datatype)
+        } else {
+            short(range)
+        };
+        rows.entry(class.to_string()).or_default().push(Row {
+            name: short(property).to_string(),
+            value: named.to_string(),
+            to: to.clone(),
+            many: max != "1",
+        });
         if let Some(to) = to {
-            links.push(Link { kind: LinkKind::Reference, from: class.to_string(), to, label: Some(short(property).to_string()), from_row: true, mark: None, back: false });
+            links.push(Link {
+                kind: LinkKind::Reference,
+                from: class.to_string(),
+                to,
+                label: Some(short(property).to_string()),
+                from_row: true,
+                mark: None,
+                back: false,
+            });
         }
     }
     let mut package = HashMap::new();
@@ -336,20 +541,51 @@ fn schema(kernel: &mut Kernel, id: &str) -> Result<Whole, String> {
         if thing.kind != "Class" {
             package.insert(thing.id.clone(), thing.kind);
         }
-        nodes.push(Node { rows: rows.remove(&thing.id).unwrap_or_default(), id: thing.id, label: thing.label, ..Default::default() });
+        nodes.push(Node {
+            rows: rows.remove(&thing.id).unwrap_or_default(),
+            id: thing.id,
+            label: thing.label,
+            ..Default::default()
+        });
     }
     for link in seen.links {
-        let (kind, label) = if link.name == "extends" { (LinkKind::Extends, None) } else { (LinkKind::Relationship, Some(short(&link.name).to_string())) };
-        links.push(Link { kind, from: link.from, to: link.to, label, from_row: false, mark: None, back: false });
+        let (kind, label) = if link.name == "extends" {
+            (LinkKind::Extends, None)
+        } else {
+            (LinkKind::Relationship, Some(short(&link.name).to_string()))
+        };
+        links.push(Link {
+            kind,
+            from: link.from,
+            to: link.to,
+            label,
+            from_row: false,
+            mark: None,
+            back: false,
+        });
     }
-    Ok(Whole { schema: true, graph: Graph { title: id.to_string(), nodes, links }, package, name: HashMap::new() })
+    Ok(Whole {
+        schema: true,
+        graph: Graph {
+            title: id.to_string(),
+            nodes,
+            links,
+        },
+        package,
+        name: HashMap::new(),
+    })
 }
 
-/// A model: its elements, named by `name` where they have that property, their other literal properties as rows,
-/// and their links. An element's package is its class's.
+/// A model: its elements, named by `name` where they have that property, their other literal
+/// properties as rows, and their links. An element's package is its class's.
 fn model(kernel: &mut Kernel, id: &str, name: &str) -> Result<Whole, String> {
     let seen = kernel.view(false, id)?;
-    let of_class: HashMap<String, String> = kernel.select(false, id, PACKAGES)?.rows.into_iter().filter_map(|row| Some((row.first()?.clone()?, row.get(1)?.clone()?))).collect();
+    let of_class: HashMap<String, String> = kernel
+        .select(false, id, PACKAGES)?
+        .rows
+        .into_iter()
+        .filter_map(|row| Some((row.first()?.clone()?, row.get(1)?.clone()?)))
+        .collect();
     let (mut package, mut names) = (HashMap::new(), HashMap::new());
     let mut nodes = Vec::new();
     for thing in seen.things {
@@ -357,27 +593,75 @@ fn model(kernel: &mut Kernel, id: &str, name: &str) -> Result<Whole, String> {
             package.insert(thing.id.clone(), found.clone());
         }
         let full = thing.details.get(name).and_then(|values| values.first());
-        let label = full.map(|name| clip(name, 44)).unwrap_or_else(|| short(&thing.id).to_string());
+        let label = full
+            .map(|name| clip(name, 44))
+            .unwrap_or_else(|| short(&thing.id).to_string());
         if let Some(full) = full.filter(|full| **full != label) {
             names.insert(thing.id.clone(), full.clone());
         }
-        let rows = thing.details.iter().filter(|(key, _)| key.as_str() != name).map(|(key, values)| Row { name: key.clone(), value: clip(&values.join("; "), 48), to: None, many: false }).collect();
-        nodes.push(Node { label, kind: Some(short(&thing.kind).to_string()), rows, id: thing.id, ..Default::default() });
+        let rows = thing
+            .details
+            .iter()
+            .filter(|(key, _)| key.as_str() != name)
+            .map(|(key, values)| Row {
+                name: key.clone(),
+                value: clip(&values.join("; "), 48),
+                to: None,
+                many: false,
+            })
+            .collect();
+        nodes.push(Node {
+            label,
+            kind: Some(short(&thing.kind).to_string()),
+            rows,
+            id: thing.id,
+            ..Default::default()
+        });
     }
-    let links = seen.links.into_iter().map(|link| Link { kind: LinkKind::Reference, from: link.from, to: link.to, label: Some(short(&link.name).to_string()), from_row: false, mark: None, back: false }).collect();
-    Ok(Whole { schema: false, graph: Graph { title: id.to_string(), nodes, links }, package, name: names })
+    let links = seen
+        .links
+        .into_iter()
+        .map(|link| Link {
+            kind: LinkKind::Reference,
+            from: link.from,
+            to: link.to,
+            label: Some(short(&link.name).to_string()),
+            from_row: false,
+            mark: None,
+            back: false,
+        })
+        .collect();
+    Ok(Whole {
+        schema: false,
+        graph: Graph {
+            title: id.to_string(),
+            nodes,
+            links,
+        },
+        package,
+        name: names,
+    })
 }
 
 /// Everything in a target. `name` is the property that is a model's things' name.
 pub fn whole(kernel: &mut Kernel, target: &str, name: &str) -> Result<Whole, String> {
     let (of_schema, id) = library::target(target)?;
-    if of_schema { schema(kernel, id) } else { model(kernel, id, name) }
+    if of_schema {
+        schema(kernel, id)
+    } else {
+        model(kernel, id, name)
+    }
 }
 
 /// The thing a person means by `said`: its id in full, the last part of its id, or its name.
 pub fn named<'a>(graph: &'a Graph, said: &str) -> Option<&'a Node> {
     let things = graph.things();
-    things.iter().find(|node| node.id == said).or_else(|| things.iter().find(|node| short(&node.id) == said)).or_else(|| things.iter().find(|node| node.label == said)).copied()
+    things
+        .iter()
+        .find(|node| node.id == said)
+        .or_else(|| things.iter().find(|node| short(&node.id) == said))
+        .or_else(|| things.iter().find(|node| node.label == said))
+        .copied()
 }
 
 /// Every thing out of its container: one flat list.
@@ -385,19 +669,33 @@ pub fn flat(graph: Graph) -> Graph {
     fn out(node: Node, into: &mut Vec<Node>) {
         let Node { children, .. } = node.clone();
         if !node.grouping {
-            into.push(Node { children: Vec::new(), ..node });
+            into.push(Node {
+                children: Vec::new(),
+                ..node
+            });
         }
         children.into_iter().for_each(|child| out(child, into));
     }
     let mut nodes = Vec::new();
-    graph.nodes.into_iter().for_each(|node| out(node, &mut nodes));
+    graph
+        .nodes
+        .into_iter()
+        .for_each(|node| out(node, &mut nodes));
     Graph { nodes, ..graph }
 }
 
-/// One thing and what is within `depth` links of it, either way along the links that `follow` allows.
-pub fn around(graph: Graph, focus: &str, depth: usize, follow: &dyn Fn(&Link) -> bool) -> Result<Graph, String> {
+/// One thing and what is within `depth` links of it, either way along the links that `follow`
+/// allows.
+pub fn around(
+    graph: Graph,
+    focus: &str,
+    depth: usize,
+    follow: &dyn Fn(&Link) -> bool,
+) -> Result<Graph, String> {
     let graph = flat(graph);
-    let Some(start) = named(&graph, focus).map(|node| node.id.clone()) else { return Err(format!("`{focus}` is not in this view")) };
+    let Some(start) = named(&graph, focus).map(|node| node.id.clone()) else {
+        return Err(format!("`{focus}` is not in this view"));
+    };
     let mut kept: HashSet<String> = HashSet::from([start.clone()]);
     let mut edge = vec![start];
     for _ in 0..depth {
@@ -411,7 +709,14 @@ pub fn around(graph: Graph, focus: &str, depth: usize, follow: &dyn Fn(&Link) ->
         }
         edge = next;
     }
-    Ok(Graph { nodes: graph.nodes.into_iter().filter(|node| kept.contains(&node.id)).collect(), ..graph })
+    Ok(Graph {
+        nodes: graph
+            .nodes
+            .into_iter()
+            .filter(|node| kept.contains(&node.id))
+            .collect(),
+        ..graph
+    })
 }
 
 /// What can be reached from `from` along the links, forwards.
@@ -420,7 +725,11 @@ fn downstream(graph: &Graph, from: &str, forward: bool) -> HashSet<String> {
     let mut edge = vec![from.to_string()];
     while let Some(here) = edge.pop() {
         for link in &graph.links {
-            let (a, b) = if forward { (&link.from, &link.to) } else { (&link.to, &link.from) };
+            let (a, b) = if forward {
+                (&link.from, &link.to)
+            } else {
+                (&link.to, &link.from)
+            };
             if *a == here && seen.insert(b.clone()) {
                 edge.push(b.clone());
             }
@@ -429,57 +738,129 @@ fn downstream(graph: &Graph, from: &str, forward: bool) -> HashSet<String> {
     seen
 }
 
-/// What lies on a path along the links from `from` to `to`; with no `to`, everything that can be reached from
-/// `from`. A link is kept when both its ends are.
+/// What lies on a path along the links from `from` to `to`; with no `to`, everything that can be
+/// reached from `from`. A link is kept when both its ends are.
 pub fn traced(graph: Graph, from: &str, to: Option<&str>) -> Result<Graph, String> {
     let graph = flat(graph);
-    let find = |said: &str| named(&graph, said).map(|node| node.id.clone()).ok_or_else(|| format!("`{said}` is not in this view"));
+    let find = |said: &str| {
+        named(&graph, said)
+            .map(|node| node.id.clone())
+            .ok_or_else(|| format!("`{said}` is not in this view"))
+    };
     let mut kept = downstream(&graph, &find(from)?, true);
     if let Some(to) = to {
         let back = downstream(&graph, &find(to)?, false);
         kept.retain(|id| back.contains(id));
         if kept.is_empty() {
-            return Err(format!("no path leads from {from} to {to} along the links of this model"));
+            return Err(format!(
+                "no path leads from {from} to {to} along the links of this model"
+            ));
         }
     }
-    let links = graph.links.into_iter().filter(|link| kept.contains(&link.from) && kept.contains(&link.to)).collect();
-    Ok(Graph { nodes: graph.nodes.into_iter().filter(|node| kept.contains(&node.id)).collect(), links, ..graph })
+    let links = graph
+        .links
+        .into_iter()
+        .filter(|link| kept.contains(&link.from) && kept.contains(&link.to))
+        .collect();
+    Ok(Graph {
+        nodes: graph
+            .nodes
+            .into_iter()
+            .filter(|node| kept.contains(&node.id))
+            .collect(),
+        links,
+        ..graph
+    })
 }
 
-/// A schema's classes with how much the models use them: each class with its count of elements, each property with
-/// its count of values, and what nothing uses drawn pale. `classes` and `properties` are counts by name.
-pub fn used(mut graph: Graph, classes: &BTreeMap<String, usize>, properties: &BTreeMap<String, usize>) -> Graph {
-    fn mark(node: &mut Node, classes: &BTreeMap<String, usize>, properties: &BTreeMap<String, usize>) {
+/// A schema's classes with how much the models use them: each class with its count of elements,
+/// each property with its count of values, and what nothing uses drawn pale. `classes` and
+/// `properties` are counts by name.
+pub fn used(
+    mut graph: Graph,
+    classes: &BTreeMap<String, usize>,
+    properties: &BTreeMap<String, usize>,
+) -> Graph {
+    fn mark(
+        node: &mut Node,
+        classes: &BTreeMap<String, usize>,
+        properties: &BTreeMap<String, usize>,
+    ) {
         if !node.grouping {
             let count = classes.get(&node.id).copied().unwrap_or(0);
-            node.kind = Some(if count == 1 { "1 element".into() } else { format!("{count} elements") });
+            node.kind = Some(if count == 1 {
+                "1 element".into()
+            } else {
+                format!("{count} elements")
+            });
             node.faded = count == 0;
             for row in &mut node.rows {
                 let times = properties.get(&row.name).copied().unwrap_or(0);
                 row.value = format!("{}  ×{times}", row.value);
             }
         }
-        node.children.iter_mut().for_each(|child| mark(child, classes, properties));
+        node.children
+            .iter_mut()
+            .for_each(|child| mark(child, classes, properties));
     }
-    graph.nodes.iter_mut().for_each(|node| mark(node, classes, properties));
+    graph
+        .nodes
+        .iter_mut()
+        .for_each(|node| mark(node, classes, properties));
     graph
 }
 
-const COUNT_ELEMENTS: &str = "SELECT ?t (COUNT(DISTINCT ?e) AS ?n) WHERE { ?e a ?t . ?t a rdfs:Class } GROUP BY ?t";
-const COUNT_VALUES: &str = "SELECT ?p (COUNT(*) AS ?n) WHERE { ?e ?p ?o . FILTER(?p != rdf:type) FILTER EXISTS { ?e a ?t . ?t a rdfs:Class } } GROUP BY ?p";
+const COUNT_ELEMENTS: &str =
+    "SELECT ?t (COUNT(DISTINCT ?e) AS ?n) WHERE { ?e a ?t . ?t a rdfs:Class } GROUP BY ?t";
+const COUNT_VALUES: &str = "SELECT ?p (COUNT(*) AS ?n) WHERE { ?e ?p ?o . FILTER(?p != rdf:type) \
+    FILTER EXISTS { ?e a ?t . ?t a rdfs:Class } } GROUP BY ?p";
 
-/// How many elements of each class, and values of each property, the models written in a schema hold.
-fn usage(kernel: &mut Kernel, schema_id: &str) -> Result<(BTreeMap<String, usize>, BTreeMap<String, usize>), String> {
+/// How many elements of each class, and values of each property, the models written in a schema
+/// hold.
+fn usage(
+    kernel: &mut Kernel,
+    schema_id: &str,
+) -> Result<(BTreeMap<String, usize>, BTreeMap<String, usize>), String> {
     let listing = kernel.listing()?;
-    let models: Vec<String> = listing["ids"].as_array().into_iter().flatten().filter(|m| m["kind"] == "model" && m["schemas"].as_array().is_some_and(|s| s.iter().any(|s| s == schema_id))).filter_map(|m| m["id"].as_str().map(str::to_string)).collect();
-    let (mut classes, mut properties): (BTreeMap<String, usize>, BTreeMap<String, usize>) = (BTreeMap::new(), BTreeMap::new());
-    let counted = |row: &[Option<String>]| Some((row.first()?.clone()?, row.get(1)?.as_deref()?.parse::<usize>().ok()?));
+    let models: Vec<String> = listing["ids"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|m| {
+            m["kind"] == "model"
+                && m["schemas"]
+                    .as_array()
+                    .is_some_and(|s| s.iter().any(|s| s == schema_id))
+        })
+        .filter_map(|m| m["id"].as_str().map(str::to_string))
+        .collect();
+    let (mut classes, mut properties): (BTreeMap<String, usize>, BTreeMap<String, usize>) =
+        (BTreeMap::new(), BTreeMap::new());
+    let counted = |row: &[Option<String>]| {
+        Some((
+            row.first()?.clone()?,
+            row.get(1)?.as_deref()?.parse::<usize>().ok()?,
+        ))
+    };
     for model in &models {
-        // A model that cannot be read is counted as holding nothing; the library says which those are.
-        for (class, count) in kernel.select(false, model, COUNT_ELEMENTS).map(|table| table.rows).unwrap_or_default().iter().filter_map(|row| counted(row)) {
+        // A model that cannot be read is counted as holding nothing; the library says which those
+        // are.
+        for (class, count) in kernel
+            .select(false, model, COUNT_ELEMENTS)
+            .map(|table| table.rows)
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|row| counted(row))
+        {
             *classes.entry(class).or_default() += count;
         }
-        for (property, count) in kernel.select(false, model, COUNT_VALUES).map(|table| table.rows).unwrap_or_default().iter().filter_map(|row| counted(row)) {
+        for (property, count) in kernel
+            .select(false, model, COUNT_VALUES)
+            .map(|table| table.rows)
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|row| counted(row))
+        {
             *properties.entry(short(&property).to_string()).or_default() += count;
         }
     }
@@ -489,20 +870,40 @@ fn usage(kernel: &mut Kernel, schema_id: &str) -> Result<(BTreeMap<String, usize
 /// The things at the top once every grouping is taken away. A thing keeps the things nested in it.
 fn tops(nodes: Vec<Node>, into: &mut Vec<Node>) {
     for node in nodes {
-        if node.grouping { tops(node.children, into) } else { into.push(node) }
+        if node.grouping {
+            tops(node.children, into)
+        } else {
+            into.push(node)
+        }
     }
 }
 
-/// Things of one package together, in a container named for the package; those with none last, under "No package".
+/// Things of one package together, in a container named for the package; those with none last,
+/// under "No package".
 pub fn by_package(graph: Graph, package: &HashMap<String, String>) -> Graph {
     let mut things = Vec::new();
     tops(graph.nodes, &mut things);
     let mut groups: BTreeMap<(bool, String), Vec<Node>> = BTreeMap::new();
     for node in things {
         let found = package.get(&node.id);
-        groups.entry((found.is_none(), found.cloned().unwrap_or_else(|| NO_PACKAGE.to_string()))).or_default().push(node);
+        groups
+            .entry((
+                found.is_none(),
+                found.cloned().unwrap_or_else(|| NO_PACKAGE.to_string()),
+            ))
+            .or_default()
+            .push(node);
     }
-    let nodes = groups.into_iter().map(|((_, label), children)| Node { id: format!("package::{label}"), label, children, grouping: true, ..Default::default() }).collect();
+    let nodes = groups
+        .into_iter()
+        .map(|((_, label), children)| Node {
+            id: format!("package::{label}"),
+            label,
+            children,
+            grouping: true,
+            ..Default::default()
+        })
+        .collect();
     Graph { nodes, ..graph }
 }
 
@@ -512,15 +913,33 @@ pub fn by_class(graph: Graph) -> Graph {
     tops(graph.nodes, &mut things);
     let mut groups: BTreeMap<String, Vec<Node>> = BTreeMap::new();
     for node in things {
-        groups.entry(node.kind.clone().unwrap_or_default()).or_default().push(node);
+        groups
+            .entry(node.kind.clone().unwrap_or_default())
+            .or_default()
+            .push(node);
     }
     // The container says the class, so its members need not.
-    let nodes = groups.into_iter().map(|(kind, members)| Node { id: format!("class::{kind}"), label: kind, children: members.into_iter().map(|member| Node { kind: None, ..member }).collect(), grouping: true, ..Default::default() }).collect();
+    let nodes = groups
+        .into_iter()
+        .map(|(kind, members)| Node {
+            id: format!("class::{kind}"),
+            label: kind,
+            children: members
+                .into_iter()
+                .map(|member| Node {
+                    kind: None,
+                    ..member
+                })
+                .collect(),
+            grouping: true,
+            ..Default::default()
+        })
+        .collect();
     Graph { nodes, ..graph }
 }
 
-/// Elements nested by one link: what `a --by--> b` joins is drawn as b inside a. An element reached twice sits in
-/// the first that holds it and keeps its other links; a loop is not followed.
+/// Elements nested by one link: what `a --by--> b` joins is drawn as b inside a. An element reached
+/// twice sits in the first that holds it and keeps its other links; a loop is not followed.
 pub fn contained(graph: Graph, by: &str) -> Graph {
     let graph = flat(graph);
     let mut inside: HashMap<String, String> = HashMap::new();
@@ -538,7 +957,12 @@ pub fn contained(graph: Graph, by: &str) -> Graph {
     let known: HashSet<&str> = graph.nodes.iter().map(|node| node.id.as_str()).collect();
     let mut nesting = BTreeSet::new();
     for (index, link) in graph.links.iter().enumerate() {
-        if link.label.as_deref() == Some(by) && known.contains(link.from.as_str()) && known.contains(link.to.as_str()) && !inside.contains_key(&link.to) && !holds(&link.to, &link.from, &inside) {
+        if link.label.as_deref() == Some(by)
+            && known.contains(link.from.as_str())
+            && known.contains(link.to.as_str())
+            && !inside.contains_key(&link.to)
+            && !holds(&link.to, &link.from, &inside)
+        {
             inside.insert(link.to.clone(), link.from.clone());
             nesting.insert(index);
         }
@@ -552,16 +976,34 @@ pub fn contained(graph: Graph, by: &str) -> Graph {
         }
     }
     fn fill(mut node: Node, children: &mut HashMap<String, Vec<Node>>) -> Node {
-        node.children = children.remove(&node.id).unwrap_or_default().into_iter().map(|child| fill(child, children)).collect();
+        node.children = children
+            .remove(&node.id)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|child| fill(child, children))
+            .collect();
         node
     }
-    let nodes = top.into_iter().map(|node| fill(node, &mut children)).collect();
-    let links = graph.links.into_iter().enumerate().filter(|(index, _)| !nesting.contains(index)).map(|(_, link)| link).collect();
-    Graph { nodes, links, ..graph }
+    let nodes = top
+        .into_iter()
+        .map(|node| fill(node, &mut children))
+        .collect();
+    let links = graph
+        .links
+        .into_iter()
+        .enumerate()
+        .filter(|(index, _)| !nesting.contains(index))
+        .map(|(_, link)| link)
+        .collect();
+    Graph {
+        nodes,
+        links,
+        ..graph
+    }
 }
 
-/// Shuts the named containers: each becomes one box that says how many it holds, and the links of what was inside
-/// become the box's own, once each.
+/// Shuts the named containers: each becomes one box that says how many it holds, and the links of
+/// what was inside become the box's own, once each.
 pub fn collapsed(graph: Graph, shut: &[String]) -> Graph {
     let mut stands_for: HashMap<String, String> = HashMap::new();
     fn close(node: Node, shut: &[String], stands_for: &mut HashMap<String, String>) -> Node {
@@ -573,12 +1015,26 @@ pub fn collapsed(graph: Graph, shut: &[String]) -> Graph {
                     stands_for.insert(inner.id.clone(), node.id.clone());
                 });
             }
-            return Node { children: Vec::new(), rows: Vec::new(), holds: Some(count), ..node };
+            return Node {
+                children: Vec::new(),
+                rows: Vec::new(),
+                holds: Some(count),
+                ..node
+            };
         }
-        let children = node.children.clone().into_iter().map(|child| close(child, shut, stands_for)).collect();
+        let children = node
+            .children
+            .clone()
+            .into_iter()
+            .map(|child| close(child, shut, stands_for))
+            .collect();
         Node { children, ..node }
     }
-    let nodes = graph.nodes.into_iter().map(|node| close(node, shut, &mut stands_for)).collect();
+    let nodes = graph
+        .nodes
+        .into_iter()
+        .map(|node| close(node, shut, &mut stands_for))
+        .collect();
     let mut seen = HashSet::new();
     let links = graph
         .links
@@ -590,23 +1046,44 @@ pub fn collapsed(graph: Graph, shut: &[String]) -> Graph {
             }
             let from = stands_for.get(&link.from).cloned().unwrap_or(link.from);
             let to = stands_for.get(&link.to).cloned().unwrap_or(link.to);
-            let fresh = from != to && seen.insert((from.clone(), to.clone(), link.kind == LinkKind::Extends));
-            fresh.then_some(Link { from, to, label: None, from_row: false, kind: link.kind, mark: link.mark, back: link.back })
+            let fresh = from != to
+                && seen.insert((from.clone(), to.clone(), link.kind == LinkKind::Extends));
+            fresh.then_some(Link {
+                from,
+                to,
+                label: None,
+                from_row: false,
+                kind: link.kind,
+                mark: link.mark,
+                back: link.back,
+            })
         })
         .collect();
-    Graph { nodes, links, ..graph }
+    Graph {
+        nodes,
+        links,
+        ..graph
+    }
 }
 
-/// Gives every thing the tone `of` says, and every grouping the tone its things share, or a plain one if they
-/// differ. The answer is the tones in use.
+/// Gives every thing the tone `of` says, and every grouping the tone its things share, or a plain
+/// one if they differ. The answer is the tones in use.
 fn toned(graph: &mut Graph, of: &dyn Fn(&Node) -> usize) -> BTreeSet<usize> {
-    fn paint(node: &mut Node, of: &dyn Fn(&Node) -> usize, seen: &mut BTreeSet<usize>) -> BTreeSet<usize> {
+    fn paint(
+        node: &mut Node,
+        of: &dyn Fn(&Node) -> usize,
+        seen: &mut BTreeSet<usize>,
+    ) -> BTreeSet<usize> {
         let mut within = BTreeSet::new();
         for child in &mut node.children {
             within.extend(paint(child, of, seen));
         }
         if node.grouping {
-            node.tone = if within.len() == 1 { *within.iter().next().unwrap_or(&PLAIN) } else { PLAIN };
+            node.tone = if within.len() == 1 {
+                *within.iter().next().unwrap_or(&PLAIN)
+            } else {
+                PLAIN
+            };
         } else {
             node.tone = of(node);
             seen.insert(node.tone);
@@ -621,21 +1098,40 @@ fn toned(graph: &mut Graph, of: &dyn Fn(&Node) -> usize) -> BTreeSet<usize> {
     seen
 }
 
-/// Which file says each thing of a target: the last of its files to declare it. The files are given as the project
-/// shows them, in the order Gulliver reads them.
-fn said_in(project: &Project, kernel: &mut Kernel, target: &str) -> Result<(HashMap<String, usize>, Vec<String>), String> {
+/// Which file says each thing of a target: the last of its files to declare it. The files are given
+/// as the project shows them, in the order Gulliver reads them.
+fn said_in(
+    project: &Project,
+    kernel: &mut Kernel,
+    target: &str,
+) -> Result<(HashMap<String, usize>, Vec<String>), String> {
     let (schema, id) = library::target(target)?;
-    let table = kernel.select(schema, id, if schema { "SELECT ?thing ?g WHERE { GRAPH ?g { ?thing a rdfs:Class } }" } else { "SELECT ?thing ?g WHERE { GRAPH ?g { ?thing a ?class } }" })?;
+    let table = kernel.select(
+        schema,
+        id,
+        if schema {
+            "SELECT ?thing ?g WHERE { GRAPH ?g { ?thing a rdfs:Class } }"
+        } else {
+            "SELECT ?thing ?g WHERE { GRAPH ?g { ?thing a ?class } }"
+        },
+    )?;
     let mut files: Vec<String> = Vec::new();
     let mut said: HashMap<String, usize> = HashMap::new();
     let mut parts = library::Parts::default();
     for row in table.rows {
-        let (Some(Some(thing)), Some(Some(graph))) = (row.first(), row.get(1)) else { continue };
-        let Some(file) = parts.file(project, kernel, graph) else { continue };
-        let at = files.iter().position(|known| *known == file).unwrap_or_else(|| {
-            files.push(file);
-            files.len() - 1
-        });
+        let (Some(Some(thing)), Some(Some(graph))) = (row.first(), row.get(1)) else {
+            continue;
+        };
+        let Some(file) = parts.file(project, kernel, graph) else {
+            continue;
+        };
+        let at = files
+            .iter()
+            .position(|known| *known == file)
+            .unwrap_or_else(|| {
+                files.push(file);
+                files.len() - 1
+            });
         said.insert(thing.clone(), at);
     }
     Ok((said, files))
@@ -655,7 +1151,8 @@ pub struct Drawn {
     pub choices: BTreeMap<&'static str, Vec<(String, String)>>,
     /// The ids of the containers that may be shut.
     pub containers: Vec<String>,
-    /// The ids of the boxes that are only groupings (a package, a class, a band), not things to select.
+    /// The ids of the boxes that are only groupings (a package, a class, a band), not things to
+    /// select.
     pub groups: Vec<String>,
 }
 
@@ -667,12 +1164,18 @@ pub fn draw(project: &Project, kernel: &mut Kernel, ask: &Ask) -> Result<Drawn, 
         None => of_kind(of_schema).next().ok_or("there are no views")?,
     };
     if view.grid {
-        return Err(format!("{} is a grid, not a picture. `view` answers it as rows and columns.", view.name));
+        return Err(format!(
+            "{} is a grid, not a picture. `view` answers it as rows and columns.",
+            view.name
+        ));
     }
     let set = Set { view, ask };
     let group = set.choice("group", &ask.group)?;
     if of_schema && group == "class" {
-        return Err("a schema's classes cannot be grouped by class. Group by `package`, or by nothing.".into());
+        return Err(
+            "a schema's classes cannot be grouped by class. Group by `package`, or by nothing."
+                .into(),
+        );
     }
     let colour = set.choice("colour", &ask.colour)?;
     let mut options = Options {
@@ -690,10 +1193,31 @@ pub fn draw(project: &Project, kernel: &mut Kernel, ask: &Ask) -> Result<Drawn, 
     if options.direction.is_empty() {
         options.direction = "RIGHT".into();
     }
-    let legend = if view.name == "map" { Some(Legend::of(project)?) } else { None };
-    let Whole { graph: all, package, .. } = whole(kernel, &ask.target, legend.as_ref().map(|legend| legend.name.as_str()).unwrap_or("name"))?;
+    let legend = if view.name == "map" {
+        Some(Legend::of(project)?)
+    } else {
+        None
+    };
+    let Whole {
+        graph: all,
+        package,
+        ..
+    } = whole(
+        kernel,
+        &ask.target,
+        legend
+            .as_ref()
+            .map(|legend| legend.name.as_str())
+            .unwrap_or("name"),
+    )?;
     let focus = ask.focus.as_deref().filter(|focus| !focus.is_empty());
-    let choose = |what: &str| format!("{} starts from one {what}. Select one, then choose this view; or give its id as `focus`.", view.title);
+    let choose = |what: &str| {
+        format!(
+            "{} starts from one {what}. Select one, then choose this view; or give its id as \
+             `focus`.",
+            view.title
+        )
+    };
     let mut choices: BTreeMap<&'static str, Vec<(String, String)>> = BTreeMap::new();
     let mut key: Vec<(usize, String)> = Vec::new();
     let mut graph = match view.name {
@@ -707,7 +1231,12 @@ pub fn draw(project: &Project, kernel: &mut Kernel, ask: &Ask) -> Result<Drawn, 
         "around" => {
             options.extends = true;
             let wanted = options.references;
-            around(all, focus.ok_or_else(|| choose("class"))?, set.depth(), &|link| link.kind == LinkKind::Extends || wanted)?
+            around(
+                all,
+                focus.ok_or_else(|| choose("class"))?,
+                set.depth(),
+                &|link| link.kind == LinkKind::Extends || wanted,
+            )?
         }
         "usage" => {
             let (classes, properties) = usage(kernel, id)?;
@@ -718,28 +1247,55 @@ pub fn draw(project: &Project, kernel: &mut Kernel, ask: &Ask) -> Result<Drawn, 
             let legend = legend.as_ref().ok_or("a map needs a legend")?;
             options.rows = false;
             options.direction = "DOWN".into();
-            options.order = (0..legend.bands.len()).map(|band| format!("band::{band}")).collect();
-            key = legend.bands.iter().enumerate().map(|(band, of)| (band, of.title.clone())).collect();
+            options.order = (0..legend.bands.len())
+                .map(|band| format!("band::{band}"))
+                .collect();
+            key = legend
+                .bands
+                .iter()
+                .enumerate()
+                .map(|(band, of)| (band, of.title.clone()))
+                .collect();
             let map = legend.map(all);
             options.before = legend.rows(&map);
             map
         }
         "containment" => {
-            // Every link's name is a way to nest, listed before nesting takes the nesting links away.
-            let names: BTreeSet<String> = all.links.iter().filter_map(|link| link.label.clone()).collect();
-            choices.insert("nest", names.into_iter().map(|name| (name.clone(), name)).collect());
+            // Every link's name is a way to nest, listed before nesting takes the nesting links
+            // away.
+            let names: BTreeSet<String> = all
+                .links
+                .iter()
+                .filter_map(|link| link.label.clone())
+                .collect();
+            choices.insert(
+                "nest",
+                names.into_iter().map(|name| (name.clone(), name)).collect(),
+            );
             match ask.nest.as_deref().filter(|by| !by.is_empty()) {
                 Some(by) => contained(all, by),
                 None => all,
             }
         }
-        "neighbourhood" => around(all, focus.ok_or_else(|| choose("element"))?, set.depth(), &|_| true)?,
+        "neighbourhood" => around(
+            all,
+            focus.ok_or_else(|| choose("element"))?,
+            set.depth(),
+            &|_| true,
+        )?,
         "trace" => {
             let from = focus.ok_or_else(|| choose("element"))?;
-            let start = named(&all, from).map(|node| node.id.clone()).ok_or_else(|| format!("`{from}` is not in this model"))?;
+            let start = named(&all, from)
+                .map(|node| node.id.clone())
+                .ok_or_else(|| format!("`{from}` is not in this model"))?;
             // Where a trace may end: what can be reached from where it starts.
             let reached = downstream(&all, &start, true);
-            let mut ends: Vec<(String, String)> = all.things().into_iter().filter(|node| node.id != start && reached.contains(&node.id)).map(|node| (node.id.clone(), node.label.clone())).collect();
+            let mut ends: Vec<(String, String)> = all
+                .things()
+                .into_iter()
+                .filter(|node| node.id != start && reached.contains(&node.id))
+                .map(|node| (node.id.clone(), node.label.clone()))
+                .collect();
             ends.sort_by(|a, b| a.1.cmp(&b.1));
             choices.insert("to", ends);
             traced(all, &start, ask.to.as_deref().filter(|to| !to.is_empty()))?
@@ -747,9 +1303,16 @@ pub fn draw(project: &Project, kernel: &mut Kernel, ask: &Ask) -> Result<Drawn, 
         "overview" => {
             options.rows = false;
             options.algorithm = "rectpacking".into();
-            Graph { links: Vec::new(), ..all }
+            Graph {
+                links: Vec::new(),
+                ..all
+            }
         }
-        other => return Err(format!("the view {other} is in the catalogue and cannot be drawn yet")),
+        other => {
+            return Err(format!(
+                "the view {other} is in the catalogue and cannot be drawn yet"
+            ));
+        }
     };
     // Grouping, for the views that listen to it. A map's bands are its grouping.
     graph = match group.as_str() {
@@ -757,38 +1320,89 @@ pub fn draw(project: &Project, kernel: &mut Kernel, ask: &Ask) -> Result<Drawn, 
         "class" => by_class(graph),
         _ => graph,
     };
-    // Colour: by the file that says a thing; else a map by its bands, which it has already; else by package, or by
-    // class where a model is not grouped by package. A thing keeps its colour from one view to the next.
+    // Colour: by the file that says a thing; else a map by its bands, which it has already; else by
+    // package, or by class where a model is not grouped by package. A thing keeps its colour from
+    // one view to the next.
     if colour == "file" {
         let (said, files) = said_in(project, kernel, &ask.target)?;
         let unknown = files.len();
-        let seen = toned(&mut graph, &|node| said.get(&node.id).copied().unwrap_or(unknown));
-        key = seen.into_iter().map(|tone| (tone, files.get(tone).cloned().unwrap_or_else(|| "File not known".to_string()))).collect();
+        let seen = toned(&mut graph, &|node| {
+            said.get(&node.id).copied().unwrap_or(unknown)
+        });
+        key = seen
+            .into_iter()
+            .map(|tone| {
+                (
+                    tone,
+                    files
+                        .get(tone)
+                        .cloned()
+                        .unwrap_or_else(|| "File not known".to_string()),
+                )
+            })
+            .collect();
     } else if view.name != "map" {
         let by_package = of_schema || group == "package";
-        let mut names: Vec<(bool, String)> = if by_package { package.values().map(|name| (false, name.clone())).collect() } else { Vec::new() };
-        let class_of: HashMap<String, String> = if by_package { HashMap::new() } else { graph.things().into_iter().map(|node| (node.id.clone(), node.kind.clone().unwrap_or_default())).collect() };
+        let mut names: Vec<(bool, String)> = if by_package {
+            package.values().map(|name| (false, name.clone())).collect()
+        } else {
+            Vec::new()
+        };
+        let class_of: HashMap<String, String> = if by_package {
+            HashMap::new()
+        } else {
+            graph
+                .things()
+                .into_iter()
+                .map(|node| (node.id.clone(), node.kind.clone().unwrap_or_default()))
+                .collect()
+        };
         // `by_class` took the class off its members; the container still says it.
         let mut held: HashMap<String, String> = HashMap::new();
-        for container in graph.nodes.iter().filter(|node| node.grouping && node.id.starts_with("class::")) {
+        for container in graph
+            .nodes
+            .iter()
+            .filter(|node| node.grouping && node.id.starts_with("class::"))
+        {
             container.walk(&mut |inner| {
                 held.insert(inner.id.clone(), container.label.clone());
             });
         }
-        let class = |node: &Node| held.get(&node.id).or_else(|| class_of.get(&node.id)).cloned().unwrap_or_default();
+        let class = |node: &Node| {
+            held.get(&node.id)
+                .or_else(|| class_of.get(&node.id))
+                .cloned()
+                .unwrap_or_default()
+        };
         if !by_package {
-            names = graph.things().into_iter().map(|node| (false, class(node))).collect();
+            names = graph
+                .things()
+                .into_iter()
+                .map(|node| (false, class(node)))
+                .collect();
         }
         names.push((true, NO_PACKAGE.to_string()));
         names.sort();
         names.dedup();
         let tone = |node: &Node| {
-            let name = if by_package { package.get(&node.id).cloned() } else { Some(class(node)) };
-            let wanted = name.map(|name| (false, name)).unwrap_or((true, NO_PACKAGE.to_string()));
-            names.iter().position(|known| *known == wanted).unwrap_or(PLAIN)
+            let name = if by_package {
+                package.get(&node.id).cloned()
+            } else {
+                Some(class(node))
+            };
+            let wanted = name
+                .map(|name| (false, name))
+                .unwrap_or((true, NO_PACKAGE.to_string()));
+            names
+                .iter()
+                .position(|known| *known == wanted)
+                .unwrap_or(PLAIN)
         };
         let seen = toned(&mut graph, &tone);
-        key = seen.into_iter().filter_map(|tone| names.get(tone).map(|(_, name)| (tone, name.clone()))).collect();
+        key = seen
+            .into_iter()
+            .filter_map(|tone| names.get(tone).map(|(_, name)| (tone, name.clone())))
+            .collect();
     }
     let (mut containers, mut groups) = (Vec::new(), Vec::new());
     graph.walk(&mut |node| {
@@ -799,37 +1413,122 @@ pub fn draw(project: &Project, kernel: &mut Kernel, ask: &Ask) -> Result<Drawn, 
             groups.push(node.id.clone());
         }
     });
-    let shown = if ask.shut.is_empty() { graph.clone() } else { collapsed(graph.clone(), &ask.shut) };
+    let shown = if ask.shut.is_empty() {
+        graph.clone()
+    } else {
+        collapsed(graph.clone(), &ask.shut)
+    };
     let placed = bench_view::placed(&shown, &options)?;
     let svg = bench_view::draw::svg(&placed);
-    Ok(Drawn { view, title: format!("{} of {id}", view.title), graph, placed, svg, key, choices, containers, groups })
+    Ok(Drawn {
+        view,
+        title: format!("{} of {id}", view.title),
+        graph,
+        placed,
+        svg,
+        key,
+        choices,
+        containers,
+        groups,
+    })
 }
 
-/// Which of these link to which of those: a grid. For a schema, class by class, each cell the properties that
-/// refer; for a model, class by class, each cell how many links there are, by name.
+/// Which of these link to which of those: a grid. For a schema, class by class, each cell the
+/// properties that refer; for a model, class by class, each cell how many links there are, by name.
 pub fn matrix(kernel: &mut Kernel, target: &str) -> Result<Value, String> {
     let (of_schema, id) = library::target(target)?;
     let graph = whole(kernel, target, "name")?.graph;
-    let of: HashMap<&str, String> = graph.nodes.iter().map(|node| (node.id.as_str(), if of_schema { node.label.clone() } else { node.kind.clone().unwrap_or_default() })).collect();
+    let of: HashMap<&str, String> = graph
+        .nodes
+        .iter()
+        .map(|node| {
+            (
+                node.id.as_str(),
+                if of_schema {
+                    node.label.clone()
+                } else {
+                    node.kind.clone().unwrap_or_default()
+                },
+            )
+        })
+        .collect();
     let mut cells: BTreeMap<(String, String), BTreeMap<String, usize>> = BTreeMap::new();
-    for link in graph.links.iter().filter(|link| link.kind != LinkKind::Extends) {
+    for link in graph
+        .links
+        .iter()
+        .filter(|link| link.kind != LinkKind::Extends)
+    {
         if let (Some(from), Some(to)) = (of.get(link.from.as_str()), of.get(link.to.as_str())) {
-            *cells.entry((from.clone(), to.clone())).or_default().entry(link.label.clone().unwrap_or_default()).or_default() += 1;
+            *cells
+                .entry((from.clone(), to.clone()))
+                .or_default()
+                .entry(link.label.clone().unwrap_or_default())
+                .or_default() += 1;
         }
     }
     let rows: BTreeSet<&String> = cells.keys().map(|(from, _)| from).collect();
     let columns: BTreeSet<&String> = cells.keys().map(|(_, to)| to).collect();
-    let said = |names: &BTreeMap<String, usize>| names.iter().map(|(name, count)| if of_schema { name.clone() } else { format!("{name} {count}") }).collect::<Vec<_>>().join(", ");
-    let grid: Vec<Vec<String>> = rows.iter().map(|row| columns.iter().map(|column| cells.get(&((*row).clone(), (*column).clone())).map(said).unwrap_or_default()).collect()).collect();
-    let what = if of_schema { "the properties by which the class on the left refers to the class above" } else { "the links from elements of the class on the left to elements of the class above, by name, with how many" };
-    Ok(json!({ "kind": "grid", "target": target, "view": "matrix", "title": format!("Matrix of {id}"), "rows": rows, "columns": columns, "cells": grid, "what": what }))
+    let said = |names: &BTreeMap<String, usize>| {
+        names
+            .iter()
+            .map(|(name, count)| {
+                if of_schema {
+                    name.clone()
+                } else {
+                    format!("{name} {count}")
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let grid: Vec<Vec<String>> = rows
+        .iter()
+        .map(|row| {
+            columns
+                .iter()
+                .map(|column| {
+                    cells
+                        .get(&((*row).clone(), (*column).clone()))
+                        .map(said)
+                        .unwrap_or_default()
+                })
+                .collect()
+        })
+        .collect();
+    let what = if of_schema {
+        "the properties by which the class on the left refers to the class above"
+    } else {
+        "the links from elements of the class on the left to elements of the class above, by name, \
+         with how many"
+    };
+    Ok(json!({
+        "kind": "grid",
+        "target": target,
+        "view": "matrix",
+        "title": format!("Matrix of {id}"),
+        "rows": rows,
+        "columns": columns,
+        "cells": grid,
+        "what": what,
+    }))
 }
 
 /// The `view` command: a picture with what the page needs beside it, or a grid.
 pub fn view(project: &Project, kernel: &mut Kernel, arguments: &Value) -> Result<Value, String> {
-    let ask: Ask = serde_json::from_value(if arguments.is_null() { json!({}) } else { arguments.clone() }).map_err(|e| format!("the arguments of view are not as they should be: {e}"))?;
+    let ask: Ask = serde_json::from_value(if arguments.is_null() {
+        json!({})
+    } else {
+        arguments.clone()
+    })
+    .map_err(|e| format!("the arguments of view are not as they should be: {e}"))?;
     let (of_schema, _) = library::target(&ask.target)?;
-    if ask.view.as_deref().map(|name| find(of_schema, name)).transpose()?.is_some_and(|view| view.grid) {
+    if ask
+        .view
+        .as_deref()
+        .map(|name| find(of_schema, name))
+        .transpose()?
+        .is_some_and(|view| view.grid)
+    {
         return matrix(kernel, &ask.target);
     }
     let drawn = draw(project, kernel, &ask)?;
@@ -841,7 +1540,14 @@ pub fn view(project: &Project, kernel: &mut Kernel, arguments: &Value) -> Result
             Shape::Container { grouping, .. } => things += usize::from(!grouping),
         }
     }
-    let key: Vec<Value> = drawn.key.iter().map(|(tone, name)| json!({ "name": name, "fill": TONES[tone % TONES.len()].0, "line": TONES[tone % TONES.len()].1 })).collect();
+    let key: Vec<Value> = drawn
+        .key
+        .iter()
+        .map(|(tone, name)| {
+            let (fill, line) = TONES[tone % TONES.len()];
+            json!({ "name": name, "fill": fill, "line": line })
+        })
+        .collect();
     Ok(json!({
         "kind": "picture",
         "target": ask.target,
@@ -864,29 +1570,72 @@ mod tests {
     use super::*;
 
     fn thing(id: &str, kind: &str) -> Node {
-        Node { id: id.into(), label: id.into(), kind: Some(kind.into()), ..Default::default() }
+        Node {
+            id: id.into(),
+            label: id.into(),
+            kind: Some(kind.into()),
+            ..Default::default()
+        }
     }
 
     fn link(from: &str, name: &str, to: &str) -> Link {
-        Link { kind: LinkKind::Reference, from: from.into(), to: to.into(), label: Some(name.into()), from_row: false, mark: None, back: false }
+        Link {
+            kind: LinkKind::Reference,
+            from: from.into(),
+            to: to.into(),
+            label: Some(name.into()),
+            from_row: false,
+            mark: None,
+            back: false,
+        }
     }
 
     /// programme has two projects; one project delivers a system; an owner stands apart.
     fn small() -> Graph {
         Graph {
             title: "small".into(),
-            nodes: vec![thing("programme", "Programme"), thing("p1", "Project"), thing("p2", "Project"), thing("system", "System"), thing("owner", "Owner")],
-            links: vec![link("programme", "hasProject", "p1"), link("programme", "hasProject", "p2"), link("p1", "delivers", "system"), link("programme", "ownedBy", "owner")],
+            nodes: vec![
+                thing("programme", "Programme"),
+                thing("p1", "Project"),
+                thing("p2", "Project"),
+                thing("system", "System"),
+                thing("owner", "Owner"),
+            ],
+            links: vec![
+                link("programme", "hasProject", "p1"),
+                link("programme", "hasProject", "p2"),
+                link("p1", "delivers", "system"),
+                link("programme", "ownedBy", "owner"),
+            ],
         }
     }
 
     #[test]
     fn containment_nests_by_the_chosen_link_and_keeps_the_others() {
         let nested = contained(small(), "hasProject");
-        let programme = nested.nodes.iter().find(|node| node.id == "programme").unwrap();
-        assert_eq!(programme.children.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(), ["p1", "p2"]);
-        assert_eq!(nested.nodes.len(), 3, "the projects are no longer at the top");
-        assert_eq!(nested.links.len(), 2, "the nesting links are drawn as nesting, not as lines");
+        let programme = nested
+            .nodes
+            .iter()
+            .find(|node| node.id == "programme")
+            .unwrap();
+        assert_eq!(
+            programme
+                .children
+                .iter()
+                .map(|c| c.id.as_str())
+                .collect::<Vec<_>>(),
+            ["p1", "p2"]
+        );
+        assert_eq!(
+            nested.nodes.len(),
+            3,
+            "the projects are no longer at the top"
+        );
+        assert_eq!(
+            nested.links.len(),
+            2,
+            "the nesting links are drawn as nesting, not as lines"
+        );
         assert_eq!(nested.things().len(), 5, "nothing is lost");
     }
 
@@ -896,7 +1645,13 @@ mod tests {
         graph.links.push(link("p1", "hasProject", "programme"));
         let nested = contained(graph, "hasProject");
         assert_eq!(nested.things().len(), 5);
-        assert!(nested.links.iter().any(|l| l.from == "p1" && l.to == "programme"), "the link that would close the loop stays a line");
+        assert!(
+            nested
+                .links
+                .iter()
+                .any(|l| l.from == "p1" && l.to == "programme"),
+            "the link that would close the loop stays a line"
+        );
     }
 
     #[test]
@@ -904,11 +1659,28 @@ mod tests {
         let mut graph = by_class(small());
         graph.links.push(link("p2", "delivers", "system"));
         let shut = collapsed(graph, &["class::Project".to_string()]);
-        let projects = shut.nodes.iter().find(|node| node.id == "class::Project").unwrap();
+        let projects = shut
+            .nodes
+            .iter()
+            .find(|node| node.id == "class::Project")
+            .unwrap();
         assert_eq!(projects.holds, Some(2));
         assert!(projects.children.is_empty());
-        assert_eq!(shut.links.iter().filter(|l| l.from == "class::Project" && l.to == "system").count(), 1, "two links into one");
-        assert_eq!(shut.links.iter().filter(|l| l.from == "programme" && l.to == "class::Project").count(), 1);
+        assert_eq!(
+            shut.links
+                .iter()
+                .filter(|l| l.from == "class::Project" && l.to == "system")
+                .count(),
+            1,
+            "two links into one"
+        );
+        assert_eq!(
+            shut.links
+                .iter()
+                .filter(|l| l.from == "programme" && l.to == "class::Project")
+                .count(),
+            1
+        );
     }
 
     #[test]
@@ -928,32 +1700,104 @@ mod tests {
         let path = traced(graph.clone(), "programme", Some("system")).unwrap();
         let mut ids: Vec<&str> = path.nodes.iter().map(|n| n.id.as_str()).collect();
         ids.sort();
-        assert_eq!(ids, ["p1", "programme", "system"], "p2 and the owner are not on the way");
+        assert_eq!(
+            ids,
+            ["p1", "programme", "system"],
+            "p2 and the owner are not on the way"
+        );
         assert_eq!(path.links.len(), 2);
-        assert_eq!(traced(graph.clone(), "p1", None).unwrap().nodes.len(), 2, "with no end, everything downstream");
-        assert!(traced(graph, "system", Some("programme")).is_err(), "links are followed forwards only");
+        assert_eq!(
+            traced(graph.clone(), "p1", None).unwrap().nodes.len(),
+            2,
+            "with no end, everything downstream"
+        );
+        assert!(
+            traced(graph, "system", Some("programme")).is_err(),
+            "links are followed forwards only"
+        );
     }
 
     #[test]
     fn usage_counts_and_fades_what_nothing_uses() {
         let mut class = thing("s#Risk", "x");
         class.kind = None;
-        class.rows.push(Row { name: "impact".into(), value: "string".into(), to: None, many: false });
-        let graph = Graph { title: "s".into(), nodes: vec![class, Node { id: "s#Hub".into(), label: "Hub".into(), ..Default::default() }], links: vec![] };
-        let shown = used(graph, &BTreeMap::from([("s#Risk".to_string(), 3)]), &BTreeMap::from([("impact".to_string(), 2)]));
-        assert_eq!((shown.nodes[0].kind.as_deref(), shown.nodes[0].faded, shown.nodes[0].rows[0].value.as_str()), (Some("3 elements"), false, "string  ×2"));
-        assert_eq!((shown.nodes[1].kind.as_deref(), shown.nodes[1].faded), (Some("0 elements"), true));
+        class.rows.push(Row {
+            name: "impact".into(),
+            value: "string".into(),
+            to: None,
+            many: false,
+        });
+        let graph = Graph {
+            title: "s".into(),
+            nodes: vec![
+                class,
+                Node {
+                    id: "s#Hub".into(),
+                    label: "Hub".into(),
+                    ..Default::default()
+                },
+            ],
+            links: vec![],
+        };
+        let shown = used(
+            graph,
+            &BTreeMap::from([("s#Risk".to_string(), 3)]),
+            &BTreeMap::from([("impact".to_string(), 2)]),
+        );
+        assert_eq!(
+            (
+                shown.nodes[0].kind.as_deref(),
+                shown.nodes[0].faded,
+                shown.nodes[0].rows[0].value.as_str()
+            ),
+            (Some("3 elements"), false, "string  ×2")
+        );
+        assert_eq!(
+            (shown.nodes[1].kind.as_deref(), shown.nodes[1].faded),
+            (Some("0 elements"), true)
+        );
     }
 
     #[test]
     fn by_package_puts_things_in_their_packages_and_the_rest_last() {
-        let package = HashMap::from([("p1".to_string(), "Delivery".to_string()), ("p2".to_string(), "Delivery".to_string()), ("system".to_string(), "Operations".to_string())]);
+        let package = HashMap::from([
+            ("p1".to_string(), "Delivery".to_string()),
+            ("p2".to_string(), "Delivery".to_string()),
+            ("system".to_string(), "Operations".to_string()),
+        ]);
         // Whatever grouping there was is taken away first; a thing keeps what is nested in it.
         let grouped = by_package(by_class(contained(small(), "delivers")), &package);
-        let said: Vec<(&str, Vec<&str>)> = grouped.nodes.iter().map(|node| (node.label.as_str(), node.children.iter().map(|child| child.id.as_str()).collect())).collect();
-        assert_eq!(said, [("Delivery", vec!["p1", "p2"]), ("No package", vec!["owner", "programme"])]);
-        assert_eq!(grouped.things().len(), 5, "the system is still there, inside the project that delivers it");
-        assert!(grouped.nodes.iter().all(|node| node.grouping && node.id.starts_with("package::")));
+        let said: Vec<(&str, Vec<&str>)> = grouped
+            .nodes
+            .iter()
+            .map(|node| {
+                (
+                    node.label.as_str(),
+                    node.children
+                        .iter()
+                        .map(|child| child.id.as_str())
+                        .collect(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            said,
+            [
+                ("Delivery", vec!["p1", "p2"]),
+                ("No package", vec!["owner", "programme"])
+            ]
+        );
+        assert_eq!(
+            grouped.things().len(),
+            5,
+            "the system is still there, inside the project that delivers it"
+        );
+        assert!(
+            grouped
+                .nodes
+                .iter()
+                .all(|node| node.grouping && node.id.starts_with("package::"))
+        );
     }
 
     #[test]
@@ -961,19 +1805,40 @@ mod tests {
         let mut graph = by_class(small());
         let seen = toned(&mut graph, &|node| if node.id == "p2" { 3 } else { 1 });
         let tone = |id: &str| graph.nodes.iter().find(|node| node.id == id).unwrap().tone;
-        assert_eq!((tone("class::Programme"), tone("class::Project")), (1, PLAIN), "one colour inside, that colour; two, a plain one");
+        assert_eq!(
+            (tone("class::Programme"), tone("class::Project")),
+            (1, PLAIN),
+            "one colour inside, that colour; two, a plain one"
+        );
         assert_eq!(seen.into_iter().collect::<Vec<_>>(), [1, 3]);
     }
 
     #[test]
     fn every_view_in_the_catalogue_has_controls_the_table_knows() {
         for view in VIEWS {
-            assert!(view.schema || view.model, "{} is a view of nothing", view.name);
+            assert!(
+                view.schema || view.model,
+                "{} is a view of nothing",
+                view.name
+            );
             for (name, start) in view.controls {
-                let control = CONTROLS.iter().find(|control| control.name == *name).unwrap_or_else(|| panic!("{} listens to {name}, which is not a control", view.name));
+                let control = CONTROLS
+                    .iter()
+                    .find(|control| control.name == *name)
+                    .unwrap_or_else(|| {
+                        panic!("{} listens to {name}, which is not a control", view.name)
+                    });
                 match start {
-                    Is(value) => assert!(control.choices.iter().any(|(known, _)| known == value), "{} starts {name} at {value}, which is not one of its choices", view.name),
-                    On | Off => assert!(control.choices.is_empty(), "{} starts {name} on or off, and it is a choice", view.name),
+                    Is(value) => assert!(
+                        control.choices.iter().any(|(known, _)| known == value),
+                        "{} starts {name} at {value}, which is not one of its choices",
+                        view.name
+                    ),
+                    On | Off => assert!(
+                        control.choices.is_empty(),
+                        "{} starts {name} on or off, and it is a choice",
+                        view.name
+                    ),
                 }
             }
         }
