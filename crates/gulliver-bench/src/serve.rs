@@ -333,6 +333,13 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_body_too_large_to_be_arguments_is_refused() {
+        let mut huge = request(Method::POST, "/call/contents", "");
+        *huge.body_mut() = Body::from(vec![b' '; 3 << 20]);
+        assert_eq!(ask(huge).await.status, StatusCode::PAYLOAD_TOO_LARGE);
+    }
+
+    #[tokio::test]
     async fn a_command_is_run_by_post_alone() {
         let answer = ask(request(Method::GET, "/call/project", "")).await;
         assert_eq!(answer.status, StatusCode::METHOD_NOT_ALLOWED);
