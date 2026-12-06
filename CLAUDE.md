@@ -5,7 +5,7 @@ Gulliver itself is a sibling checkout at `../gulliver` and is used unchanged.
 
 ## Read first
 
-- [DESIGN.md](DESIGN.md): the whole design. §12 the order of building (B0 to B7), §13 decisions waiting on the owner, §14 what
+- [DESIGN.md](DESIGN.md): the whole design. §12 the order of building (B0 to B8), §13 the decisions taken, §14 what
   is left out and where it is kept.
 - [docs/PROPOSAL.md](docs/PROPOSAL.md): the owner's proposal, as written. Do not edit it.
 
@@ -22,9 +22,11 @@ These come from the owner and hold until they say otherwise.
   remote and for a commit every turn on 2026-12-06.)
 - **Start clean.** Code comes from `../gulliver-expert` and `../gulliver-explorer` only at the step that needs it, as DESIGN.md
   §11 says. Do not change those two repositories.
-- **The bench writes in two places only**: `changes/<person>/`, and `variants/` on share or compact. Never main.
+- **The bench writes in two places only**: `changes/<person>/`, and `variants/` on share or compact. Common's own files only on
+  Adopt. What everyone works from is called **common**, never main.
 - **No git functions in the program** in this phase.
-- **Nothing licensed goes in this repository.** Do not use the example schema in PHASe. Do not write into `../phase`.
+- **Nothing licensed goes in this repository.** Do not use the example schema in PHASe. Do not write into `../phase`. Corner
+  Clinic, the demo and test project, is a small model in all of PHASe's core.
 - **Names are plain and positive**: say what a thing is, in ordinary words.
 - **React** for the page; everything that knows anything is Rust.
 - **A feature is a command, a test and a guide topic.**

@@ -5,7 +5,7 @@ in variants, compare and share those variants, and let an agent help within your
 
 **Nothing is built yet.** This repository starts clean from a design:
 
-- [DESIGN.md](DESIGN.md): the design to work through. §12 is the order of building; §13 is what the owner has to decide.
+- [DESIGN.md](DESIGN.md): the design to work through. §12 is the order of building; §13 is what the owner decided.
 - [docs/PROPOSAL.md](docs/PROPOSAL.md): the owner's proposal it is worked out from, as written.
 
 It follows two earlier programs, which stay where they are and are drawn on step by step (DESIGN.md §11):

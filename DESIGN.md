@@ -1,10 +1,10 @@
 # Gulliver Bench: the design
 
-**A design to work through, written 2026-12-06. Nothing in this repository is built yet.** It is worked out from the owner's
+**A design to work through, written 2026-12-06 and revised the same day with the owner's decisions (§13).** It is worked out from the owner's
 proposal ([docs/PROPOSAL.md](docs/PROPOSAL.md)) and from what was learned building `gulliver-expert` and `gulliver-explorer`. Those
 two repositories stay as they are; this one starts clean and takes from them only what §11 lists.
 
-Where this design goes beyond the proposal, or reads it one way when it could be read another, §13 says so and asks.
+Where this design goes beyond the proposal, §13 records what the owner decided.
 
 ## 1. What it is
 
@@ -17,13 +17,14 @@ A person opens a project and can:
 - with **Edit** on, change a property, add a property, a class or an element, and link things;
 - make a **variant**, and **compare** any two variants;
 - **share** a variant with the project, and **compact** a variant's changes into a few tidy files;
-- read any view as **text**, and by editing that text make a Markdown document that links to the model;
+- **adopt** a shared variant into what everyone works from, once its tests are met;
+- read any model as a **text story**, and by editing that text make a Markdown document that links to the model;
 - let Claude, or any other agent, read everything and change only that person's own changes.
 
 Three ideas carry the whole design.
 
-1. **Every change is in a variant.** The main model is never edited. A person who has not made a variant is working in their
-   default one.
+1. **Every change is in a variant.** What everyone works from, **common**, is never edited directly. A person who has not made
+   a variant is working in their default one.
 2. **A variant is a folder of files.** Yours is under your name. A shared one is in the project's `variants/` folder. Sharing
    moves files from the first to the second. There is no database and no hidden state.
 3. **Every view has a picture and a text.** Both are made from the same data, so they cannot disagree. A text that someone edits
@@ -35,10 +36,10 @@ Three ideas carry the whole design.
 |---|---|
 | **project** | A directory with a project file. Everything below is inside it. |
 | **project file** | `bench.yaml`: the project's title, where its Gulliver library is, where variants and people's changes are kept. |
-| **library** | Gulliver's library file (`gulliver.yaml`): the schemas, models and tests that make up main. |
-| **main** | What the library says, with nothing added. The bench never writes it. |
+| **library** | Gulliver's library file (`gulliver.yaml`): the schemas, models and tests that make up common. |
+| **common** | What the library says, with nothing added: the agreed version, which may be a release candidate or the normative one. It changes only when a variant is adopted (§4.8). It is not called main, because in a repository every variant is on the main branch too. |
 | **package** | Where a class sits in its schema (Gulliver's `package`; in PHASe, the concern). An element's package is its class's. |
-| **variant** | A named set of changes on top of main: a folder of files read after main's. |
+| **variant** | A named set of changes on top of common: a folder of files read after common's. |
 | **my changes** | A person's own folder, `changes/<person>/`, with one folder in it for each variant they are working on. |
 | **shared variant** | A variant's folder in `variants/`, where everyone on the project reads it. |
 | **change** | One edit, written as one small file in a variant. |
@@ -53,18 +54,20 @@ The project file is small and says where things are. Paths are relative to it.
 # bench.yaml
 title: Corner Clinic
 about: One paragraph saying what this project is. It is shown when the project opens.
-library: gulliver.yaml     # Gulliver's library file: what main is
+library: gulliver.yaml     # Gulliver's library file: what common is
 variants: variants         # shared variants, one folder each
 changes: changes           # each person's own changes, in a folder under their name
+legend: legend.yaml        # optional: the bands of the map, which also order the text story (§6.1)
 ```
 
 ```
 corner-clinic/
   bench.yaml               the project file
-  gulliver.yaml            the library: main
-  schemas/  models/        main's files; one file for each package, where that can be done
-  texts/                   main's Markdown texts
-  tests/                   main's tests
+  gulliver.yaml            the library: common
+  legend.yaml              the bands of the map and of the story
+  schemas/  models/        common's files; one file for each package, where that can be done
+  texts/                   common's Markdown texts
+  tests/                   common's regression tests
   variants/
     evening-opening/       a shared variant
       variant.yaml         its title, what it is for, who shared it and when
@@ -81,8 +84,8 @@ corner-clinic/
   guide/                   the project's own guide topics (optional)
 ```
 
-The bench writes in two places only: `changes/<person>/`, and `variants/` when a person shares or compacts. A test holds it to
-that (§8).
+The bench writes in two places only: `changes/<person>/`, and `variants/` when a person shares or compacts. Common's own files
+are written at one moment only, when a variant is adopted (§4.8). A test holds it to that (§8).
 
 ## 4. Variants and changes
 
@@ -90,16 +93,16 @@ that (§8).
 
 Reading variant *V* as person *P* is reading three things in order:
 
-1. main's library;
+1. common's library;
 2. `variants/V/`, if *V* is shared;
 3. `changes/P/V/`, if *P* has changes to it.
 
 That is Gulliver's own rule: a scenario is a different library path. So a variant is checked, queried, drawn and compared by
-Gulliver exactly as main is. Nothing is worked out "as if".
+Gulliver exactly as common is. Nothing is worked out "as if".
 
 ### 4.2 Every change is in a variant
 
-Turning **Edit** on while looking at main puts the first change into the person's default variant, `draft`, moves them to it and
+Turning **Edit** on while looking at common puts the first change into the person's default variant, `draft`, moves them to it and
 says so. From then on they are in a variant like any other. Nobody else sees it until it is shared.
 
 ### 4.3 A change is a file
@@ -119,12 +122,13 @@ later part of the id it changes. The file's name says what it did; its first com
   on disk and redraws.
 - **Checked every time.** The variant is checked after each change. A failure is shown beside the change that caused it. It does
   not stop the work.
-- Taking a class or a property **away** from a schema waits on Gulliver's schema verbs; §13.8.
+- **The bench can do only what Gulliver can say.** Taking a class or a property away from a schema waits on Gulliver's schema
+  verbs; until they exist it is not offered.
 
 ### 4.4 Making and choosing a variant
 
 **New variant** asks for a name and a line saying what it is for, and makes `changes/P/<name>/`. A selector at the top chooses
-which variant is on screen: main, each shared variant, each of the person's own.
+which variant is on screen: common, each shared variant, each of the person's own.
 
 ### 4.5 Sharing
 
@@ -132,8 +136,9 @@ which variant is on screen: main, each shared variant, each of the person's own.
 default variant is given a proper name when it is shared.
 
 Once shared, anyone may change it. Their changes land in their own `changes/<them>/V/`, visible only to them, and **Share** folds
-those in too. If a fold would overrule something another person put there (the same property of the same element), the bench
-lists what would be overruled and asks before it writes. The later fold wins, which is Gulliver's rule for parts.
+those in too. It is a merge like any other: if a fold would overrule something another person put there (the same property of
+the same element), the bench lists what would be overruled and asks before it writes. The later fold wins, which is Gulliver's
+rule for parts.
 
 With no server in this phase, "everyone on the project" means everyone who can read the project folder: a shared drive, or a
 repository the team keeps by hand. The bench runs no git commands.
@@ -151,11 +156,27 @@ the same thing: one file for each id and package.
 
 ### 4.7 Comparing
 
-Any two of main and the variants can be compared. A comparison is three things, all from the two resolved graphs:
+Any two of common and the variants can be compared. A comparison is three things, all from the two resolved graphs:
 
 - **the list**: classes, properties, elements, links and texts added, removed and changed;
 - **the picture**: the view on screen drawn for both, with what was added, removed and changed marked on it;
 - **the checks**: what checks and tests pass in one and fail in the other.
+
+### 4.8 Adopting
+
+**Adopt** folds a shared variant into common. It is how common moves on, and the only time the bench writes common's files.
+
+- **Common's tests decide.** Common carries its regression tests in `tests/`. The bench runs them on the variant before anything
+  is written. Each must either still pass, or have been changed by the variant itself: a test is a file, so a variant that means
+  to change an answer changes the test that holds it, and that change is shown as part of what is being adopted. A test that
+  fails and was not changed stops the adoption, and the bench says which.
+- **It is compacted first**, so what is folded in is one file for each id and package. Each is merged into common's own file for
+  that id and package, or becomes it.
+- **It is proved**, as compacting is: common after the adoption must resolve to the same graph the variant did before. If it
+  does not, nothing is written.
+- The variant's folder then leaves `variants/`: what it said is common now. Anyone's unshared changes to it stay in their own
+  folder, as a variant of their own on the new common.
+- In this phase anyone on the project may adopt. With sign-in it becomes something a role allows.
 
 ## 5. Views
 
@@ -183,15 +204,15 @@ Every view Expert has.
 | Around a class | schema | one class, what it refers to and what refers to it |
 | Usage | schema | each class shaded by how much the models use it |
 | Flow | model | elements along the direction of their links |
-| Map | model | elements in bands a room can read; a project's legend says which class sits in which band |
+| Map | model | elements in bands a room can read; the project's legend says which class sits in which band |
 | Containment | model | elements nested by a chosen link |
 | Neighbourhood | model | one element outwards, a step at a time |
 | Trace | model | every path from these elements to those |
 | Overview | both | everything as tiles, to find a way into something large |
 | Matrix | both | which of these link to which of those, as a grid |
-| **Text** | both | any of the above, written out (§6) |
+| **Text** | both | a model as a story in the order of the bands; a schema by package (§6) |
 
-Any view can be coloured by **where a thing is said**: main, the shared variant, or my changes.
+Any view can be coloured by **where a thing is said**: common, the shared variant, or my changes.
 
 ### 5.3 By package
 
@@ -203,7 +224,7 @@ same way. Things whose class has no package sit under "No package".
 Selecting a thing, in a picture, a text or the library, fills the **properties pane**:
 
 - what it is: its name, class, package and id;
-- its properties, each with which file says it (main, the variant, or mine);
+- its properties, each with which file says it (common, the variant, or mine);
 - its links out and its links in, each a click away;
 - the texts that mention it.
 
@@ -217,17 +238,25 @@ The picture is laid out again with the old order as a hint, so a change looks li
 
 ## 6. Text
 
-### 6.1 The text of a view
+### 6.1 The text story
 
-Every view can be read as text. It is written by rule from the view data, with no model provider involved: a heading for each
-package or container, then each thing with its name, what kind of thing it is, its description, its properties, and its links as
-plain sentences ("is met by Home First"). Every name is a link that selects the thing.
+A model can be read as text. The text is **deterministic**: it is written by rule from the model, the same model always gives
+the same words, and no model provider is involved.
+
+It is a **story in the order of the map's bands**. The project's legend says which classes sit in which band (in Northvale:
+people, what they need, services, who does the work, systems). The story has a section for each band, first to last, and under
+it each thing in the band: its name, what kind of thing it is, its description, its properties, and its links to the bands
+either side as plain sentences ("is met by Home First"; "rests on the shared record"). So the text reads the way the map does,
+from the people to what serves them. Every name is a link that selects the thing.
+
+A model with no legend, and any schema, is told by package instead: a section for each package.
 
 It is **streamed**: the text arrives in reading order as it is written, so a large model starts to read at once.
 
 ### 6.2 Editing it makes a document
 
-Editing the text of a view makes a Markdown file in the variant, starting from what was on screen.
+Editing the story makes a Markdown file in the variant, starting from what was on screen. From there an author, a person or
+an agent, refines it.
 
 ```markdown
 ---
@@ -260,13 +289,13 @@ Claude, or any other agent, reaches the bench over MCP: `gulliver-bench mcp benc
 
 | it can | with | limit |
 |---|---|---|
-| **read anything in the project** | `library` · `read_file` · `describe` · `query` · `check` · `view` (as text or SVG) · `compare` · `guide` | main, every shared variant, that person's changes; Markdown too |
+| **read anything in the project** | `library` · `read_file` · `describe` · `query` · `check` · `view` (as text or SVG) · `compare` · `guide` | common, every shared variant, that person's changes; Markdown too |
 | **change that person's changes** | `write_file` · `change` (the operations of §4.3) | the path must be inside `changes/<person>/`; anything else is refused |
-| **act for the person** | `variant_new` · `compact` · `share` | the same functions the window's buttons call |
+| **act for the person** | `variant_new` · `compact` · `share` · `adopt` | the same functions the window's buttons call |
 
 - The limit on writing is in the bench, by path. It is not an instruction the agent is trusted to follow.
 - Every write is answered with the variant's check, so the agent sees what it broke.
-- It has no shell, no git and no way to write main. Everything it does is a file the person can read and remove.
+- It has no shell, no git and no way to write common but by `adopt`, which common's tests guard. Everything it does is a file the person can read and remove.
 - It is told the schema: a digest of every class and property, made by the bench from the resolved schema, and the skills
   written for Expert (querying, reading a check, proposing, the schema loop).
 
@@ -278,8 +307,8 @@ A conversation pane inside the window comes later (§14). The MCP face is first 
 ┌──────────────────────── gulliver-bench (one program) ────────────────────────┐
 │  window: a React page in Tauri's web view. Draws what it is given. No rules. │
 ├──────────────────────────── one table of commands ───────────────────────────┤
-│  bench-core   project, people, variants, changes, share, compact, compare,   │
-│               text, checks, the guide, the agent's face.                     │
+│  bench-core   project, people, variants, changes, share, compact, adopt,     │
+│               compare, text, checks, the guide, the agent's face.            │
 │               `kernel.rs` is the only module that touches Gulliver.          │
 │  bench-view   view data → scene → ELK → SVG; text measured from the theme's  │
 │               fonts; the matrix grid.                                        │
@@ -295,6 +324,7 @@ gulliver-bench path/to/bench.yaml      the window on that project
 gulliver-bench call <command> <json>   any row of the command table, answered as JSON
 gulliver-bench render <view> --out f   a view as an SVG file
 gulliver-bench mcp bench.yaml --as p   the agent's face
+gulliver-bench serve bench.yaml        the window's page on this machine's loopback address, for development
 ```
 
 Rules of construction, each held by a test.
@@ -303,7 +333,8 @@ Rules of construction, each held by a test.
 2. **The person is an argument of every command.** No command works out who is asking from the machine. That is what lets a
    server carry many people later without rewriting anything.
 3. **The page holds no rules.** Every fact it shows came from a command; every picture arrives laid out.
-4. **Two places to write** (§3). The test runs every command on a copy of the demo project and compares the folders.
+4. **Two places to write, and common only on Adopt** (§3). The test runs every command on a copy of the demo project and
+   compares the folders.
 5. **Follows the files.** A change on disk made by an editor or an agent is seen and drawn.
 6. **No git.** The bench runs no version control in this phase.
 7. **A feature is a command, a test and a guide topic.** A test fails for a command the guide does not mention.
@@ -317,14 +348,16 @@ Documentation is in the program. A guide of short topics, one for each feature, 
 and from the first page of a project. Topics are Markdown files compiled in; a project may add its own in `guide/`.
 
 Topics for this phase: what this is · opening a project · the library and packages · views · selecting and the properties pane ·
-editing · variants · sharing · compacting · comparing · text and documents · working with an agent · reading a check · where files
+editing · variants · sharing · compacting · adopting · comparing · the text story and documents · working with an agent · reading a check · where files
 go.
 
 ## 10. Test projects
 
-- **Corner Clinic** (new, invented, small): about twenty things in three packages, a schema small enough to read in one picture,
-  one shared variant, one text. It is what the tests run on and what a new person opens first. It lives in `examples/`.
-- **Northvale** (from the Explorer, large): brought across after B5, to try the bench at size and on PHASe.
+- **Corner Clinic** (new, invented, small): a small model in the whole of PHASe's core, which is small itself (29 classes).
+  About twenty things across the core's packages, a legend, and in time one shared variant and one text. It is what the tests
+  run on and what a new person opens first. It lives in `examples/`; PHASe is a sibling checkout (`../phase`), read and never
+  written.
+- **Northvale** (from the Explorer, large): brought across at B8, to try the bench at size and with PHASe's profiles.
 
 ## 11. What is carried over
 
@@ -346,8 +379,8 @@ tests are kept and the code is written again to this design.
 | gulliver-expert | `main.rs`: `call`, `render`, `mcp` | 227 | as it is, in the one program |
 | explorer | the paper's idea: prose that cites the model | | kept as Markdown with links (§6); the code is not carried |
 
-New here, with nothing to carry: the project file, sharing as a fold, compacting with its proof, the text of a view, checked
-links in Markdown, the agent's limit by path.
+New here, with nothing to carry: the project file, sharing as a fold, compacting with its proof, adopting under common's tests,
+the text story, checked links in Markdown, the agent's limit by path.
 
 ## 12. Order of building
 
@@ -355,44 +388,37 @@ Each step ends with something a person can use, and is not begun until the owner
 
 | step | builds | ends with | checked by |
 |---|---|---|---|
-| **B0 Frame** | the workspace (`bench-core`, `bench-view`, the program), the project file, Corner Clinic, the check script | the window opens Corner Clinic and lists its library by package | the two-places test; one command reached from window, `call` and `mcp` |
-| **B1 Look** | the catalogue's views, grouping by package, selecting, the properties pane with links | any schema or model looked at and walked through | a picture test for each view; the page holds no rules |
-| **B2 Change** | my changes, the default variant, new variant, the variant selector, Edit, the operations, undo, checks | a model and a schema changed without touching main | each operation gives the same file every time; main unchanged |
+| **B0 Frame** | the workspace (`bench-core`, the program), the project file, Corner Clinic, the check script | the window opens Corner Clinic and lists its library by package | the two-places test; one command reached from window, `call` and `mcp` |
+| **B1 Look** | `bench-view` brought across; the catalogue's views, grouping by package, selecting, the properties pane with links | any schema or model looked at and walked through | a picture test for each view; the page holds no rules |
+| **B2 Change** | my changes, the default variant, new variant, the variant selector, Edit, the operations, undo, checks | a model and a schema changed without touching common | each operation gives the same file every time; common unchanged |
 | **B3 Share and compare** | sharing as a fold, changing a shared variant, the comparison in its three forms | two people (two names on one machine) working on one variant | a fold that would overrule is caught; the difference on the picture |
 | **B4 Compact** | compacting to one file for each id and package, with the proof | a long variant made short | the two graphs are equal; a broken compaction writes nothing |
-| **B5 Text** | the text of every view, streamed; editing into Markdown; links checked; "mentioned in" | a variant explained in a document that follows the model | a link to something removed is reported |
-| **B6 Agent** | the MCP face: read all, write mine, the three functions; the digest and skills | Claude Code working on a variant beside the person | a write outside my changes is refused |
-| **B7 Out** | packaging for macOS, Windows and Linux; the guide read through whole; Northvale brought across | something to hand to a colleague | the guide test; the three builds |
+| **B5 Adopt** | adopting a shared variant into common, under common's tests and the proof | common moved on by a variant | an unmet test stops it; a changed test is shown; the graphs are equal |
+| **B6 Text** | the text story by bands, streamed; editing into Markdown; links checked; "mentioned in" | a variant explained in a document that follows the model | the same model gives the same words; a link to something removed is reported |
+| **B7 Agent** | the MCP face: read all, write mine, the four functions; the digest and skills | Claude Code working on a variant beside the person | a write outside my changes is refused |
+| **B8 Out** | packaging for macOS, Windows and Linux; the guide read through whole; Northvale brought across | something to hand to a colleague | the guide test; the three builds |
 
-## 13. Decisions for the owner
+## 13. Decisions
 
-Each has what I would do. None stops B0.
+Taken by the owner on 2026-12-06, in answer to the first draft of this design.
 
-1. **The name.** The repository is `gulliver-bench`; earlier the same day you said to call the joined program Explorer. I have
-   written "Gulliver Bench" throughout. *Say which.*
-2. **What a package is for a model.** I have taken an element's package to be its class's package, so compacting gives one file
-   for each id and package and "by package" groups the same way. In PHASe that is the concern, which is how Northvale's files are
-   already cut. *Confirm, or say if a package should be something a model declares for itself.*
-3. **Where my changes live.** In the project, at `changes/<person>/`, in plain sight. The other choice is outside the project
-   (in the home directory), which keeps a shared folder free of other people's unfinished work. *I would keep them in the project:
-   it is the shape a server needs later.*
-4. **How a variant becomes main.** The proposal does not say. Without it main never changes. *I would add **Adopt** after B4: a
-   shared variant, compacted, is folded into main's own package files by the same proof, and this is the one time the bench writes
-   main.* It is not in the build order until you say.
-5. **What "streaming" means for text.** I have read it as text written by rule, arriving in reading order, with no model provider
-   involved. *If you meant prose written by Claude from the view, that fits as a function of the agent on top of this, and I would
-   still build the rule-written text first.*
-6. **Two people folding into one shared variant.** The later fold wins and the bench shows what it overrules first. *Enough for a
-   shared folder; a server will need more.*
-7. **The demo's schema.** Corner Clinic with a small schema of its own, so that the tests need nothing but Gulliver. The other
-   choice is PHASe from the start, which ties every test to a sibling checkout that is still changing. *I would give it its own,
-   and keep PHASe for Northvale.*
-8. **Taking away from a schema.** Removing a class or a property needed Gulliver's schema verbs, which were not built at 0.14.7.
-   *I will check 0.14.9 at B2 and report; until they exist the bench offers only what Gulliver can say.*
-9. **One program.** Expert is two (the window, and a headless one). I have made it one, which is what the proposal asks and makes
-   the agent's set-up one line. On Linux it means the headless forms need the window's libraries installed. *Acceptable.*
-10. **ELK's licence** is EPL-2.0, carried over undecided from Expert. It is linked, not changed. *To be decided before anything
-    is handed to anyone outside.*
+| | decided |
+|---|---|
+| 1 | **The name is Gulliver Bench.** |
+| 2 | **An element's package is its class's package.** Compacting gives one file for each id and package; "by package" groups the same way. |
+| 3 | **My changes live in the project**, at `changes/<person>/`. |
+| 4 | **A variant becomes common by Adopt** (§4.8): folded in, with the key being that common's regression tests are met or adjusted. |
+| 4a | **It is called common, not main**: main would be confused with a repository's main branch, where every variant is too. Common may be a release candidate or the normative version. |
+| 5 | **The text is a deterministic story of a model, in the order of the bands** (§6.1). An author, person or agent, then refines the Markdown. |
+| 6 | **Folding into a shared variant is a merge like any other**: the later fold wins, and the bench shows what it overrules first. |
+| 7 | **Corner Clinic is a small model in all of PHASe's core.** |
+| 8 | **The bench can do only what Gulliver can do.** Taking away from a schema waits on Gulliver. |
+| 9 | **One program.** |
+
+Still open:
+
+- **ELK's licence** is EPL-2.0, carried over undecided from Expert. It is linked, not changed. To be decided before anything is
+  handed to anyone outside.
 
 ## 14. Left out of this phase, and where it is kept
 
@@ -400,13 +426,13 @@ Nothing here is lost; each is in a repository that stays as it is.
 
 | left out | where it is | when it might return |
 |---|---|---|
-| Switching layers of main on and off | gulliver-expert, `bench.rs` | if comparing variants does not cover it |
-| Accepting a draft into numbered files in `changes/` | gulliver-expert | replaced by variants; see §13.4 |
-| The conversation pane in the window | gulliver-expert, `helper.rs`, `Helper.tsx` | after B6 |
-| The source pool, scanning a document into a proposal, provenance | gulliver-expert, `sources.rs` | after B6, as functions of the agent |
+| Switching layers of common on and off | gulliver-expert, `bench.rs` | if comparing variants does not cover it |
+| Accepting a draft into numbered files in `changes/` | gulliver-expert | replaced by variants and Adopt (§4.8) |
+| The conversation pane in the window | gulliver-expert, `helper.rs`, `Helper.tsx` | after B7 |
+| The source pool, scanning a document into a proposal, provenance | gulliver-expert, `sources.rs` | after B7, as functions of the agent |
 | The query pane, tests and saved questions | gulliver-expert | after B3; the commands exist from B1, the panes do not |
 | Home, levels for people, pinned questions | gulliver-explorer, `expert/` | with serving and sign-in |
-| Stories as stops on the map, Present, the frozen copy | gulliver-explorer, `expert/` | after B5, built on texts |
+| Stories as stops on the map, Present, the frozen copy | gulliver-explorer, `expert/` | after B6, built on texts |
 | Colourings by money or certainty, states over time | gulliver-explorer, `legend.rs` | with stories |
 | A paper as model data: argument, exhibits, questions as tests, PowerPoint | gulliver-explorer, `explorer-server`, `tools/paper.py` | only if Markdown with links proves too little |
 | Grids: ledger, comparison, roadmap, table | gulliver-explorer, `explorer-view` | when a view needs one |
