@@ -58,8 +58,9 @@ Each view starts with what suits it. What you set stays until you choose another
 
 ## Moving around
 
-Drag the ground to move the picture. Scroll to make it larger or smaller about the pointer. **Fit** brings it all back
-into the pane.
+Slide two fingers on the trackpad to move the picture, or drag the ground. Pinch to make it larger or smaller about the
+pointer. With a mouse, the wheel moves the picture up and down; hold Ctrl or ⌘ and turn it to make the picture larger
+or smaller. **Fit** brings it all back into the pane.
 
 The picture follows the files: when a file of the library changes, the bench draws the picture again and leaves it
 where you put it.

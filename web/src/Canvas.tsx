@@ -4,6 +4,13 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import type { Grid, Picture } from "./bench";
 
+// How much more a pinch scales the picture than the fingers move: 1 is as far as they move. And the most one turn of a
+// mouse wheel may count for, so that a notch is a step and not a leap.
+const PINCH = 1.5, NOTCH = 24;
+// A pinch as WebKit tells of it.
+type Gesture = Event & { scale: number; clientX: number; clientY: number };
+const GESTURES = ["gesturestart", "gesturechange", "gestureend"];
+
 function Matrix({ grid }: { grid: Grid }) {
   if (!grid.rows.length) return <p className="soft">Nothing here links to anything.</p>;
   return <>
@@ -66,17 +73,39 @@ export function Canvas({ shown, problem, waiting, chosen, fresh, onChoose, onTog
     });
   }, [chosen, picture?.svg]);
 
-  // Scrolling scales about the pointer; dragging the ground moves the picture.
+  // Sliding two fingers moves the picture, and so does dragging the ground; a pinch scales it about the pointer. A
+  // mouse wheel moves it up and down, and scales it while Ctrl or ⌘ is held.
   useEffect(() => {
     const el = pane.current!;
-    let grip: { x: number; y: number } | null = null;
+    let grip: { x: number; y: number } | null = null, pinched = 1;
+    // Scale the picture, keeping what is under the pointer under it.
+    const zoom = (clientX: number, clientY: number, scale: number) => {
+      const box = el.getBoundingClientRect(), x = clientX - box.left, y = clientY - box.top, now = at.current;
+      const next = Math.min(4, Math.max(0.03, scale));
+      at.current = { scale: next, dx: x - (x - now.dx) * next / now.scale, dy: y - (y - now.dy) * next / now.scale };
+      place();
+    };
     const wheel = (e: WheelEvent) => {
       if ((e.target as Element).closest("#grid")) return;
       e.preventDefault();
-      const box = el.getBoundingClientRect(), x = e.clientX - box.left, y = e.clientY - box.top, now = at.current;
-      const next = Math.min(4, Math.max(0.03, now.scale * Math.exp(-e.deltaY * 0.002)));
-      at.current = { scale: next, dx: x - (x - now.dx) * next / now.scale, dy: y - (y - now.dy) * next / now.scale };
-      place();
+      const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? el.clientHeight : 1;
+      if (e.ctrlKey || e.metaKey) {
+        // Chromium and Firefox tell of a pinch this way, a hundred to each natural step of scale.
+        const turn = Math.max(-NOTCH, Math.min(NOTCH, e.deltaY * unit));
+        zoom(e.clientX, e.clientY, at.current.scale * Math.exp(-turn * PINCH / 100));
+      } else {
+        at.current = { ...at.current, dx: at.current.dx - e.deltaX * unit, dy: at.current.dy - e.deltaY * unit };
+        place();
+      }
+    };
+    // WebKit, which is the desktop window on a Mac, tells of a pinch as a gesture: how far apart the fingers are now,
+    // against where they began.
+    const gesture = (e: Event) => {
+      if ((e.target as Element).closest("#grid")) return;
+      e.preventDefault();
+      const g = e as Gesture;
+      if (e.type === "gesturestart") pinched = at.current.scale;
+      else zoom(g.clientX, g.clientY, pinched * Math.pow(g.scale, PINCH));
     };
     const down = (e: PointerEvent) => {
       if ((e.target as Element).closest("g.box, g.container.thing, #grid, #key, #tools")) return;
@@ -85,8 +114,13 @@ export function Canvas({ shown, problem, waiting, chosen, fresh, onChoose, onTog
     const move = (e: PointerEvent) => { if (grip) { at.current = { ...at.current, dx: e.clientX - grip.x, dy: e.clientY - grip.y }; place(); } };
     const up = () => { grip = null; el.classList.remove("dragging"); };
     el.addEventListener("wheel", wheel, { passive: false }); el.addEventListener("pointerdown", down);
+    GESTURES.forEach(name => el.addEventListener(name, gesture));
     window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
-    return () => { el.removeEventListener("wheel", wheel); el.removeEventListener("pointerdown", down); window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
+    return () => {
+      el.removeEventListener("wheel", wheel); el.removeEventListener("pointerdown", down);
+      GESTURES.forEach(name => el.removeEventListener(name, gesture));
+      window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up);
+    };
   }, [place]);
 
   const clicked = (e: React.MouseEvent) => (e.target as Element).closest<SVGGElement>("g.box, g.container")?.dataset.element;
