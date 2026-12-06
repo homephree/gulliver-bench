@@ -54,6 +54,23 @@ gulliver-bench render schema:@phase around '{"focus": "Service"}' > around-servi
 
 Without `--out` the SVG goes to standard output. The file is written where you say; the bench does not keep it.
 
+## In a browser
+
+`gulliver-bench serve bench.yaml` puts the window's page at `http://127.0.0.1:8796`, for any browser on this computer.
+It is for development. It listens to this computer only, and answers only a request that names it as `localhost` or
+`127.0.0.1`.
+
+The commands are there as well, for anything that speaks HTTP. A command is a `POST` to `/call/` and its name, with
+its arguments as a JSON body:
+
+```
+curl -X POST http://127.0.0.1:8796/call/contents -d '{"target": "model:@corner-clinic"}'
+```
+
+The answer is the command's answer, as JSON. A call that is turned away says why as `{"error": "..."}`, with the
+status that fits: 404 for a name that is no command, 400 for arguments that are not JSON or a command that cannot run
+as asked.
+
 ## An agent
 
 `gulliver-bench mcp bench.yaml --as NAME` serves the commands over MCP on standard input and output, for one person.

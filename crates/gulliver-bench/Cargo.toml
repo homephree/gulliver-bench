@@ -11,7 +11,18 @@ publish.workspace = true
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
 bench-core = { path = "../bench-core" }
+serde_json.workspace = true
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
-serde_json.workspace = true
+thiserror = "2"
+tokio = { version = "1", features = ["net", "rt-multi-thread"] }
+tower-http = { version = "0.7", features = ["fs", "set-header"] }
+
+[dev-dependencies]
+http-body-util = "0.1"
+tempfile = "3"
+tokio = { version = "1", features = ["macros"] }
+tower = { version = "0.5", features = ["util"] }
+ureq = { version = "3", default-features = false, features = ["json"] }

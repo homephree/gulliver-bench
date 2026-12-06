@@ -3,8 +3,8 @@
 //! bridge.
 
 use serde_json::{Value, json};
-use std::io::{BufRead, BufReader, Read, Write};
-use std::process::{Command, Stdio};
+use std::io::{BufRead, BufReader, Write};
+use std::process::{Child, Command, Stdio};
 
 const PROGRAM: &str = env!("CARGO_BIN_EXE_gulliver-bench");
 
@@ -26,17 +26,44 @@ fn call(arguments: &[&str]) -> (bool, String, String) {
     )
 }
 
-/// One request to the page's server, and what came back: the status line and the body.
-fn http(port: u16, request: &str) -> (String, String) {
-    let mut stream = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
-    stream.write_all(request.as_bytes()).unwrap();
-    let mut said = String::new();
-    stream.read_to_string(&mut said).unwrap();
-    let (head, body) = said.split_once("\r\n\r\n").unwrap_or((&said, ""));
-    (
-        head.lines().next().unwrap_or_default().to_string(),
-        body.to_string(),
-    )
+/// The program serving the demo project to a browser. It is stopped when this is dropped.
+struct Serving {
+    program: Child,
+    port: u16,
+}
+
+impl Serving {
+    /// Starts `gulliver-bench serve` on a port nothing else has, and waits until it is listening.
+    fn start() -> Serving {
+        let free = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let port = free.local_addr().unwrap().port();
+        drop(free);
+        let program = Command::new(PROGRAM)
+            .args(["serve", &demo(), "--as", "ann", "--port", &port.to_string()])
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        let serving = Serving { program, port };
+        for _ in 0..100 {
+            if std::net::TcpStream::connect(("127.0.0.1", port)).is_ok() {
+                return serving;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        panic!("the program did not begin to listen on port {port}");
+    }
+
+    /// Returns the address of a path on the server.
+    fn url(&self, path: &str) -> String {
+        format!("http://127.0.0.1:{}{path}", self.port)
+    }
+}
+
+impl Drop for Serving {
+    fn drop(&mut self) {
+        let _ = self.program.kill();
+        let _ = self.program.wait();
+    }
 }
 
 #[test]
@@ -73,55 +100,21 @@ fn one_command_answers_the_same_from_call_from_mcp_and_from_the_page() {
     );
 
     // To the page, in a browser on this machine.
-    let port = std::net::TcpListener::bind(("127.0.0.1", 0))
+    let serving = Serving::start();
+    let served: Value = ureq::post(&serving.url("/call/contents"))
+        .send_json(json!({ "target": "model:@corner-clinic" }))
         .unwrap()
-        .local_addr()
-        .unwrap()
-        .port();
-    let mut served = Command::new(PROGRAM)
-        .args(["serve", &demo(), "--as", "ann", "--port", &port.to_string()])
-        .stderr(Stdio::null())
-        .spawn()
+        .body_mut()
+        .read_json()
         .unwrap();
-    for _ in 0..100 {
-        if std::net::TcpStream::connect(("127.0.0.1", port)).is_ok() {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(50));
-    }
-    let body = r#"{"target": "model:@corner-clinic"}"#;
-    let (status, said) = http(
-        port,
-        &format!(
-            "POST /call/contents HTTP/1.1\r\n\
-             Host: 127.0.0.1:{port}\r\n\
-             Content-Length: {}\r\n\r\n\
-             {body}",
-            body.len()
-        ),
-    );
-    let page = http(
-        port,
-        &format!("GET / HTTP/1.1\r\nHost: localhost:{port}\r\n\r\n"),
-    );
-    let stranger = http(port, "GET / HTTP/1.1\r\nHost: bench.example.org\r\n\r\n");
-    let outside = http(
-        port,
-        &format!("GET /../Cargo.toml HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\r\n"),
-    );
-    served.kill().unwrap();
-    served.wait().unwrap();
-    assert!(status.contains("200"), "{status}");
-    assert_eq!(serde_json::from_str::<Value>(&said).unwrap()["ok"], called);
-    assert!(
-        page.0.contains("200") && page.1.contains("<title>Gulliver Bench</title>"),
-        "{page:?}"
-    );
-    assert!(
-        stranger.0.contains("403"),
-        "a caller that does not name this machine is refused: {stranger:?}"
-    );
-    assert!(outside.0.contains("404"), "{outside:?}");
+    assert_eq!(served, called);
+    let page = ureq::get(&serving.url("/"))
+        .call()
+        .unwrap()
+        .body_mut()
+        .read_to_string()
+        .unwrap();
+    assert!(page.contains("<title>Gulliver Bench</title>"), "{page}");
 }
 
 #[test]
@@ -143,6 +136,14 @@ fn a_wrong_call_fails_and_says_how() {
     assert!(
         !named.status.success()
             && String::from_utf8_lossy(&named.stderr).contains("cannot be a person's name")
+    );
+    let ported = Command::new(PROGRAM)
+        .args(["serve", &demo(), "--port", "eighty"])
+        .output()
+        .unwrap();
+    assert!(
+        !ported.status.success()
+            && String::from_utf8_lossy(&ported.stderr).contains("`eighty` is not one")
     );
 }
 

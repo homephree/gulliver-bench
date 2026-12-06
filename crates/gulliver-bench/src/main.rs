@@ -168,6 +168,21 @@ fn render(args: &[String]) -> Result<(), String> {
     }
 }
 
+/// The port `serve` listens on when `--port` names none.
+const PORT: u16 = 8796;
+
+/// The page in a browser on this machine: `serve [bench.yaml] [--port N]`.
+fn serve_page(args: &[String]) -> Result<(), String> {
+    let bench = Bench::open(&named(args, true)?)?;
+    let port = match value(args, "--port") {
+        Some(port) => port
+            .parse()
+            .map_err(|_| format!("--port takes a port's number, and `{port}` is not one"))?,
+        None => PORT,
+    };
+    serve::serve(bench, &who(args)?, port)
+}
+
 /// What the window holds: the open project, if there is one, and who is at it.
 struct Window {
     bench: Mutex<Option<Arc<Bench>>>,
@@ -289,17 +304,7 @@ fn main() {
         Some("mcp") => named(rest, true)
             .and_then(|file| Bench::open(&file))
             .and_then(|bench| bench_core::mcp::serve(&bench, &who(rest)?)),
-        Some("serve") => named(rest, true)
-            .and_then(|file| Bench::open(&file))
-            .and_then(|bench| {
-                serve::serve(
-                    &bench,
-                    &who(rest)?,
-                    value(rest, "--port")
-                        .and_then(|port| port.parse().ok())
-                        .unwrap_or(8796),
-                )
-            }),
+        Some("serve") => serve_page(rest),
         _ => window(&args),
     };
     if let Err(problem) = outcome {

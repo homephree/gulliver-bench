@@ -10,11 +10,23 @@ export const inWindow = () => !!tauri();
 /// serve`.
 export async function call<T = unknown>(name: string, args: object = {}): Promise<T> {
   if (tauri()) return tauri().core.invoke("call_command", { name, arguments: args });
-  const answer = await (
-    await fetch("/call/" + name, { method: "POST", body: JSON.stringify(args) })
-  ).json();
-  if ("error" in answer) throw answer.error;
-  return answer.ok;
+  const response = await fetch("/call/" + name, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(args),
+  });
+  if (!response.ok) throw await refusal(response);
+  return response.json();
+}
+
+/// Why the server turned a request away: its own words, or its status when it sent none.
+async function refusal(response: Response): Promise<string> {
+  const text = await response.text();
+  try {
+    return JSON.parse(text).error ?? text;
+  } catch {
+    return text || `${response.status} ${response.statusText}`;
+  }
 }
 
 /// Asks the person for a project file and opens it. False if they chose none.

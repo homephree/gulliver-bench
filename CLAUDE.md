@@ -49,7 +49,8 @@ characters. Passing tests is not enough.
 The repair, in the order proposed to the owner. Each is a step: do not begin one until told.
 
 1. Formatting and lint checks. **Done.**
-2. Replace the hand-written server in `serve.rs` with a library (`axum` proposed), with honest status codes.
+2. Replace the hand-written server in `serve.rs` with a library, with honest status codes. **Done**, on `axum`. A call
+   the bench refuses is 400 whatever the reason, until step 3 gives the bench an error type to tell reasons apart.
 3. An error type; answers as structs that serialise; the page's types generated from them.
 4. Break up `draw::svg`: appearance decided first and tested, one function a shape, a builder that always escapes.
 5. The views as one list, each view's function beside its catalogue row; enums for layout and direction.

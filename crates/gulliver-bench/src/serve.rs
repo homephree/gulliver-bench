@@ -1,152 +1,394 @@
-//! The window's page served to a browser on this machine: the same page and the same command table,
-//! reached over HTTP in place of Tauri's bridge. It is for development and for tests. It listens on
-//! the loopback address only and answers only a caller that names this machine as the host.
-//! Standard library only, one request at a time.
+//! The window's page served to a browser on this machine, for development and for tests. It is the
+//! same page and the same command table as the window, reached over HTTP in place of Tauri's
+//! bridge.
 //!
-//! Serving people on a network, with sign-in, is the later phase (DESIGN.md §8) and is not this.
+//! | Request | Answer |
+//! |---|---|
+//! | `POST /call/{name}`, the arguments as a JSON body | `200` and the command's answer, as JSON |
+//! | `GET` of anything else | that file of the built page; `/` is its `index.html` |
+//!
+//! A request that is turned away gets the status that says why, and `{"error": "..."}` as its
+//! body. [`Refusal`] lists the reasons.
+//!
+//! The server listens on the loopback address only, and answers only a request whose `Host` names
+//! this machine. Serving people on a network, with sign-in, is the later phase (DESIGN.md §8) and
+//! is not this.
 
-use bench_core::Bench;
+use axum::body::Bytes;
+use axum::extract::{Path, Request, State};
+use axum::http::uri::Authority;
+use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
+use axum::middleware::{self, Next};
+use axum::response::{IntoResponse, Response};
+use axum::routing::post;
+use axum::{Json, Router};
+use bench_core::{Bench, commands};
 use serde_json::{Value, json};
-use std::io::{BufRead, BufReader, Read, Write};
-use std::net::{TcpListener, TcpStream};
+use std::net::Ipv4Addr;
 use std::path::PathBuf;
+use std::sync::Arc;
+use tokio::net::TcpListener;
+use tower_http::services::ServeDir;
+use tower_http::set_header::SetResponseHeaderLayer;
 
-/// Where the page's files are: as `tools/build-web.sh` built them.
-fn web() -> PathBuf {
-    std::env::var("GULLIVER_BENCH_WEB")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../web/dist")))
+/// The setting that says where the built page is, when it is not where this program was built.
+const PAGE_SETTING: &str = "GULLIVER_BENCH_WEB";
+
+/// What every request is answered from.
+#[derive(Clone)]
+struct Served {
+    /// The open project.
+    bench: Arc<Bench>,
+    /// Who is asking, in every call: the person the program was started for.
+    person: Arc<str>,
 }
 
-fn reply(stream: &mut TcpStream, status: &str, kind: &str, body: &[u8]) {
-    let head = format!(
-        "HTTP/1.1 {status}\r\n\
-         Content-Type: {kind}\r\n\
-         Content-Length: {}\r\n\
-         Cache-Control: no-store\r\n\
-         Connection: close\r\n\r\n",
-        body.len()
-    );
-    let _ = stream
-        .write_all(head.as_bytes())
-        .and_then(|()| stream.write_all(body));
+/// Why a request was turned away.
+///
+/// Each is answered with its [status](Refusal::status), and its words as `{"error": "..."}`.
+#[derive(Debug, thiserror::Error)]
+enum Refusal {
+    /// The request's `Host` does not name this machine.
+    #[error("this server answers only a request that names this machine: localhost or 127.0.0.1")]
+    NotThisMachine,
+
+    /// The body is neither empty nor JSON.
+    #[error("the arguments are not JSON ({0}). Send a JSON object, or no body at all")]
+    NotJson(#[from] serde_json::Error),
+
+    /// There is no command of the name asked for. Holds the bench's own words.
+    #[error("{0}")]
+    NoSuchCommand(String),
+
+    /// The bench would not run the command as asked. Holds the bench's own words.
+    ///
+    /// The bench says why in words alone, so a failure of its own is counted here too. An error
+    /// type in the bench will tell the two apart.
+    #[error("{0}")]
+    Refused(String),
+
+    /// The call did not finish: the task running it was stopped, or panicked.
+    #[error("the bench did not finish the call: {0}")]
+    Unfinished(#[from] tokio::task::JoinError),
 }
 
-fn handle(mut stream: TcpStream, bench: &Bench, person: &str) -> Option<()> {
-    let mut reader = BufReader::new(stream.try_clone().ok()?);
-    let mut first = String::new();
-    reader.read_line(&mut first).ok()?;
-    let mut parts = first.split_whitespace();
-    let (method, path) = (parts.next()?.to_string(), parts.next()?.to_string());
-    let (mut length, mut local) = (0usize, false);
-    loop {
-        let mut line = String::new();
-        reader.read_line(&mut line).ok()?;
-        let line = line.trim_end();
-        if line.is_empty() {
-            break;
-        }
-        if let Some((name, said)) = line.split_once(':') {
-            match name.to_ascii_lowercase().as_str() {
-                "content-length" => length = said.trim().parse().unwrap_or(0),
-                "host" => {
-                    local = matches!(
-                        said.trim().split(':').next(),
-                        Some("127.0.0.1" | "localhost")
-                    )
-                }
-                _ => {}
-            }
+impl Refusal {
+    /// Returns the HTTP status that says this.
+    fn status(&self) -> StatusCode {
+        match self {
+            Refusal::NotThisMachine => StatusCode::FORBIDDEN,
+            Refusal::NotJson(_) | Refusal::Refused(_) => StatusCode::BAD_REQUEST,
+            Refusal::NoSuchCommand(_) => StatusCode::NOT_FOUND,
+            Refusal::Unfinished(_) => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }
-    if !local {
-        reply(
-            &mut stream,
-            "403 Forbidden",
-            "text/plain",
-            b"this answers only to this machine",
-        );
-        return Some(());
+}
+
+impl IntoResponse for Refusal {
+    fn into_response(self) -> Response {
+        let body = Json(json!({ "error": self.to_string() }));
+        (self.status(), body).into_response()
     }
-    if let (true, Some(name)) = (method == "POST", path.strip_prefix("/call/")) {
-        let mut body = vec![0u8; length.min(4 << 20)];
-        reader.read_exact(&mut body).ok()?;
-        let arguments: Value = if body.iter().all(u8::is_ascii_whitespace) {
-            Value::Null
-        } else {
-            serde_json::from_slice(&body).unwrap_or(json!("not JSON"))
-        };
-        let answer = match bench.call(person, name, &arguments) {
-            Ok(value) => json!({ "ok": value }),
-            Err(problem) => json!({ "error": problem }),
-        };
-        reply(
-            &mut stream,
-            "200 OK",
-            "application/json",
-            answer.to_string().as_bytes(),
-        );
-        return Some(());
+}
+
+/// Runs one command of the bench's table, for the person the server answers for.
+///
+/// The bench answers on a thread of its own and a call waits for it, so the wait is kept off the
+/// threads that serve requests.
+async fn call(
+    State(served): State<Served>,
+    Path(name): Path<String>,
+    body: Bytes,
+) -> Result<Json<Value>, Refusal> {
+    let arguments = arguments(&body)?;
+    let command = name.clone();
+    let answer = tokio::task::spawn_blocking(move || {
+        served.bench.call(&served.person, &command, &arguments)
+    })
+    .await?;
+    answer.map(Json).map_err(|said| refused(&name, said))
+}
+
+/// Reads a call's arguments from a request's body: JSON, or nothing at all for a command that
+/// takes none.
+fn arguments(body: &[u8]) -> Result<Value, Refusal> {
+    if body.trim_ascii().is_empty() {
+        return Ok(Value::Null);
     }
-    let wanted = path
-        .split('?')
-        .next()
-        .unwrap_or("/")
-        .trim_start_matches('/');
-    let wanted = if wanted.is_empty() {
-        "index.html"
-    } else {
-        wanted
-    };
-    if method != "GET"
-        || wanted
-            .split('/')
-            .any(|part| part == ".." || part.is_empty())
+    Ok(serde_json::from_slice(body)?)
+}
+
+/// Sorts a call the bench refused: a name that is no command, or a command that would not run.
+fn refused(name: &str, said: String) -> Refusal {
+    if commands::COMMANDS
+        .iter()
+        .any(|command| command.name == name)
     {
-        reply(
-            &mut stream,
-            "404 Not Found",
-            "text/plain",
-            b"there is nothing at this address",
-        );
-        return Some(());
+        Refusal::Refused(said)
+    } else {
+        Refusal::NoSuchCommand(said)
     }
-    let kind = match wanted.rsplit('.').next() {
-        Some("html") => "text/html; charset=utf-8",
-        Some("js") => "text/javascript",
-        Some("css") => "text/css",
-        Some("svg") => "image/svg+xml",
-        Some("png") => "image/png",
-        _ => "application/octet-stream",
-    };
-    match std::fs::read(web().join(wanted)) {
-        Ok(body) => reply(&mut stream, "200 OK", kind, &body),
-        Err(_) => reply(
-            &mut stream,
-            "404 Not Found",
-            "text/plain",
-            format!("{wanted} is not among the page's files. Build them with tools/build-web.sh.")
-                .as_bytes(),
-        ),
-    }
-    Some(())
 }
 
-pub fn serve(bench: &Bench, person: &str, port: u16) -> Result<(), String> {
-    if !web().join("index.html").is_file() {
-        return Err(format!(
-            "the page is not built: {} has no index.html. Run tools/build-web.sh.",
-            web().display()
-        ));
+/// Turns away a request whose `Host` does not name this machine.
+///
+/// No other machine can reach the loopback address. A page from another site can, when it is open
+/// in this person's browser: it asks for a host name of its own that it has pointed here. Such a
+/// request names that host, and is refused.
+async fn only_this_machine(request: Request, next: Next) -> Result<Response, Refusal> {
+    if names_this_machine(request.headers()) {
+        Ok(next.run(request).await)
+    } else {
+        Err(Refusal::NotThisMachine)
     }
-    let listener = TcpListener::bind(("127.0.0.1", port))
+}
+
+/// Returns whether a request's `Host` names this machine: `localhost` or `127.0.0.1`, on any port.
+fn names_this_machine(headers: &HeaderMap) -> bool {
+    headers
+        .get(header::HOST)
+        .and_then(|host| host.to_str().ok())
+        .and_then(|host| host.parse::<Authority>().ok())
+        .is_some_and(|host| matches!(host.host(), "localhost" | "127.0.0.1"))
+}
+
+/// Builds the routes: the command table under `/call/`, and the built page's files everywhere else.
+///
+/// The browser is told to keep nothing, so a page built again is the page shown.
+fn router(served: Served, page: &std::path::Path) -> Router {
+    let keep_nothing = SetResponseHeaderLayer::overriding(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("no-store"),
+    );
+    Router::new()
+        .route("/call/{name}", post(call))
+        .fallback_service(ServeDir::new(page))
+        .layer(keep_nothing)
+        .layer(middleware::from_fn(only_this_machine))
+        .with_state(served)
+}
+
+/// Returns where the built page's files are: where [`PAGE_SETTING`] says, or else where
+/// `tools/build-web.sh` put them when this program was built.
+fn page_directory() -> PathBuf {
+    let built = concat!(env!("CARGO_MANIFEST_DIR"), "/../../web/dist");
+    std::env::var_os(PAGE_SETTING).map_or_else(|| PathBuf::from(built), PathBuf::from)
+}
+
+/// Listens on this machine's loopback address and answers requests until the program is stopped.
+async fn listen(routes: Router, person: &str, port: u16) -> Result<(), String> {
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port))
+        .await
         .map_err(|e| format!("cannot listen on port {port}: {e}"))?;
     eprintln!(
-        "Gulliver Bench, for {person}, at http://127.0.0.1:{port}  (this machine only; stop with \
-         Ctrl-C)"
+        "Gulliver Bench, for {person}, at http://127.0.0.1:{port}  \
+         (this machine only; stop with Ctrl-C)"
     );
-    for stream in listener.incoming().flatten() {
-        let _ = handle(stream, bench, person);
+    axum::serve(listener, routes)
+        .await
+        .map_err(|e| format!("the server stopped: {e}"))
+}
+
+/// Serves the page and the command table at `http://127.0.0.1:{port}`, for `person`, until the
+/// program is stopped.
+///
+/// # Errors
+///
+/// Returns what went wrong, in words for whoever started the program: the page has not been built,
+/// the port cannot be listened on, or the server stopped.
+pub fn serve(bench: Bench, person: &str, port: u16) -> Result<(), String> {
+    let page = page_directory();
+    if !page.join("index.html").is_file() {
+        return Err(format!(
+            "the page is not built: {} has no index.html. Run tools/build-web.sh.",
+            page.display()
+        ));
     }
-    Ok(())
+    let served = Served {
+        bench: Arc::new(bench),
+        person: person.into(),
+    };
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .map_err(|e| format!("the server could not start: {e}"))?
+        .block_on(listen(router(served, &page), person, port))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::body::Body;
+    use axum::http::Method;
+    use http_body_util::BodyExt;
+    use tower::ServiceExt;
+
+    /// The demo project, which these tests only read.
+    const DEMO: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/corner-clinic");
+
+    /// What the server answered.
+    struct Answer {
+        status: StatusCode,
+        headers: HeaderMap,
+        body: String,
+    }
+
+    impl Answer {
+        /// Returns the body, read as JSON.
+        fn json(&self) -> Value {
+            serde_json::from_str(&self.body).expect("the body is JSON")
+        }
+
+        /// Returns the words of a refusal.
+        fn error(&self) -> String {
+            self.json()["error"]
+                .as_str()
+                .expect("a refusal says why")
+                .to_string()
+        }
+    }
+
+    /// Builds a request as a browser on this machine sends it.
+    fn request(method: Method, path: &str, body: &'static str) -> Request {
+        Request::builder()
+            .method(method)
+            .uri(path)
+            .header(header::HOST, "127.0.0.1:8796")
+            .body(Body::from(body))
+            .expect("a request")
+    }
+
+    /// Sends one request to the routes and returns the answer.
+    ///
+    /// The routes are over the demo project, for `ann`, and over a page of one file,
+    /// `index.html`, with a file beside the page's folder that is not the page's.
+    async fn ask(request: Request) -> Answer {
+        let folder = tempfile::tempdir().expect("a folder for the page");
+        let page = folder.path().join("page");
+        std::fs::create_dir(&page).expect("the page's folder");
+        std::fs::write(page.join("index.html"), "<title>A page</title>").expect("the page");
+        std::fs::write(folder.path().join("beside.txt"), "not the page's").expect("a file beside");
+        let served = Served {
+            bench: Arc::new(Bench::open(std::path::Path::new(DEMO)).expect("the demo opens")),
+            person: "ann".into(),
+        };
+
+        let response = router(served, &page)
+            .oneshot(request)
+            .await
+            .expect("an answer");
+        let (head, body) = response.into_parts();
+        let body = body.collect().await.expect("the whole body").to_bytes();
+        Answer {
+            status: head.status,
+            headers: head.headers,
+            body: String::from_utf8(body.to_vec()).expect("the body is text"),
+        }
+    }
+
+    #[tokio::test]
+    async fn a_command_answers_with_its_answer() {
+        let arguments = r#"{"target": "model:@corner-clinic"}"#;
+        let answer = ask(request(Method::POST, "/call/contents", arguments)).await;
+        assert_eq!(answer.status, StatusCode::OK);
+        assert_eq!(answer.headers[header::CONTENT_TYPE], "application/json");
+        assert_eq!(answer.json()["count"], 25);
+    }
+
+    #[tokio::test]
+    async fn a_command_that_takes_nothing_needs_no_body_and_is_asked_by_the_servers_person() {
+        let answer = ask(request(Method::POST, "/call/project", "")).await;
+        assert_eq!(answer.status, StatusCode::OK);
+        assert_eq!(answer.json()["title"], "Corner Clinic");
+        assert_eq!(answer.json()["person"], "ann");
+    }
+
+    #[tokio::test]
+    async fn a_name_that_is_no_command_is_not_found() {
+        let answer = ask(request(Method::POST, "/call/nonsense", "")).await;
+        assert_eq!(answer.status, StatusCode::NOT_FOUND);
+        assert!(
+            answer.error().contains("no command named nonsense"),
+            "{}",
+            answer.body
+        );
+    }
+
+    #[tokio::test]
+    async fn a_command_the_bench_refuses_is_a_bad_request() {
+        let answer = ask(request(Method::POST, "/call/contents", "{}")).await;
+        assert_eq!(answer.status, StatusCode::BAD_REQUEST);
+        assert!(
+            answer.error().contains("contents needs `target`"),
+            "{}",
+            answer.body
+        );
+    }
+
+    #[tokio::test]
+    async fn a_body_that_is_not_json_is_a_bad_request() {
+        let answer = ask(request(Method::POST, "/call/contents", "target=model")).await;
+        assert_eq!(answer.status, StatusCode::BAD_REQUEST);
+        assert!(answer.error().contains("not JSON"), "{}", answer.body);
+    }
+
+    #[tokio::test]
+    async fn a_command_is_run_by_post_alone() {
+        let answer = ask(request(Method::GET, "/call/project", "")).await;
+        assert_eq!(answer.status, StatusCode::METHOD_NOT_ALLOWED);
+    }
+
+    #[tokio::test]
+    async fn a_request_that_names_another_host_is_forbidden() {
+        let mut stranger = request(Method::GET, "/", "");
+        let elsewhere = HeaderValue::from_static("bench.example.org");
+        stranger.headers_mut().insert(header::HOST, elsewhere);
+        let answer = ask(stranger).await;
+        assert_eq!(answer.status, StatusCode::FORBIDDEN);
+        assert!(
+            answer.error().contains("names this machine"),
+            "{}",
+            answer.body
+        );
+
+        let mut nameless = request(Method::POST, "/call/project", "");
+        nameless.headers_mut().remove(header::HOST);
+        assert_eq!(ask(nameless).await.status, StatusCode::FORBIDDEN);
+    }
+
+    #[test]
+    fn this_machine_is_named_as_localhost_or_the_loopback_address_on_any_port() {
+        let named = |host: &'static str| {
+            let mut headers = HeaderMap::new();
+            headers.insert(header::HOST, HeaderValue::from_static(host));
+            names_this_machine(&headers)
+        };
+        for host in ["localhost", "localhost:8796", "127.0.0.1", "127.0.0.1:5173"] {
+            assert!(named(host), "{host} names this machine");
+        }
+        for host in [
+            "bench.example.org",
+            "localhost.example.org:8796",
+            "127.0.0.1.example.org",
+        ] {
+            assert!(!named(host), "{host} names another");
+        }
+    }
+
+    #[tokio::test]
+    async fn the_page_is_served_and_the_browser_told_to_keep_nothing() {
+        let answer = ask(request(Method::GET, "/", "")).await;
+        assert_eq!(answer.status, StatusCode::OK);
+        assert_eq!(answer.headers[header::CONTENT_TYPE], "text/html");
+        assert_eq!(answer.headers[header::CACHE_CONTROL], "no-store");
+        assert_eq!(answer.body, "<title>A page</title>");
+    }
+
+    #[tokio::test]
+    async fn only_the_pages_own_files_are_served() {
+        for path in ["/missing.js", "/../beside.txt", "/%2e%2e/beside.txt"] {
+            let answer = ask(request(Method::GET, path, "")).await;
+            assert_eq!(answer.status, StatusCode::NOT_FOUND, "{path}");
+        }
+    }
 }
