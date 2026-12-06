@@ -20,6 +20,7 @@ tools/build-web.sh                                          # the page, into web
 cargo build
 target/debug/gulliver-bench examples/corner-clinic          # the window, on the small demo project
 target/debug/gulliver-bench help                            # the other ways in, and every command
+cargo fmt --all && (cd web && npm run format)               # format the code, before the check
 tools/check.sh                                              # everything that must hold
 ```
 

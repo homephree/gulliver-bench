@@ -23,13 +23,40 @@ Gulliver itself is a sibling checkout at `../gulliver` and is used unchanged.
 ## Run and check
 
 ```bash
-tools/check.sh                                              # the page, the program with no warnings, every test, Corner Clinic by Gulliver
+tools/check.sh                                              # the page, formatting, no warnings, clippy, every test, Corner Clinic by Gulliver
+cargo fmt --all && (cd web && npm run format)               # format the code: rustfmt for the program, Prettier for the page
 tools/build-web.sh && cargo build -j 4                      # after changing web/, build the page before the program
 target/debug/gulliver-bench examples/corner-clinic          # the window
 target/debug/gulliver-bench serve examples/corner-clinic    # the same page at http://127.0.0.1:8796, for looking at it in a browser
 target/debug/gulliver-bench call library --project examples/corner-clinic
 target/debug/gulliver-bench render model:@corner-clinic map --project examples/corner-clinic > map.svg
 ```
+
+## How the code is written
+
+The code is written for a person to read, review and own. On 2026-12-06 the owner read it and called its methods
+"very ugly" and, in places, "unmaintainable": a hand-written HTTP server, one long function writing SVG, lines of 300
+characters. Passing tests is not enough.
+
+- **Formatted and linted, and the check says so.** rustfmt at its usual 100 columns, clippy with `-D warnings`, Prettier
+  for the page. `tools/check.sh` fails on any of them. Do not add `#[allow(...)]` to get past clippy: fix what it found.
+- **A library before a hand-written protocol or parser.** HTTP, JSON-RPC, command-line arguments, escaping.
+- **Types before strings and tuples.** An error type, not `Result<_, String>`; a struct that serialises, not `json!`
+  patched afterwards; an enum, not a `bool` or a name matched as text.
+- **Short functions that do one thing**, with what a thing looks like decided apart from writing it out.
+- **Names a programmer would use** in the code (request, triple, layout). Plain everyday words are for what people read.
+
+The repair, in the order proposed to the owner. Each is a step: do not begin one until told.
+
+1. Formatting and lint checks. **Done.**
+2. Replace the hand-written server in `serve.rs` with a library (`axum` proposed), with honest status codes.
+3. An error type; answers as structs that serialise; the page's types generated from them.
+4. Break up `draw::svg`: appearance decided first and tested, one function a shape, a builder that always escapes.
+5. The views as one list, each view's function beside its catalogue row; enums for layout and direction.
+6. `thing.rs` (the last `#[allow]`), and `clap` for `main.rs`. `mcp.rs` wants the same look as `serve.rs`.
+7. Documentation in rustdoc's shape, with `missing_docs` held by the check. Begun in `bench-view/src/data.rs`.
+
+Still over 100 columns, waiting on steps 4 and 6: the SVG templates in `draw.rs` and the help text in `main.rs`.
 
 ## Working rules
 

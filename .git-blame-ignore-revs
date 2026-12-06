@@ -1,0 +1,8 @@
+# Commits that only reformat. `git blame` passes over them when told to, and GitHub does so by itself:
+#
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Format the Rust code with rustfmt
+55fb829e87fc33aa6039e9587bcbe1ffd22f3045
+# Format the page's code with Prettier
+e3d2d0c07fc9ad20be7be66c457be2d364e881a5

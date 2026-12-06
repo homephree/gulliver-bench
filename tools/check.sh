@@ -1,6 +1,10 @@
 #!/bin/sh
-# Everything that must hold before a step is called done: the page builds (which type-checks it), the program
-# builds with no warnings, every test passes, and Gulliver's own check and Corner Clinic's tests pass on the demo.
+# Everything that must hold before a step is called done: the page builds (which type-checks it), the
+# code is formatted (Prettier for the page, rustfmt for the program), the program builds with no
+# warnings and clippy has nothing to say, every test passes, and Gulliver's own check and Corner
+# Clinic's tests pass on the demo.
+#
+# To format before checking: `cargo fmt --all`, and `npm run format` in web/.
 # Run from anywhere. Needs the sibling checkouts ../gulliver and ../phase.
 set -eu
 cd "$(dirname "$0")/.."
@@ -9,8 +13,17 @@ step() { printf '\n== %s\n' "$1"; }
 step "the page"
 tools/build-web.sh
 
+step "the page's code, as Prettier writes it"
+(cd web && npm run --silent format:check)
+
+step "the program's code, as rustfmt writes it"
+cargo fmt --all --check
+
 step "the program, with no warnings"
 RUSTFLAGS="-D warnings" cargo build -j 4 --workspace
+
+step "clippy, with nothing to say"
+cargo clippy -j 4 --workspace --all-targets -- -D warnings
 
 step "the tests"
 RUSTFLAGS="-D warnings" cargo test -j 4 --workspace --no-fail-fast
