@@ -68,8 +68,14 @@ curl -X POST http://127.0.0.1:8796/call/contents -d '{"target": "model:@corner-c
 ```
 
 The answer is the command's answer, as JSON. A call that is turned away says why as `{"error": "..."}`, with the
-status that fits: 404 for a name that is no command, 400 for arguments that are not JSON or a command that cannot run
-as asked.
+status that fits:
+
+| Status | When |
+|---|---|
+| 400 | the call is wrong in itself: the arguments are not JSON, one is missing, or one has a value it cannot have |
+| 404 | what the call names is not there: the command, the schema or model, the thing, the view, the topic |
+| 409 | the project's own files stop the call: Gulliver cannot read the library, or a map has no legend |
+| 500 | the bench itself failed |
 
 ## An agent
 

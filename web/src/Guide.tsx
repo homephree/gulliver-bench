@@ -2,7 +2,7 @@
 // this only shows it.
 
 import { useEffect, useState } from "react";
-import { call, type Topic } from "./bench";
+import { call, type Topic, type Topics, type TopicSummary } from "./bench";
 import { markdown } from "./markdown";
 
 export function Guide({
@@ -14,11 +14,11 @@ export function Guide({
   onTopic: (name: string | null) => void;
   onClose: () => void;
 }) {
-  const [topics, setTopics] = useState<Topic[]>([]);
+  const [topics, setTopics] = useState<TopicSummary[]>([]);
   const [open, setOpen] = useState<Topic | null>(null);
   const [problem, setProblem] = useState("");
   useEffect(() => {
-    call<{ topics: Topic[] }>("guide").then(
+    call<Topics>("guide").then(
       (g) => setTopics(g.topics),
       (e) => setProblem(String(e)),
     );

@@ -2,8 +2,10 @@
 //! from `crates/bench-core/guide/`; a project may add its own, or replace one of ours, in its
 //! `guide/` folder.
 
+use crate::Error;
 use crate::project::Project;
-use serde_json::{Value, json};
+use serde::Serialize;
+use ts_rs::TS;
 
 macro_rules! topics {
     ($($name:literal),* $(,)?) => {
@@ -23,15 +25,37 @@ pub const TOPICS: &[(&str, &str)] = topics![
     "the-command-line"
 ];
 
-struct Topic {
-    name: String,
-    title: String,
-    about: String,
-    body: String,
-    projects: bool,
+/// What `guide` answers when no topic is asked for: every topic there is, in reading order.
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export_to = "answers.ts")]
+pub struct Topics {
+    pub topics: Vec<TopicSummary>,
 }
 
-/// A topic's file: `title:` and `about:` between two lines of `---`, then the text.
+/// A topic of the guide, without its text.
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export_to = "answers.ts")]
+pub struct TopicSummary {
+    /// What the topic is asked for by: its file's name, without `.md`.
+    pub name: String,
+    pub title: String,
+    /// What the topic is about, in a line.
+    pub about: String,
+    /// Whether the topic is the project's own, and not one of the program's.
+    pub projects: bool,
+}
+
+/// What `guide` answers for one topic: the topic with its text.
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export_to = "answers.ts")]
+pub struct Topic {
+    #[serde(flatten)]
+    pub summary: TopicSummary,
+    /// The topic's text, in Markdown.
+    pub body: String,
+}
+
+/// Reads a topic's file: `title:` and `about:` between two lines of `---`, then the text.
 fn read(name: &str, text: &str, projects: bool) -> Topic {
     let (mut title, mut about, mut body) = (name.replace('-', " "), String::new(), text);
     if let Some(rest) = text.strip_prefix("---\n")
@@ -46,15 +70,19 @@ fn read(name: &str, text: &str, projects: bool) -> Topic {
             }
         }
     }
-    Topic {
+    let summary = TopicSummary {
         name: name.to_string(),
         title,
         about,
-        body: body.trim().to_string(),
         projects,
+    };
+    Topic {
+        summary,
+        body: body.trim().to_string(),
     }
 }
 
+/// Reads every topic: the program's, with the project's own added or put in place of ours.
 fn all(project: &Project) -> Vec<Topic> {
     let mut topics: Vec<Topic> = TOPICS
         .iter()
@@ -76,7 +104,7 @@ fn all(project: &Project) -> Vec<Topic> {
             continue;
         };
         let topic = read(name, &text, true);
-        match topics.iter_mut().find(|t| t.name == name) {
+        match topics.iter_mut().find(|ours| ours.summary.name == name) {
             Some(ours) => *ours = topic,
             None => topics.push(topic),
         }
@@ -84,33 +112,32 @@ fn all(project: &Project) -> Vec<Topic> {
     topics
 }
 
-/// The list of topics, or one topic with its text.
-pub fn guide(project: &Project, name: Option<&str>) -> Result<Value, String> {
+/// Lists the guide's topics, in reading order.
+pub fn topics(project: &Project) -> Topics {
+    let topics = all(project)
+        .into_iter()
+        .map(|topic| topic.summary)
+        .collect();
+    Topics { topics }
+}
+
+/// Finds one topic of the guide, with its text.
+///
+/// # Errors
+///
+/// [`Error::NotFound`] when the guide has no topic of that name. The error lists the topics.
+pub fn topic(project: &Project, name: &str) -> Result<Topic, Error> {
     let topics = all(project);
-    let line = |t: &Topic| {
-        json!({
-            "name": t.name,
-            "title": t.title,
-            "about": t.about,
-            "projects": t.projects,
-        })
-    };
-    match name {
-        None => Ok(json!({ "topics": topics.iter().map(line).collect::<Vec<_>>() })),
-        Some(name) => match topics.iter().find(|t| t.name == name) {
-            Some(topic) => {
-                let mut out = line(topic);
-                out["body"] = json!(topic.body);
-                Ok(out)
-            }
-            None => Err(format!(
-                "the guide has no topic named `{name}`. Its topics: {}.",
-                topics
-                    .iter()
-                    .map(|t| t.name.as_str())
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            )),
-        },
-    }
+    let known: Vec<&str> = topics
+        .iter()
+        .map(|topic| topic.summary.name.as_str())
+        .collect();
+    let missing = Error::NotFound(format!(
+        "the guide has no topic named `{name}`. Its topics: {}.",
+        known.join(", ")
+    ));
+    topics
+        .into_iter()
+        .find(|topic| topic.summary.name == name)
+        .ok_or(missing)
 }

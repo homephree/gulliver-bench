@@ -7,23 +7,34 @@
 //! library file's own. That is how a variant will be read (DESIGN.md §4.1): a variant is a
 //! different library.
 
+use crate::Error;
+use crate::library::Kind;
 use gulliver::diagnostic::DiagnosticDocument;
-use gulliver::model::files::Kind;
+use gulliver::model::files;
 use gulliver::model::library::{LibraryRequest, list};
 use gulliver::model::standing::Standing;
 use gulliver::model::view::RawSelection;
-use gulliver::model::workspace::{Cell, QueryOutcome, QueryRequest};
-use serde_json::Value;
+use gulliver::model::workspace::{Cell, QueryOutcome, QueryRequest, Workspace};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-fn problem(document: DiagnosticDocument) -> String {
-    document
+/// What Gulliver found wrong, as the bench's error: the project's files are what it reads.
+fn problem(document: DiagnosticDocument) -> Error {
+    let messages: Vec<&str> = document
         .diagnostics
         .iter()
-        .map(|d| d.message.trim_end().to_string())
-        .collect::<Vec<_>>()
-        .join("\n")
+        .map(|diagnostic| diagnostic.message.trim_end())
+        .collect();
+    Error::Project(messages.join("\n"))
+}
+
+/// Returns Gulliver's own kind for a schema or a model.
+fn gulliver_kind(schema: bool) -> files::Kind {
+    if schema {
+        files::Kind::Schema
+    } else {
+        files::Kind::Model
+    }
 }
 
 /// The last part of an IRI: after `#`, else after the last `/`.
@@ -61,6 +72,24 @@ pub struct SeenLink {
     pub name: String,
 }
 
+/// What is on the library, as Gulliver lists it.
+pub struct Listing {
+    /// Every schema and model, in Gulliver's order.
+    pub entries: Vec<Listed>,
+    /// One line for each file the library selects that could not be read.
+    pub skipped: Vec<String>,
+}
+
+/// One schema or model on the library.
+pub struct Listed {
+    pub kind: Kind,
+    pub id: String,
+    /// The ids of the schemas a model is written against. A schema has none.
+    pub schemas: Vec<String>,
+    /// The files that make it up, in the order Gulliver reads them.
+    pub files: Vec<PathBuf>,
+}
+
 pub struct Kernel {
     directory: PathBuf,
     flags: Vec<String>,
@@ -70,7 +99,7 @@ pub struct Kernel {
 impl Kernel {
     /// Loads the library found from `directory` (its `gulliver.yaml`), or the entries `flags` name
     /// in its place.
-    pub fn open(directory: &Path, flags: &[String]) -> Result<Kernel, String> {
+    pub fn open(directory: &Path, flags: &[String]) -> Result<Kernel, Error> {
         let standing = Standing::open_in(directory, flags).map_err(problem)?;
         Ok(Kernel {
             directory: directory.to_path_buf(),
@@ -81,31 +110,64 @@ impl Kernel {
 
     /// Looks at the files again and rebuilds if any changed. The answer counts the rebuilds, so it
     /// changes when the library does.
-    pub fn refresh(&mut self) -> Result<u64, String> {
+    pub fn refresh(&mut self) -> Result<u64, Error> {
         self.standing.refresh().map_err(problem)?;
         Ok(self.standing.generation())
     }
 
-    /// What is on the library: Gulliver's own listing (entries, every id with its kind, schemas and
-    /// files, and the files that could not be read), as data.
-    pub fn listing(&self) -> Result<Value, String> {
-        let listing = list(
-            &LibraryRequest {
-                flags: self.flags.clone(),
-                root_file: None,
-                also: Vec::new(),
-            },
-            &self.directory,
-        )
-        .map_err(problem)?;
-        serde_json::to_value(&listing).map_err(|e| e.to_string())
+    /// Lists what is on the library: every schema and model with its files, and the files that
+    /// could not be read. Gulliver lists viewpoints too; the bench has no use for them.
+    pub fn listing(&self) -> Result<Listing, Error> {
+        let request = LibraryRequest {
+            flags: self.flags.clone(),
+            root_file: None,
+            also: Vec::new(),
+        };
+        let listing = list(&request, &self.directory).map_err(problem)?;
+        let entries = listing
+            .ids
+            .into_iter()
+            .filter_map(|listed| {
+                let kind = match listed.kind {
+                    "schema" => Kind::Schema,
+                    "model" => Kind::Model,
+                    _ => return None,
+                };
+                Some(Listed {
+                    kind,
+                    id: listed.id,
+                    schemas: listed.schemas,
+                    files: listed.files,
+                })
+            })
+            .collect();
+        Ok(Listing {
+            entries,
+            skipped: listing.skipped,
+        })
+    }
+
+    /// Returns Gulliver's workspace, once it is known to hold the schema or model asked about.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotFound`] when no file on the library declares the id, and [`Error::Project`]
+    /// when Gulliver cannot read the library.
+    fn workspace_with(&mut self, kind: files::Kind, id: &str) -> Result<&mut Workspace, Error> {
+        let workspace = self.standing.workspace().map_err(problem)?;
+        if workspace.part_paths(kind, id).is_empty() {
+            return Err(Error::NotFound(format!(
+                "there is no {} named `{id}` on the library. `library` lists what is.",
+                kind.word()
+            )));
+        }
+        Ok(workspace)
     }
 
     /// Runs a SELECT over a schema or a model, by id.
-    pub fn select(&mut self, schema: bool, id: &str, sparql: &str) -> Result<Table, String> {
-        let kind = if schema { Kind::Schema } else { Kind::Model };
-        let workspace = self.standing.workspace().map_err(problem)?;
-        let answer = workspace.query_id(
+    pub fn select(&mut self, schema: bool, id: &str, sparql: &str) -> Result<Table, Error> {
+        let kind = gulliver_kind(schema);
+        let answer = self.workspace_with(kind, id)?.query_id(
             kind,
             id,
             &[],
@@ -129,14 +191,16 @@ impl Kernel {
                     })
                     .collect(),
             }),
-            QueryOutcome::Boolean(_) => Err("the query is an ASK; a SELECT is needed here".into()),
+            QueryOutcome::Boolean(_) => Err(Error::Internal(
+                "the query is an ASK; a SELECT is needed here".into(),
+            )),
         }
     }
 
     /// A schema or a model, by id, as Gulliver's own `view` gives it: everything it holds and what
     /// it imports, less what it retracts.
-    pub fn view(&mut self, schema: bool, id: &str) -> Result<Seen, String> {
-        let workspace = self.standing.workspace().map_err(problem)?;
+    pub fn view(&mut self, schema: bool, id: &str) -> Result<Seen, Error> {
+        let workspace = self.workspace_with(gulliver_kind(schema), id)?;
         let drawn = if schema {
             workspace.view_schema_id(id, false, RawSelection::default(), None)
         } else {
@@ -179,12 +243,8 @@ impl Kernel {
     /// The files that make up a schema or a model, in the order Gulliver numbers them: a query's
     /// `GRAPH ?g` names a part as `gulliver:model/<id>/<number>`, and the number is a place in this
     /// list.
-    pub fn parts(&mut self, schema: bool, id: &str) -> Result<Vec<PathBuf>, String> {
-        let kind = if schema { Kind::Schema } else { Kind::Model };
-        Ok(self
-            .standing
-            .workspace()
-            .map_err(problem)?
-            .part_paths(kind, id))
+    pub fn parts(&mut self, schema: bool, id: &str) -> Result<Vec<PathBuf>, Error> {
+        let workspace = self.standing.workspace().map_err(problem)?;
+        Ok(workspace.part_paths(gulliver_kind(schema), id))
     }
 }

@@ -23,7 +23,8 @@ Gulliver itself is a sibling checkout at `../gulliver` and is used unchanged.
 ## Run and check
 
 ```bash
-tools/check.sh                                              # the page, formatting, no warnings, clippy, every test, Corner Clinic by Gulliver
+tools/check.sh                                              # the page and its types, formatting, no warnings, clippy, every test, Corner Clinic by Gulliver
+tools/page-types.sh                                         # after changing what a command answers: writes web/src/answers.ts from the Rust structs
 cargo fmt --all && (cd web && npm run format)               # format the code: rustfmt for the program, Prettier for the page
 tools/build-web.sh && cargo build -j 4                      # after changing web/, build the page before the program
 target/debug/gulliver-bench examples/corner-clinic          # the window
@@ -49,12 +50,19 @@ characters. Passing tests is not enough.
 The repair, in the order proposed to the owner. Each is a step: do not begin one until told.
 
 1. Formatting and lint checks. **Done.**
-2. Replace the hand-written server in `serve.rs` with a library, with honest status codes. **Done**, on `axum`. A call
-   the bench refuses is 400 whatever the reason, until step 3 gives the bench an error type to tell reasons apart.
-3. An error type; answers as structs that serialise; the page's types generated from them.
+2. Replace the hand-written server in `serve.rs` with a library, with honest status codes. **Done**, on `axum`.
+3. An error type; answers as structs that serialise; the page's types generated from them. **Done.** `bench_core::Error`
+   has five kinds, and `serve.rs` gives each its status. Each command's answer is a struct beside the function that
+   makes it, deriving `Serialize` and `ts_rs::TS`; `tools/page-types.sh` writes `web/src/answers.ts` from them, and no
+   answer's shape is written by hand in the page. A new answer type needs `#[ts(export_to = "answers.ts")]`, and a new
+   command a line in `crates/bench-core/src/bin/page-types.rs`. Left as they were: a command's **arguments** are still
+   a table of names checked by hand and read out of JSON (step 6, with `mcp.rs`, which needs their schema), and
+   schema-or-model is still a `schema: bool` passed about though `library::Kind` now exists (step 5).
 4. Break up `draw::svg`: appearance decided first and tested, one function a shape, a builder that always escapes.
-5. The views as one list, each view's function beside its catalogue row; enums for layout and direction.
-6. `thing.rs` (the last `#[allow]`), and `clap` for `main.rs`. `mcp.rs` wants the same look as `serve.rs`.
+5. The views as one list, each view's function beside its catalogue row; enums for layout and direction, and
+   `library::Kind` in place of the `schema: bool` flag.
+6. `thing.rs` (the last `#[allow]`), and `clap` for `main.rs`. `mcp.rs` wants the same look as `serve.rs`; with it,
+   each command's arguments as a struct that deserialises, so the tools' schemas say what each argument is.
 7. Documentation in rustdoc's shape, with `missing_docs` held by the check. Begun in `bench-view/src/data.rs`.
 
 Still over 100 columns, waiting on steps 4 and 6: the SVG templates in `draw.rs` and the help text in `main.rs`.

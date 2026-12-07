@@ -9,8 +9,18 @@ use serde::Serialize;
 use serde_json::Value;
 use std::collections::HashMap;
 
+/// The layout engine could not place a view. The text is the engine's own.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("the layout engine could not place the view: {0}")]
+pub struct LayoutError(pub String);
+
 pub trait Placer {
-    fn place(&self, graph: &Value) -> Result<Value, String>;
+    /// Places an ELK graph: the same graph back, with a position for every box and link.
+    ///
+    /// # Errors
+    ///
+    /// [`LayoutError`] when the engine fails.
+    fn place(&self, graph: &Value) -> Result<Value, LayoutError>;
 }
 
 /// ELK as the `elk-layout` crate (elk-rs), in process: the same layout on every machine, and in
@@ -18,8 +28,8 @@ pub trait Placer {
 pub struct ElkRs;
 
 impl Placer for ElkRs {
-    fn place(&self, graph: &Value) -> Result<Value, String> {
-        elk_layout::layout_value(graph.clone(), "{}")
+    fn place(&self, graph: &Value) -> Result<Value, LayoutError> {
+        elk_layout::layout_value(graph.clone(), "{}").map_err(LayoutError)
     }
 }
 

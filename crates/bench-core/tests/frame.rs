@@ -2,7 +2,7 @@
 //! commands reached the same way by every front end, and the rule that the bench writes in two
 //! places only.
 
-use bench_core::{Bench, commands, guide, mcp};
+use bench_core::{Bench, Error, commands, guide, mcp};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -153,27 +153,28 @@ fn a_project_file_that_is_wrong_says_how() {
         "title: x\nlibary: gulliver.yaml\n",
     )
     .unwrap();
-    let said = Bench::open(&project).err().unwrap();
+    let misspelt = Bench::open(&project).err().unwrap();
     assert!(
-        said.contains("libary") && said.contains("A project file may say"),
-        "{said}"
+        matches!(&misspelt, Error::Project(why)
+            if why.contains("libary") && why.contains("A project file may say")),
+        "{misspelt:?}"
     );
     std::fs::write(
         project.join("bench.yaml"),
         "library: models/interest.model.yaml\n",
     )
     .unwrap();
+    let misnamed = Bench::open(&project).err().unwrap();
     assert!(
-        Bench::open(&project)
-            .err()
-            .unwrap()
-            .contains("must name a file called gulliver.yaml")
+        matches!(&misnamed, Error::Project(why)
+            if why.contains("must name a file called gulliver.yaml")),
+        "{misnamed:?}"
     );
+    // A project file that is not there is a different kind of error from one that is wrong.
+    let absent = Bench::open(&project.join("nowhere")).err().unwrap();
     assert!(
-        Bench::open(&project.join("nowhere"))
-            .err()
-            .unwrap()
-            .contains("cannot open the project file")
+        matches!(&absent, Error::NotFound(why) if why.contains("cannot open the project file")),
+        "{absent:?}"
     );
 }
 
@@ -307,30 +308,35 @@ fn a_file_that_cannot_be_read_is_left_out_and_the_library_says_so() {
 #[test]
 fn a_call_without_what_it_needs_is_told_how() {
     let bench = Bench::open(&demo()).unwrap();
-    let said = bench.call(PERSON, "contents", &Value::Null).unwrap_err();
+    let wrong = |name: &str, arguments: Value| bench.call(PERSON, name, &arguments).unwrap_err();
+    // What is wrong comes first, then how the command is used.
+    let missing = wrong("contents", Value::Null);
     assert!(
-        said.starts_with("contents needs `target`.")
-            && said.contains("gulliver-bench call contents '{\"target\": \"…\"}'"),
-        "{said}"
+        matches!(&missing, Error::Invalid(why)
+            if why.starts_with("contents needs `target`.")
+                && why.contains("gulliver-bench call contents '{\"target\": \"…\"}'")),
+        "{missing:?}"
     );
+    let not_a_target = wrong("contents", json!({ "target": "corner-clinic" }));
     assert!(
-        bench
-            .call(PERSON, "contents", &json!({ "target": "corner-clinic" }))
-            .unwrap_err()
-            .contains("is not a target")
+        matches!(&not_a_target, Error::Invalid(why) if why.contains("is not a target")),
+        "{not_a_target:?}"
     );
+    let stray = wrong("library", json!({ "variant": "x" }));
     assert!(
-        bench
-            .call(PERSON, "library", &json!({ "variant": "x" }))
-            .unwrap_err()
-            .starts_with("`variant` is not an argument of library.")
+        matches!(&stray, Error::Invalid(why)
+            if why.starts_with("`variant` is not an argument of library.")),
+        "{stray:?}"
     );
-    assert!(
-        bench
-            .call(PERSON, "nonsense", &Value::Null)
-            .unwrap_err()
-            .contains("contents")
+    // A name that is no command is its own kind of error, and lists the commands there are.
+    let no_command = wrong("nonsense", Value::Null);
+    assert_eq!(
+        no_command,
+        Error::NoSuchCommand {
+            name: "nonsense".into()
+        }
     );
+    assert!(no_command.to_string().contains("contents"), "{no_command}");
 }
 
 #[test]
@@ -345,12 +351,10 @@ fn the_person_is_an_argument_and_must_be_a_name() {
         "changes/ann"
     );
     for name in ["", "../ann", "a/b", ".hidden", "ann smith"] {
+        let refused = bench.call(name, "project", &Value::Null).unwrap_err();
         assert!(
-            bench
-                .call(name, "project", &Value::Null)
-                .unwrap_err()
-                .contains("cannot be a person's name"),
-            "{name}"
+            matches!(&refused, Error::Invalid(why) if why.contains("cannot be a person's name")),
+            "{name}: {refused:?}"
         );
     }
 }
@@ -392,7 +396,7 @@ fn every_command_says_what_it_is_for_and_the_guide_names_it() {
             "the guide does not mention the command `{}`",
             command.name
         );
-        let mut names: Vec<&str> = command.takes.iter().map(|(name, _, _)| *name).collect();
+        let mut names: Vec<&str> = command.takes.iter().map(|argument| argument.name).collect();
         names.sort_unstable();
         names.dedup();
         assert_eq!(
@@ -449,11 +453,12 @@ fn the_guide_lists_its_topics_and_a_project_may_add_its_own() {
         (Some("Our rules"), Some(true))
     );
     assert!(ours["body"].as_str().unwrap().contains("Ids begin with"));
+    let missing = bench
+        .call(PERSON, "guide", &json!({ "topic": "nothing" }))
+        .unwrap_err();
     assert!(
-        bench
-            .call(PERSON, "guide", &json!({ "topic": "nothing" }))
-            .unwrap_err()
-            .contains("what-this-is")
+        matches!(&missing, Error::NotFound(why) if why.contains("what-this-is")),
+        "{missing:?}"
     );
 }
 

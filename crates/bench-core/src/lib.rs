@@ -4,6 +4,7 @@
 //! it the same way: `Bench::call`, with who is asking, a command's name and its arguments.
 
 pub mod commands;
+mod error;
 pub mod guide;
 mod kernel;
 pub mod legend;
@@ -13,6 +14,7 @@ pub mod project;
 pub mod thing;
 pub mod views;
 
+pub use error::Error;
 use serde_json::Value;
 use std::path::Path;
 use std::sync::mpsc;
@@ -22,7 +24,7 @@ struct Job {
     person: String,
     name: String,
     arguments: Value,
-    answer: mpsc::Sender<Result<Value, String>>,
+    answer: mpsc::Sender<Result<Value, Error>>,
 }
 
 /// An open project. One thread owns it and every workspace Gulliver has loaded for it; a call is a
@@ -34,7 +36,13 @@ pub struct Bench {
 
 impl Bench {
     /// Opens the project a project file (or the directory holding one) describes.
-    pub fn open(project_file: &Path) -> Result<Bench, String> {
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotFound`] when there is no project file there, [`Error::Project`] when the file
+    /// or the library it names cannot be read, and [`Error::Internal`] when the bench's own thread
+    /// cannot be started.
+    pub fn open(project_file: &Path) -> Result<Bench, Error> {
         let (jobs, waiting) = mpsc::channel::<Job>();
         let (opened, said) = mpsc::channel();
         let path = project_file.to_path_buf();
@@ -60,14 +68,18 @@ impl Bench {
                     ));
                 }
             })
-            .map_err(|e| format!("the bench could not start: {e}"))?;
+            .map_err(|e| Error::Internal(format!("the bench could not start: {e}")))?;
         said.recv()
-            .map_err(|_| "the bench stopped while opening the project".to_string())??;
+            .map_err(|_| stopped("while opening the project"))??;
         Ok(Bench { jobs })
     }
 
-    /// Any row of the command table, for one person.
-    pub fn call(&self, person: &str, name: &str, arguments: &Value) -> Result<Value, String> {
+    /// Runs any row of the command table for one person, and gives its answer as JSON.
+    ///
+    /// # Errors
+    ///
+    /// As [`commands::call`], and [`Error::Internal`] when the bench's thread has stopped.
+    pub fn call(&self, person: &str, name: &str, arguments: &Value) -> Result<Value, Error> {
         let (answer, said) = mpsc::channel();
         self.jobs
             .send(Job {
@@ -76,8 +88,12 @@ impl Bench {
                 arguments: arguments.clone(),
                 answer,
             })
-            .map_err(|_| "the bench has stopped".to_string())?;
-        said.recv()
-            .map_err(|_| "the bench stopped before it answered".to_string())?
+            .map_err(|_| stopped("before it was asked"))?;
+        said.recv().map_err(|_| stopped("before it answered"))?
     }
+}
+
+/// Makes the error for a bench whose thread is gone, saying when that was found.
+fn stopped(when: &str) -> Error {
+    Error::Internal(format!("the bench stopped {when}"))
 }

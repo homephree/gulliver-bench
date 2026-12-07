@@ -3,7 +3,7 @@
 // matrix arrives as a grid of words.
 
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
-import type { Grid, Picture } from "./bench";
+import type { Grid, Shown } from "./bench";
 
 // How much more a pinch scales the picture than the fingers move: 1 is as far as they move. And the
 // most one turn of a mouse wheel may count for, so that a notch is a step and not a leap.
@@ -53,7 +53,7 @@ export function Canvas({
   onChoose,
   onToggle,
 }: {
-  shown: Picture | Grid | null;
+  shown: Shown | null;
   problem: string;
   /// Another picture has been asked for and has not come yet; the one shown stays until it does.
   waiting: boolean;

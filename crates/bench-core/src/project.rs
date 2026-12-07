@@ -1,8 +1,10 @@
 //! The project file (DESIGN.md §3): `bench.yaml`. It is small and says where things are; everything
 //! a project holds is in the directory it lies in. Reading it writes nothing.
 
-use serde::Deserialize;
+use crate::Error;
+use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
+use ts_rs::TS;
 
 /// The project file's name, when a directory is given in its place.
 pub const PROJECT_FILE: &str = "bench.yaml";
@@ -62,42 +64,85 @@ pub struct Project {
     pub legend: Option<PathBuf>,
 }
 
+/// What `project` answers: the open project, as a person reads it.
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export_to = "answers.ts")]
+pub struct ProjectSummary {
+    /// The project's title: what its file says, or the name of its folder.
+    pub title: String,
+    /// What the project is about, as its file says. Empty when the file does not say.
+    pub about: String,
+    /// The folder the project file lies in, in full.
+    pub directory: String,
+    /// Who is asking: the person whose changes these are.
+    pub person: String,
+    /// The variant being looked at. Until there are variants, always `common`.
+    pub variant: &'static str,
+    /// Where the project keeps its files.
+    pub places: Vec<Place>,
+}
+
+/// One place a project keeps something.
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export_to = "answers.ts")]
+pub struct Place {
+    /// The file or folder, from the project's folder. A folder ends in `/`.
+    pub path: String,
+    /// What it holds, as a sentence.
+    pub holds: &'static str,
+    /// Whether it is there yet. A person's own folder is made when they first change something.
+    pub there: bool,
+}
+
 impl Project {
     /// Reads a project file, or the one in a directory.
-    pub fn read(path: &Path) -> Result<Project, String> {
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotFound`] when there is no file at `path`, and [`Error::Project`] when the file
+    /// cannot be read, says something a project file may not, or names a library that is not
+    /// there.
+    pub fn read(path: &Path) -> Result<Project, Error> {
         let file = if path.is_dir() {
             path.join(PROJECT_FILE)
         } else {
             path.to_path_buf()
         };
-        let file = file
-            .canonicalize()
-            .map_err(|e| format!("cannot open the project file {}: {e}", file.display()))?;
-        let text = std::fs::read_to_string(&file)
-            .map_err(|e| format!("cannot read the project file {}: {e}", file.display()))?;
+        let file = file.canonicalize().map_err(|e| {
+            Error::NotFound(format!(
+                "cannot open the project file {}: {e}",
+                file.display()
+            ))
+        })?;
+        let text = std::fs::read_to_string(&file).map_err(|e| {
+            Error::Project(format!(
+                "cannot read the project file {}: {e}",
+                file.display()
+            ))
+        })?;
         let written: Written = serde_saphyr::from_str(&text).map_err(|e| {
-            format!(
+            Error::Project(format!(
                 "{}: {e}\n\nA project file may say: title, about, library, variants, changes, \
                  tests, legend.",
                 file.display()
-            )
+            ))
         })?;
         let directory = file.parent().unwrap_or(Path::new("/")).to_path_buf();
         let library = directory.join(&written.library);
         if library.file_name().and_then(|name| name.to_str()) != Some(LIBRARY_FILE) {
-            return Err(format!(
+            return Err(Error::Project(format!(
                 "{}: `library: {}` must name a file called {LIBRARY_FILE}, which is how Gulliver \
                  finds a library.",
                 file.display(),
                 written.library
-            ));
+            )));
         }
         if !library.is_file() {
-            return Err(format!(
+            return Err(Error::Project(format!(
                 "{}: the library file {} is not there.",
                 file.display(),
                 library.display()
-            ));
+            )));
         }
         let title = if written.title.trim().is_empty() {
             directory
@@ -148,10 +193,60 @@ impl Project {
     pub fn changes_of(&self, person: &str) -> PathBuf {
         self.changes.join(person)
     }
+
+    /// Describes the project to one person: what it is, and where each of its files is kept.
+    pub fn summary(&self, person: &str) -> ProjectSummary {
+        let mut places = vec![
+            self.place(
+                &self.file,
+                "The project file: the title, and where the rest is.",
+            ),
+            self.place(
+                &self.library,
+                "Gulliver's library file: the schemas and models that make up common.",
+            ),
+            self.place(
+                &self.tests,
+                "Common's regression tests: what the agreed model must say.",
+            ),
+            self.place(&self.variants, "Shared variants, one folder each."),
+            self.place(
+                &self.changes_of(person),
+                "Your own changes, one folder for each variant you are working on. Made when you \
+                 first change something.",
+            ),
+        ];
+        if let Some(legend) = &self.legend {
+            let holds = "The legend: the bands of the map, which class sits in which.";
+            places.insert(2, self.place(legend, holds));
+        }
+        ProjectSummary {
+            title: self.title.clone(),
+            about: self.about.clone(),
+            directory: self.directory.display().to_string(),
+            person: person.to_string(),
+            variant: "common",
+            places,
+        }
+    }
+
+    /// Describes one place the project keeps something.
+    fn place(&self, path: &Path, holds: &'static str) -> Place {
+        let folder = if path.is_dir() { "/" } else { "" };
+        Place {
+            path: self.shown(path) + folder,
+            holds,
+            there: path.exists(),
+        }
+    }
 }
 
 /// A person's name is a folder's name, so it is kept to what every file system takes.
-pub fn person(name: &str) -> Result<&str, String> {
+///
+/// # Errors
+///
+/// [`Error::Invalid`] when the name could not be a folder's.
+pub fn person(name: &str) -> Result<&str, Error> {
     let fits = !name.is_empty()
         && name.len() <= 60
         && name
@@ -161,9 +256,9 @@ pub fn person(name: &str) -> Result<&str, String> {
     if fits {
         Ok(name)
     } else {
-        Err(format!(
+        Err(Error::Invalid(format!(
             "`{name}` cannot be a person's name here: it names their folder, so it is letters, \
              digits, `-`, `_` and `.`, and does not begin with a dot."
-        ))
+        )))
     }
 }

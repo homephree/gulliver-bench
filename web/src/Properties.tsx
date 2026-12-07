@@ -2,11 +2,11 @@
 // that says each, and its links out and in, each a click away. All of it is the bench's answer to
 // `thing`; this draws it.
 
-import type { Linked, Said, Selected } from "./bench";
+import type { Linked, Source, ThingDetails } from "./bench";
 
 // Where something is said, under what is said: whose it is, and the file. The whole path is a hover
 // away.
-function Where({ said }: { said: Said }) {
+function Where({ said }: { said: Source }) {
   if (!said.file)
     return (
       <div
@@ -68,7 +68,7 @@ export function Properties({
   onClose,
   onGuide,
 }: {
-  selected: Selected | null;
+  selected: ThingDetails | null;
   problem: string;
   onChoose: (id: string) => void;
   /// A thing of another target: an element's class, in its schema.

@@ -4,7 +4,7 @@
 //! A picture is tested as what it is, the SVG the bench answers with: which boxes are in it, where
 //! each was put, and what is inside what.
 
-use bench_core::{Bench, views};
+use bench_core::{Bench, Error, views};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
@@ -400,15 +400,11 @@ fn by_package_every_thing_is_drawn_inside_its_package() {
         )
         .is_empty()
     );
+    let by_class = json!({ "target": SCHEMA, "group": "class" });
+    let refused = bench.call(PERSON, "view", &by_class).unwrap_err();
     assert!(
-        bench
-            .call(
-                PERSON,
-                "view",
-                &json!({ "target": SCHEMA, "group": "class" })
-            )
-            .unwrap_err()
-            .contains("cannot be grouped by class")
+        matches!(&refused, Error::Invalid(why) if why.contains("cannot be grouped by class")),
+        "{refused:?}"
     );
 }
 
@@ -485,9 +481,11 @@ fn a_project_with_no_legend_is_told_how_to_have_a_map() {
     let problem = bench
         .call(PERSON, "view", &json!({ "target": MODEL, "view": "map" }))
         .unwrap_err();
+    // The call is sound; it is the project that has no legend.
     assert!(
-        problem.contains("legend: legend.yaml") && problem.contains("the-map"),
-        "{problem}"
+        matches!(&problem, Error::Project(why)
+            if why.contains("legend: legend.yaml") && why.contains("the-map")),
+        "{problem:?}"
     );
     // Every other view of it is still there.
     sound(&view(&bench, json!({ "target": MODEL, "view": "flow" })));
@@ -501,7 +499,7 @@ fn containment_nests_by_the_link_that_is_chosen() {
         .as_array()
         .unwrap()
         .iter()
-        .map(|choice| choice[0].as_str().unwrap())
+        .map(|choice| choice["value"].as_str().unwrap())
         .collect();
     assert!(
         offered.contains(&"realisedBy") && offered.contains(&"needs"),
@@ -628,33 +626,51 @@ fn the_same_ask_gives_the_same_picture() {
 fn a_view_asked_for_wrongly_is_told_how() {
     let bench = bench();
     let wrong = |arguments: Value| bench.call(PERSON, "view", &arguments).unwrap_err();
-    assert!(
-        wrong(json!({ "target": MODEL, "view": "class-map" })).contains("flow, map, containment")
-    );
-    assert!(
-        wrong(json!({ "target": MODEL, "view": "neighbourhood" }))
-            .contains("starts from one element")
-    );
-    assert!(
-        wrong(json!({ "target": MODEL, "view": "neighbourhood", "focus": "nobody" }))
-            .contains("`nobody` is not in this view")
-    );
-    assert!(
-        wrong(json!({ "target": MODEL, "view": "flow", "layout": "sideways" }))
-            .contains("`layered` (Layered)")
-    );
-    let no_path = json!({
+    // Asked in a way that could never work: the error says what a view takes.
+    let focus = json!({ "target": MODEL, "view": "neighbourhood" });
+    let layout = json!({ "target": MODEL, "view": "flow", "layout": "sideways" });
+    for (arguments, says) in [
+        (focus, "starts from one element"),
+        (layout, "`layered` (Layered)"),
+        (
+            json!({ "target": "corner-clinic" }),
+            "`schema:@id` or `model:@id`",
+        ),
+        (
+            json!({ "target": MODEL, "sideways": true }),
+            "`sideways` is not an argument of view",
+        ),
+    ] {
+        let error = wrong(arguments);
+        assert!(
+            matches!(&error, Error::Invalid(why) if why.contains(says)),
+            "{error:?}"
+        );
+    }
+    // Asked about what is not there: the error says what is.
+    let view = json!({ "target": MODEL, "view": "class-map" });
+    let thing = json!({ "target": MODEL, "view": "neighbourhood", "focus": "nobody" });
+    let path = json!({
         "target": MODEL,
         "view": "trace",
         "focus": "staff-gps",
         "to": "svc-day-surgery",
     });
-    assert!(wrong(no_path).contains("no path leads"));
-    assert!(wrong(json!({ "target": "corner-clinic" })).contains("`schema:@id` or `model:@id`"));
-    assert!(
-        wrong(json!({ "target": MODEL, "sideways": true }))
-            .contains("`sideways` is not an argument of view")
-    );
+    for (arguments, says) in [
+        (view, "flow, map, containment"),
+        (thing, "`nobody` is not in this view"),
+        (path, "no path leads"),
+        (
+            json!({ "target": "model:@nowhere" }),
+            "no model named `nowhere` on the library",
+        ),
+    ] {
+        let error = wrong(arguments);
+        assert!(
+            matches!(&error, Error::NotFound(why) if why.contains(says)),
+            "{error:?}"
+        );
+    }
 }
 
 #[test]
@@ -805,11 +821,11 @@ fn a_selected_element_says_what_it_is_its_properties_and_its_links() {
         )
         .unwrap();
     assert_eq!(by_id, thing);
+    let nobody = json!({ "target": MODEL, "id": "nobody" });
+    let missing = bench.call(PERSON, "thing", &nobody).unwrap_err();
     assert!(
-        bench
-            .call(PERSON, "thing", &json!({ "target": MODEL, "id": "nobody" }))
-            .unwrap_err()
-            .contains("`contents` lists what is")
+        matches!(&missing, Error::NotFound(why) if why.contains("`contents` lists what is")),
+        "{missing:?}"
     );
 }
 
@@ -947,7 +963,7 @@ fn the_page_holds_no_list_of_views_or_of_what_can_be_set() {
                         .as_array()
                         .unwrap()
                         .iter()
-                        .any(|choice| choice[0] == control["starts"]),
+                        .any(|choice| choice["value"] == control["starts"]),
                 "{}: {}",
                 listed["name"],
                 control["name"]

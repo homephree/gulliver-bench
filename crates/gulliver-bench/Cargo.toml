@@ -16,7 +16,7 @@ bench-core = { path = "../bench-core" }
 serde_json.workspace = true
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
-thiserror = "2"
+thiserror.workspace = true
 tokio = { version = "1", features = ["net", "rt-multi-thread"] }
 tower-http = { version = "0.7", features = ["fs", "set-header"] }
 

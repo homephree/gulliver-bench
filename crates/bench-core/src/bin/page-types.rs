@@ -1,0 +1,33 @@
+//! Writes the page's types: `web/src/answers.ts`, the TypeScript of every struct a command of the
+//! bench answers with. `tools/page-types.sh` runs this, then formats the file as the rest of the
+//! page's code is formatted.
+
+use bench_core::{commands, guide, library, project, thing, views};
+use ts_rs::{Config, ExportError, TS};
+
+/// Where the page's source is, from this crate.
+const PAGE_SOURCE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../web/src");
+
+fn main() -> Result<(), ExportError> {
+    // The bench's one large integer is `stamp`, a count of rebuilds: never too large for a
+    // JavaScript number.
+    let config = Config::new()
+        .with_out_dir(PAGE_SOURCE)
+        .with_large_int("number");
+    // What each command answers, in the table's order. Each brings the types it is made of, and
+    // every one of them names `answers.ts` as its file.
+    project::ProjectSummary::export_all(&config)?;
+    library::Library::export_all(&config)?;
+    library::Contents::export_all(&config)?;
+    views::Catalogue::export_all(&config)?;
+    views::Shown::export_all(&config)?;
+    thing::ThingDetails::export_all(&config)?;
+    // A property and a link each carry where they are said as fields of their own, so the type the
+    // two share is asked for by name.
+    thing::Source::export_all(&config)?;
+    commands::Stamp::export_all(&config)?;
+    guide::Topics::export_all(&config)?;
+    guide::Topic::export_all(&config)?;
+    commands::Command::export_all(&config)?;
+    Ok(())
+}

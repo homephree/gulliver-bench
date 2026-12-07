@@ -11,3 +11,4 @@ publish.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 elk-layout = "0.12.2"
+thiserror.workspace = true

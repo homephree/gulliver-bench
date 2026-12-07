@@ -19,26 +19,34 @@
 //! The catalogue is data (`VIEWS`, `CONTROLS`): the page draws its selectors from what `views`
 //! answers and holds no list of its own.
 
+use crate::Error;
 use crate::kernel::{Kernel, short};
 use crate::legend::Legend;
-use crate::library::{self, NO_PACKAGE};
+use crate::library::{self, Kind, NO_PACKAGE};
 use crate::project::Project;
 use bench_view::draw::TONES;
 use bench_view::{Graph, Link, LinkKind, Node, Options, Placed, Row, Shape};
-use serde::Deserialize;
-use serde_json::{Value, json};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use ts_rs::TS;
 
 /// The tone of a container whose things are not all one colour.
 const PLAIN: usize = 7;
 
-/// What a view starts at for one of its controls, until the person says otherwise.
-#[derive(Clone, Copy)]
+/// Where a view starts one of its controls, until the person says otherwise.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(untagged)]
+#[ts(export_to = "answers.ts")]
 pub enum Start {
-    On,
-    Off,
+    /// For a control that is on or off: which.
+    Tick(bool),
+    /// For a control that is one of several: the value of the choice.
     Is(&'static str),
 }
+
+const ON: Start = Start::Tick(true);
+const OFF: Start = Start::Tick(false);
 
 /// One row of the catalogue.
 pub struct View {
@@ -140,7 +148,7 @@ pub const CONTROLS: &[Control] = &[
     },
 ];
 
-use Start::{Is, Off, On};
+use Start::Is;
 
 pub const VIEWS: &[View] = &[
     View {
@@ -156,10 +164,10 @@ pub const VIEWS: &[View] = &[
             ("colour", Is("")),
             ("layout", Is("layered")),
             ("direction", Is("DOWN")),
-            ("properties", On),
-            ("links", On),
-            ("extends", Off),
-            ("names", On),
+            ("properties", ON),
+            ("links", ON),
+            ("extends", OFF),
+            ("names", ON),
         ],
     },
     View {
@@ -190,9 +198,9 @@ pub const VIEWS: &[View] = &[
             ("colour", Is("")),
             ("layout", Is("layered")),
             ("direction", Is("RIGHT")),
-            ("properties", On),
-            ("links", On),
-            ("names", On),
+            ("properties", ON),
+            ("links", ON),
+            ("names", ON),
         ],
     },
     View {
@@ -208,9 +216,9 @@ pub const VIEWS: &[View] = &[
             ("group", Is("package")),
             ("layout", Is("layered")),
             ("direction", Is("DOWN")),
-            ("properties", On),
-            ("links", On),
-            ("names", On),
+            ("properties", ON),
+            ("links", ON),
+            ("names", ON),
         ],
     },
     View {
@@ -226,9 +234,9 @@ pub const VIEWS: &[View] = &[
             ("colour", Is("")),
             ("layout", Is("layered")),
             ("direction", Is("DOWN")),
-            ("properties", Off),
-            ("links", On),
-            ("names", On),
+            ("properties", OFF),
+            ("links", ON),
+            ("names", ON),
         ],
     },
     View {
@@ -240,7 +248,7 @@ pub const VIEWS: &[View] = &[
                 class sits in which band.",
         focus: false,
         grid: false,
-        controls: &[("names", On)],
+        controls: &[("names", ON)],
     },
     View {
         name: "containment",
@@ -255,9 +263,9 @@ pub const VIEWS: &[View] = &[
             ("colour", Is("")),
             ("layout", Is("layered")),
             ("direction", Is("RIGHT")),
-            ("properties", Off),
-            ("links", On),
-            ("names", On),
+            ("properties", OFF),
+            ("links", ON),
+            ("names", ON),
         ],
     },
     View {
@@ -273,8 +281,8 @@ pub const VIEWS: &[View] = &[
             ("colour", Is("")),
             ("layout", Is("layered")),
             ("direction", Is("RIGHT")),
-            ("properties", On),
-            ("names", On),
+            ("properties", ON),
+            ("names", ON),
         ],
     },
     View {
@@ -291,8 +299,8 @@ pub const VIEWS: &[View] = &[
             ("colour", Is("")),
             ("layout", Is("layered")),
             ("direction", Is("RIGHT")),
-            ("properties", Off),
-            ("names", On),
+            ("properties", OFF),
+            ("names", ON),
         ],
     },
     View {
@@ -324,63 +332,127 @@ fn of_kind(schema: bool) -> impl Iterator<Item = &'static View> {
         .filter(move |view| if schema { view.schema } else { view.model })
 }
 
-fn find(schema: bool, name: &str) -> Result<&'static View, String> {
+/// Finds a view of one kind of target by its name.
+fn find(schema: bool, name: &str) -> Result<&'static View, Error> {
     of_kind(schema)
         .find(|view| view.name == name)
         .ok_or_else(|| {
             let known: Vec<&str> = of_kind(schema).map(|view| view.name).collect();
-            format!(
+            Error::NotFound(format!(
                 "there is no view called `{name}` of a {}. The views of one: {}.",
-                if schema { "schema" } else { "model" },
+                Kind::of(schema),
                 known.join(", ")
-            )
+            ))
         })
 }
 
-/// The catalogue for one target, as the page draws its selectors from it: each view with its
-/// controls, each control with its choices and where it starts.
-pub fn catalogue(target: &str) -> Result<Value, String> {
+/// What `views` answers: the views there are of one target, each with what a person can set about
+/// it. The page draws its selectors from this, and holds no list of its own.
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export_to = "answers.ts")]
+pub struct Catalogue {
+    /// The target that was asked about.
+    pub target: String,
+    pub kind: Kind,
+    /// The views of a target of this kind. The first is the one a target opens in.
+    pub views: Vec<CatalogueView>,
+}
+
+/// One view a target can be shown in.
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export_to = "answers.ts")]
+pub struct CatalogueView {
+    /// What `view` takes as its `view`.
+    pub name: &'static str,
+    pub title: &'static str,
+    /// What the view shows, as a sentence.
+    pub about: &'static str,
+    /// Whether it starts from one chosen thing, given to `view` as `focus`.
+    pub focus: bool,
+    /// Whether it is a grid of words, not a picture.
+    pub grid: bool,
+    /// What a person can set about it.
+    pub controls: Vec<CatalogueControl>,
+}
+
+/// One thing a person can set about a view.
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export_to = "answers.ts")]
+pub struct CatalogueControl {
+    /// The argument of `view` that it sets.
+    pub name: &'static str,
+    pub title: &'static str,
+    /// What it can be set to. A control that is on or off has none.
+    pub choices: Vec<Choice>,
+    /// Whether it is on or off.
+    pub tick: bool,
+    /// Whether more choices come with the picture, because they depend on what is in it.
+    pub asked: bool,
+    /// Where the view starts it.
+    pub starts: Start,
+}
+
+/// One value a control can be set to.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export_to = "answers.ts")]
+pub struct Choice {
+    /// What `view` takes.
+    pub value: String,
+    /// What a person reads.
+    pub title: String,
+}
+
+/// Lists the views there are of one target: each view with its controls, each control with its
+/// choices and where it starts.
+///
+/// # Errors
+///
+/// [`Error::Invalid`] when `target` is not written as a target.
+pub fn catalogue(target: &str) -> Result<Catalogue, Error> {
     let (schema, _) = library::target(target)?;
-    let views: Vec<Value> = of_kind(schema)
-        .map(|view| {
-            let controls: Vec<Value> = view
+    let views = of_kind(schema)
+        .map(|view| CatalogueView {
+            name: view.name,
+            title: view.title,
+            about: view.about,
+            focus: view.focus,
+            grid: view.grid,
+            controls: view
                 .controls
                 .iter()
-                .filter_map(|(name, start)| {
-                    let control = CONTROLS.iter().find(|control| control.name == *name)?;
-                    // A schema has no classes of elements to group by.
-                    let choices: Vec<Value> = control
-                        .choices
-                        .iter()
-                        .filter(|(value, _)| !(schema && *name == "group" && *value == "class"))
-                        .map(|(value, title)| json!([value, title]))
-                        .collect();
-                    let starts = match start {
-                        On => json!(true),
-                        Off => json!(false),
-                        Is(value) => json!(value),
-                    };
-                    Some(json!({
-                        "name": name,
-                        "title": control.title,
-                        "choices": choices,
-                        "tick": control.choices.is_empty(),
-                        "asked": control.asked,
-                        "starts": starts,
-                    }))
-                })
-                .collect();
-            json!({
-                "name": view.name,
-                "title": view.title,
-                "about": view.about,
-                "focus": view.focus,
-                "grid": view.grid,
-                "controls": controls,
-            })
+                .filter_map(|(name, starts)| offered(schema, name, *starts))
+                .collect(),
         })
         .collect();
-    Ok(json!({ "target": target, "kind": if schema { "schema" } else { "model" }, "views": views }))
+    Ok(Catalogue {
+        target: target.to_string(),
+        kind: Kind::of(schema),
+        views,
+    })
+}
+
+/// Describes one control as a view of a schema, or of a model, offers it. `None` when the table of
+/// controls has none of that name.
+fn offered(schema: bool, name: &str, starts: Start) -> Option<CatalogueControl> {
+    let control = CONTROLS.iter().find(|control| control.name == name)?;
+    // A schema has no classes of elements to group by.
+    let choices = control
+        .choices
+        .iter()
+        .filter(|(value, _)| !(schema && name == "group" && *value == "class"))
+        .map(|(value, title)| Choice {
+            value: value.to_string(),
+            title: title.to_string(),
+        })
+        .collect();
+    Some(CatalogueControl {
+        name: control.name,
+        title: control.title,
+        choices,
+        tick: control.choices.is_empty(),
+        asked: control.asked,
+        starts,
+    })
 }
 
 /// What is asked for: a target, a view of it, and whatever the person has set. What they have not
@@ -424,14 +496,14 @@ impl Set<'_> {
     }
 
     /// A control that is one of several. A view that does not listen to it has it empty.
-    fn choice(&self, name: &str, said: &Option<String>) -> Result<String, String> {
+    fn choice(&self, name: &str, said: &Option<String>) -> Result<String, Error> {
         let Some(start) = self.start(name) else {
             return Ok(String::new());
         };
         let value = match (said, start) {
             (Some(said), _) => said.clone(),
             (None, Is(value)) => value.to_string(),
-            (None, _) => String::new(),
+            (None, Start::Tick(_)) => String::new(),
         };
         let control = CONTROLS.iter().find(|control| control.name == name);
         if let Some(control) = control.filter(|control| !control.asked)
@@ -442,10 +514,10 @@ impl Set<'_> {
                 .iter()
                 .map(|(value, title)| format!("`{value}` ({title})"))
                 .collect();
-            return Err(format!(
+            return Err(Error::Invalid(format!(
                 "`{name}` cannot be `{value}`. It is one of: {}.",
                 known.join(", ")
-            ));
+            )));
         }
         Ok(value)
     }
@@ -455,8 +527,8 @@ impl Set<'_> {
         match (self.start(name), said) {
             (None, _) => otherwise,
             (Some(_), Some(said)) => said,
-            (Some(On), None) => true,
-            (Some(_), None) => false,
+            (Some(Start::Tick(on)), None) => on,
+            (Some(Is(_)), None) => false,
         }
     }
 
@@ -495,7 +567,7 @@ fn clip(text: &str, most: usize) -> String {
 }
 
 /// A schema: its classes, each with its properties, and the links between them.
-fn schema(kernel: &mut Kernel, id: &str) -> Result<Whole, String> {
+fn schema(kernel: &mut Kernel, id: &str) -> Result<Whole, Error> {
     let seen = kernel.view(true, id)?;
     let mut rows: BTreeMap<String, Vec<Row>> = BTreeMap::new();
     let mut links = Vec::new();
@@ -578,7 +650,7 @@ fn schema(kernel: &mut Kernel, id: &str) -> Result<Whole, String> {
 
 /// A model: its elements, named by `name` where they have that property, their other literal
 /// properties as rows, and their links. An element's package is its class's.
-fn model(kernel: &mut Kernel, id: &str, name: &str) -> Result<Whole, String> {
+fn model(kernel: &mut Kernel, id: &str, name: &str) -> Result<Whole, Error> {
     let seen = kernel.view(false, id)?;
     let of_class: HashMap<String, String> = kernel
         .select(false, id, PACKAGES)?
@@ -644,7 +716,7 @@ fn model(kernel: &mut Kernel, id: &str, name: &str) -> Result<Whole, String> {
 }
 
 /// Everything in a target. `name` is the property that is a model's things' name.
-pub fn whole(kernel: &mut Kernel, target: &str, name: &str) -> Result<Whole, String> {
+pub fn whole(kernel: &mut Kernel, target: &str, name: &str) -> Result<Whole, Error> {
     let (of_schema, id) = library::target(target)?;
     if of_schema {
         schema(kernel, id)
@@ -691,10 +763,10 @@ pub fn around(
     focus: &str,
     depth: usize,
     follow: &dyn Fn(&Link) -> bool,
-) -> Result<Graph, String> {
+) -> Result<Graph, Error> {
     let graph = flat(graph);
     let Some(start) = named(&graph, focus).map(|node| node.id.clone()) else {
-        return Err(format!("`{focus}` is not in this view"));
+        return Err(Error::NotFound(format!("`{focus}` is not in this view")));
     };
     let mut kept: HashSet<String> = HashSet::from([start.clone()]);
     let mut edge = vec![start];
@@ -740,21 +812,21 @@ fn downstream(graph: &Graph, from: &str, forward: bool) -> HashSet<String> {
 
 /// What lies on a path along the links from `from` to `to`; with no `to`, everything that can be
 /// reached from `from`. A link is kept when both its ends are.
-pub fn traced(graph: Graph, from: &str, to: Option<&str>) -> Result<Graph, String> {
+pub fn traced(graph: Graph, from: &str, to: Option<&str>) -> Result<Graph, Error> {
     let graph = flat(graph);
     let find = |said: &str| {
         named(&graph, said)
             .map(|node| node.id.clone())
-            .ok_or_else(|| format!("`{said}` is not in this view"))
+            .ok_or_else(|| Error::NotFound(format!("`{said}` is not in this view")))
     };
     let mut kept = downstream(&graph, &find(from)?, true);
     if let Some(to) = to {
         let back = downstream(&graph, &find(to)?, false);
         kept.retain(|id| back.contains(id));
         if kept.is_empty() {
-            return Err(format!(
+            return Err(Error::NotFound(format!(
                 "no path leads from {from} to {to} along the links of this model"
-            ));
+            )));
         }
     }
     let links = graph
@@ -825,19 +897,14 @@ struct Usage {
 
 /// How many elements of each class, and values of each property, the models written in a schema
 /// hold.
-fn usage(kernel: &mut Kernel, schema_id: &str) -> Result<Usage, String> {
-    let listing = kernel.listing()?;
-    let models: Vec<String> = listing["ids"]
-        .as_array()
+fn usage(kernel: &mut Kernel, schema_id: &str) -> Result<Usage, Error> {
+    let models: Vec<String> = kernel
+        .listing()?
+        .entries
         .into_iter()
-        .flatten()
-        .filter(|m| {
-            m["kind"] == "model"
-                && m["schemas"]
-                    .as_array()
-                    .is_some_and(|s| s.iter().any(|s| s == schema_id))
-        })
-        .filter_map(|m| m["id"].as_str().map(str::to_string))
+        .filter(|listed| listed.kind == Kind::Model)
+        .filter(|model| model.schemas.iter().any(|schema| schema == schema_id))
+        .map(|model| model.id)
         .collect();
     let mut classes: BTreeMap<String, usize> = BTreeMap::new();
     let mut properties: BTreeMap<String, usize> = BTreeMap::new();
@@ -1112,7 +1179,7 @@ fn said_in(
     project: &Project,
     kernel: &mut Kernel,
     target: &str,
-) -> Result<(HashMap<String, usize>, Vec<String>), String> {
+) -> Result<(HashMap<String, usize>, Vec<String>), Error> {
     let (schema, id) = library::target(target)?;
     let table = kernel.select(
         schema,
@@ -1156,7 +1223,7 @@ pub struct Drawn {
     /// What the colours mean: the tone and its name.
     pub key: Vec<(usize, String)>,
     /// The choices of the controls that depend on what is in the picture.
-    pub choices: BTreeMap<&'static str, Vec<(String, String)>>,
+    pub choices: BTreeMap<&'static str, Vec<Choice>>,
     /// The ids of the containers that may be shut.
     pub containers: Vec<String>,
     /// The ids of the boxes that are only groupings (a package, a class, a band), not things to
@@ -1165,25 +1232,34 @@ pub struct Drawn {
 }
 
 /// Resolves, lays out and draws one view.
-pub fn draw(project: &Project, kernel: &mut Kernel, ask: &Ask) -> Result<Drawn, String> {
+///
+/// # Errors
+///
+/// [`Error::Invalid`] when the view is a grid, a control is set to what it cannot be, or a view
+/// that starts from one thing is given none; [`Error::NotFound`] when the target, the view or the
+/// thing to start from is not there; [`Error::Project`] when Gulliver cannot read the target or a
+/// map has no legend to go by.
+pub fn draw(project: &Project, kernel: &mut Kernel, ask: &Ask) -> Result<Drawn, Error> {
     let (of_schema, id) = library::target(&ask.target)?;
     let view = match &ask.view {
         Some(name) => find(of_schema, name)?,
-        None => of_kind(of_schema).next().ok_or("there are no views")?,
+        None => of_kind(of_schema)
+            .next()
+            .ok_or_else(|| Error::Internal("there are no views".into()))?,
     };
     if view.grid {
-        return Err(format!(
+        return Err(Error::Invalid(format!(
             "{} is a grid, not a picture. `view` answers it as rows and columns.",
             view.name
-        ));
+        )));
     }
     let set = Set { view, ask };
     let group = set.choice("group", &ask.group)?;
     if of_schema && group == "class" {
-        return Err(
+        return Err(Error::Invalid(
             "a schema's classes cannot be grouped by class. Group by `package`, or by nothing."
                 .into(),
-        );
+        ));
     }
     let colour = set.choice("colour", &ask.colour)?;
     let mut options = Options {
@@ -1220,13 +1296,13 @@ pub fn draw(project: &Project, kernel: &mut Kernel, ask: &Ask) -> Result<Drawn, 
     )?;
     let focus = ask.focus.as_deref().filter(|focus| !focus.is_empty());
     let choose = |what: &str| {
-        format!(
+        Error::Invalid(format!(
             "{} starts from one {what}. Select one, then choose this view; or give its id as \
              `focus`.",
             view.title
-        )
+        ))
     };
-    let mut choices: BTreeMap<&'static str, Vec<(String, String)>> = BTreeMap::new();
+    let mut choices: BTreeMap<&'static str, Vec<Choice>> = BTreeMap::new();
     let mut key: Vec<(usize, String)> = Vec::new();
     let mut graph = match view.name {
         "class-map" => all,
@@ -1252,7 +1328,9 @@ pub fn draw(project: &Project, kernel: &mut Kernel, ask: &Ask) -> Result<Drawn, 
         }
         "flow" => all,
         "map" => {
-            let legend = legend.as_ref().ok_or("a map needs a legend")?;
+            let legend = legend
+                .as_ref()
+                .ok_or_else(|| Error::Internal("a map was drawn with no legend read".into()))?;
             options.rows = false;
             options.direction = "DOWN".into();
             options.order = (0..legend.bands.len())
@@ -1276,10 +1354,11 @@ pub fn draw(project: &Project, kernel: &mut Kernel, ask: &Ask) -> Result<Drawn, 
                 .iter()
                 .filter_map(|link| link.label.clone())
                 .collect();
-            choices.insert(
-                "nest",
-                names.into_iter().map(|name| (name.clone(), name)).collect(),
-            );
+            let by_name = |name: String| Choice {
+                value: name.clone(),
+                title: name,
+            };
+            choices.insert("nest", names.into_iter().map(by_name).collect());
             match ask.nest.as_deref().filter(|by| !by.is_empty()) {
                 Some(by) => contained(all, by),
                 None => all,
@@ -1295,16 +1374,19 @@ pub fn draw(project: &Project, kernel: &mut Kernel, ask: &Ask) -> Result<Drawn, 
             let from = focus.ok_or_else(|| choose("element"))?;
             let start = named(&all, from)
                 .map(|node| node.id.clone())
-                .ok_or_else(|| format!("`{from}` is not in this model"))?;
+                .ok_or_else(|| Error::NotFound(format!("`{from}` is not in this model")))?;
             // Where a trace may end: what can be reached from where it starts.
             let reached = downstream(&all, &start, true);
-            let mut ends: Vec<(String, String)> = all
+            let mut ends: Vec<Choice> = all
                 .things()
                 .into_iter()
                 .filter(|node| node.id != start && reached.contains(&node.id))
-                .map(|node| (node.id.clone(), node.label.clone()))
+                .map(|node| Choice {
+                    value: node.id.clone(),
+                    title: node.label.clone(),
+                })
                 .collect();
-            ends.sort_by(|a, b| a.1.cmp(&b.1));
+            ends.sort_by(|a, b| a.title.cmp(&b.title));
             choices.insert("to", ends);
             traced(all, &start, ask.to.as_deref().filter(|to| !to.is_empty()))?
         }
@@ -1317,9 +1399,9 @@ pub fn draw(project: &Project, kernel: &mut Kernel, ask: &Ask) -> Result<Drawn, 
             }
         }
         other => {
-            return Err(format!(
+            return Err(Error::Internal(format!(
                 "the view {other} is in the catalogue and cannot be drawn yet"
-            ));
+            )));
         }
     };
     // Grouping, for the views that listen to it. A map's bands are its grouping.
@@ -1426,7 +1508,8 @@ pub fn draw(project: &Project, kernel: &mut Kernel, ask: &Ask) -> Result<Drawn, 
     } else {
         collapsed(graph.clone(), &ask.shut)
     };
-    let placed = bench_view::placed(&shown, &options)?;
+    let placed = bench_view::placed(&shown, &options)
+        .map_err(|problem| Error::Internal(problem.to_string()))?;
     let svg = bench_view::draw::svg(&placed);
     Ok(Drawn {
         view,
@@ -1441,9 +1524,81 @@ pub fn draw(project: &Project, kernel: &mut Kernel, ask: &Ask) -> Result<Drawn, 
     })
 }
 
-/// Which of these link to which of those: a grid. For a schema, class by class, each cell the
-/// properties that refer; for a model, class by class, each cell how many links there are, by name.
-pub fn matrix(kernel: &mut Kernel, target: &str) -> Result<Value, String> {
+/// What `view` answers: a picture or, for the matrix, a grid. `kind` says which.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+#[ts(export_to = "answers.ts")]
+pub enum Shown {
+    Picture(Picture),
+    Grid(Grid),
+}
+
+/// A view as a picture, laid out and drawn, with what the page needs beside it.
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export_to = "answers.ts")]
+pub struct Picture {
+    /// The target that was asked about.
+    pub target: String,
+    /// The view's name, as `views` gives it.
+    pub view: &'static str,
+    pub title: String,
+    /// The picture. Each shape that stands for a thing carries the thing's id as `data-element`.
+    pub svg: String,
+    pub width: f64,
+    pub height: f64,
+    /// How many things are drawn.
+    pub things: usize,
+    /// How many links are drawn.
+    pub links: usize,
+    /// What the colours mean.
+    pub key: Vec<Key>,
+    /// The choices that depend on what is in the picture, by the name of the control they are of.
+    pub choices: BTreeMap<&'static str, Vec<Choice>>,
+    /// The ids of the containers that can be drawn shut, as `shut` takes them.
+    pub containers: Vec<String>,
+    /// The ids of the boxes that are only groupings, not things to select.
+    pub groups: Vec<String>,
+}
+
+/// One colour of a picture, and what it stands for.
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export_to = "answers.ts")]
+pub struct Key {
+    /// What the colour stands for: a package, a class, a band, a file.
+    pub name: String,
+    /// The colour inside a box, as CSS writes it.
+    pub fill: &'static str,
+    /// The colour of a box's edge, as CSS writes it.
+    pub line: &'static str,
+}
+
+/// A view as a grid of words.
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export_to = "answers.ts")]
+pub struct Grid {
+    /// The target that was asked about.
+    pub target: String,
+    /// The view's name, as `views` gives it.
+    pub view: &'static str,
+    pub title: String,
+    /// What each row is of, from the top.
+    pub rows: Vec<String>,
+    /// What each column is of, from the left.
+    pub columns: Vec<String>,
+    /// A row of cells for each of `rows`, with a cell for each of `columns`.
+    pub cells: Vec<Vec<String>>,
+    /// What a cell says, as a sentence.
+    pub what: &'static str,
+}
+
+/// Answers which of these link to which of those, as a grid. For a schema, class by class, each
+/// cell the properties that refer; for a model, class by class, each cell how many links there
+/// are, by name.
+///
+/// # Errors
+///
+/// As [`whole`]: the target is not one, is not there, or cannot be read.
+pub fn matrix(kernel: &mut Kernel, target: &str) -> Result<Grid, Error> {
     let (of_schema, id) = library::target(target)?;
     let graph = whole(kernel, target, "name")?.graph;
     let of: HashMap<&str, String> = graph
@@ -1509,68 +1664,76 @@ pub fn matrix(kernel: &mut Kernel, target: &str) -> Result<Value, String> {
         "the links from elements of the class on the left to elements of the class above, by name, \
          with how many"
     };
-    Ok(json!({
-        "kind": "grid",
-        "target": target,
-        "view": "matrix",
-        "title": format!("Matrix of {id}"),
-        "rows": rows,
-        "columns": columns,
-        "cells": grid,
-        "what": what,
+    Ok(Grid {
+        target: target.to_string(),
+        view: "matrix",
+        title: format!("Matrix of {id}"),
+        rows: rows.into_iter().cloned().collect(),
+        columns: columns.into_iter().cloned().collect(),
+        cells: grid,
+        what,
+    })
+}
+
+/// Answers the `view` command: a picture with what the page needs beside it, or a grid.
+///
+/// # Errors
+///
+/// [`Error::Invalid`] when the arguments are not those of a view, and otherwise as [`draw`] and
+/// [`matrix`].
+pub fn view(project: &Project, kernel: &mut Kernel, arguments: &Value) -> Result<Shown, Error> {
+    let given = match arguments {
+        Value::Null => Value::Object(serde_json::Map::new()),
+        given => given.clone(),
+    };
+    let ask: Ask = serde_json::from_value(given).map_err(|problem| {
+        Error::Invalid(format!(
+            "the arguments of view are not as they should be: {problem}"
+        ))
+    })?;
+    let (of_schema, _) = library::target(&ask.target)?;
+    let named = ask.view.as_deref().map(|name| find(of_schema, name));
+    if named.transpose()?.is_some_and(|view| view.grid) {
+        return matrix(kernel, &ask.target).map(Shown::Grid);
+    }
+    let drawn = draw(project, kernel, &ask)?;
+    let (things, links) = counted(&drawn.placed.shapes);
+    let key = drawn
+        .key
+        .into_iter()
+        .map(|(tone, name)| {
+            let (fill, line) = TONES[tone % TONES.len()];
+            Key { name, fill, line }
+        })
+        .collect();
+    Ok(Shown::Picture(Picture {
+        target: ask.target,
+        view: drawn.view.name,
+        title: drawn.title,
+        svg: drawn.svg,
+        width: drawn.placed.width,
+        height: drawn.placed.height,
+        things,
+        links,
+        key,
+        choices: drawn.choices,
+        containers: drawn.containers,
+        groups: drawn.groups,
     }))
 }
 
-/// The `view` command: a picture with what the page needs beside it, or a grid.
-pub fn view(project: &Project, kernel: &mut Kernel, arguments: &Value) -> Result<Value, String> {
-    let ask: Ask = serde_json::from_value(if arguments.is_null() {
-        json!({})
-    } else {
-        arguments.clone()
-    })
-    .map_err(|e| format!("the arguments of view are not as they should be: {e}"))?;
-    let (of_schema, _) = library::target(&ask.target)?;
-    if ask
-        .view
-        .as_deref()
-        .map(|name| find(of_schema, name))
-        .transpose()?
-        .is_some_and(|view| view.grid)
-    {
-        return matrix(kernel, &ask.target);
-    }
-    let drawn = draw(project, kernel, &ask)?;
+/// Counts the things and the links among a picture's shapes. A container that is only a grouping
+/// is not a thing.
+fn counted(shapes: &[Shape]) -> (usize, usize) {
     let (mut things, mut links) = (0, 0);
-    for shape in &drawn.placed.shapes {
+    for shape in shapes {
         match shape {
             Shape::Box { .. } => things += 1,
             Shape::Link { .. } => links += 1,
             Shape::Container { grouping, .. } => things += usize::from(!grouping),
         }
     }
-    let key: Vec<Value> = drawn
-        .key
-        .iter()
-        .map(|(tone, name)| {
-            let (fill, line) = TONES[tone % TONES.len()];
-            json!({ "name": name, "fill": fill, "line": line })
-        })
-        .collect();
-    Ok(json!({
-        "kind": "picture",
-        "target": ask.target,
-        "view": drawn.view.name,
-        "title": drawn.title,
-        "svg": drawn.svg,
-        "width": drawn.placed.width,
-        "height": drawn.placed.height,
-        "things": things,
-        "links": links,
-        "key": key,
-        "choices": drawn.choices,
-        "containers": drawn.containers,
-        "groups": drawn.groups,
-    }))
+    (things, links)
 }
 
 #[cfg(test)]
@@ -1842,7 +2005,7 @@ mod tests {
                         "{} starts {name} at {value}, which is not one of its choices",
                         view.name
                     ),
-                    On | Off => assert!(
+                    Start::Tick(_) => assert!(
                         control.choices.is_empty(),
                         "{} starts {name} on or off, and it is a choice",
                         view.name

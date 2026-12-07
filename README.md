@@ -21,6 +21,7 @@ cargo build
 target/debug/gulliver-bench examples/corner-clinic          # the window, on the small demo project
 target/debug/gulliver-bench help                            # the other ways in, and every command
 cargo fmt --all && (cd web && npm run format)               # format the code, before the check
+tools/page-types.sh                                         # after changing what a command answers: the page's types, from the Rust
 tools/check.sh                                              # everything that must hold
 ```
 

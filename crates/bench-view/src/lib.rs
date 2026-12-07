@@ -17,10 +17,14 @@ pub mod place;
 
 pub use compose::Options;
 pub use data::{Graph, Link, LinkKind, Mark, Node, Row};
-pub use place::{ElkRs, Placed, Placer, Shape};
+pub use place::{ElkRs, LayoutError, Placed, Placer, Shape};
 
-/// The whole pipeline, with the placer that is linked in.
-pub fn placed(graph: &Graph, options: &Options) -> Result<Placed, String> {
+/// Runs the whole pipeline, with the placer that is linked in: view data in, a placed scene out.
+///
+/// # Errors
+///
+/// [`LayoutError`] when the layout engine cannot place the view.
+pub fn placed(graph: &Graph, options: &Options) -> Result<Placed, LayoutError> {
     let elk = compose::graph(graph, options);
     let positions = ElkRs.place(&elk)?;
     Ok(place::scene(&positions, graph, options))

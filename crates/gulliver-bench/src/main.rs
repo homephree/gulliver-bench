@@ -7,7 +7,7 @@
 
 mod serve;
 
-use bench_core::{Bench, commands, project};
+use bench_core::{Bench, Error, commands, project};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -31,6 +31,9 @@ const HELP: &str = "Gulliver Bench: schemas and models, looked at and changed in
   --port N         where serve listens on this machine (8796)
 ";
 
+/// How one form of the program ends: done, or with what to tell whoever started it.
+type Outcome = Result<(), Box<dyn std::error::Error>>;
+
 /// The word after a flag.
 fn value(args: &[String], name: &str) -> Option<String> {
     args.iter()
@@ -40,7 +43,7 @@ fn value(args: &[String], name: &str) -> Option<String> {
 }
 
 /// Who is asking: `--as`, else this machine's name for them, made fit to be a folder's name.
-fn who(args: &[String]) -> Result<String, String> {
+fn who(args: &[String]) -> Result<String, Error> {
     if let Some(name) = value(args, "--as") {
         return project::person(&name).map(str::to_string);
     }
@@ -88,12 +91,13 @@ fn named(args: &[String], first: bool) -> Result<PathBuf, String> {
         .ok_or_else(|| format!("no project was named, and this folder is not in one.\n\n{HELP}"))
 }
 
-fn call(args: &[String]) -> Result<(), String> {
+fn call(args: &[String]) -> Outcome {
     let Some(name) = args.first() else {
-        return Err(format!(
+        let wrong = format!(
             "call needs a command's name. The commands:\n{}",
             commands::listed()
-        ));
+        );
+        return Err(wrong.into());
     };
     let arguments: Value = match args.get(1).filter(|word| !word.starts_with("--")) {
         Some(text) => serde_json::from_str(text).map_err(|e| {
@@ -106,16 +110,13 @@ fn call(args: &[String]) -> Result<(), String> {
     };
     let bench = Bench::open(&named(args, false)?)?;
     let answer = bench.call(&who(args)?, name, &arguments)?;
-    println!(
-        "{}",
-        serde_json::to_string_pretty(&answer).map_err(|e| e.to_string())?
-    );
+    println!("{}", serde_json::to_string_pretty(&answer)?);
     Ok(())
 }
 
 /// A view as SVG: `render TARGET [VIEW] [ARGUMENTS]`. It is the `view` command, with the picture
 /// taken out of its answer and written where the person says.
-fn render(args: &[String]) -> Result<(), String> {
+fn render(args: &[String]) -> Outcome {
     // The words that are not flags or what a flag takes.
     let mut words = Vec::new();
     let mut at = 0;
@@ -151,28 +152,34 @@ fn render(args: &[String]) -> Result<(), String> {
     let bench = Bench::open(&named(args, false)?)?;
     let answer = bench.call(&who(args)?, "view", &arguments)?;
     let Some(svg) = answer["svg"].as_str() else {
-        return Err(format!(
+        let wrong = format!(
             "{} is a grid, not a picture, and has no SVG. `gulliver-bench call view` answers it as \
              rows and columns.",
             answer["title"].as_str().unwrap_or("this view")
-        ));
+        );
+        return Err(wrong.into());
     };
     match value(args, "--out") {
         Some(file) => {
-            std::fs::write(&file, svg).map_err(|e| format!("{file} could not be written: {e}"))
+            std::fs::write(&file, svg).map_err(|e| format!("{file} could not be written: {e}"))?
         }
-        None => {
-            print!("{svg}");
-            Ok(())
-        }
+        None => print!("{svg}"),
     }
+    Ok(())
+}
+
+/// The commands as tools for an agent, on standard input and output: `mcp [bench.yaml]`.
+fn agent(args: &[String]) -> Outcome {
+    let bench = Bench::open(&named(args, true)?)?;
+    bench_core::mcp::serve(&bench, &who(args)?)?;
+    Ok(())
 }
 
 /// The port `serve` listens on when `--port` names none.
 const PORT: u16 = 8796;
 
 /// The page in a browser on this machine: `serve [bench.yaml] [--port N]`.
-fn serve_page(args: &[String]) -> Result<(), String> {
+fn serve_page(args: &[String]) -> Outcome {
     let bench = Bench::open(&named(args, true)?)?;
     let port = match value(args, "--port") {
         Some(port) => port
@@ -180,7 +187,8 @@ fn serve_page(args: &[String]) -> Result<(), String> {
             .map_err(|_| format!("--port takes a port's number, and `{port}` is not one"))?,
         None => PORT,
     };
-    serve::serve(bench, &who(args)?, port)
+    serve::serve(bench, &who(args)?, port)?;
+    Ok(())
 }
 
 /// What the window holds: the open project, if there is one, and who is at it.
@@ -219,7 +227,7 @@ fn call_command(
             started.elapsed()
         );
     }
-    answer
+    answer.map_err(|error| error.to_string())
 }
 
 /// Where the window keeps the one thing it remembers: the project it had open last.
@@ -230,8 +238,9 @@ fn remembered(app: &tauri::AppHandle) -> Option<PathBuf> {
         .map(|folder| folder.join("last-project"))
 }
 
+/// Opens a project in the window, and remembers it for the next time the window is started.
 fn open(app: &tauri::AppHandle, file: &Path) -> Result<(), String> {
-    let bench = Bench::open(file)?;
+    let bench = Bench::open(file).map_err(|error| error.to_string())?;
     *app.state::<Window>()
         .bench
         .lock()
@@ -259,7 +268,7 @@ async fn choose_project(app: tauri::AppHandle) -> Result<bool, String> {
     open(&app, &file).map(|()| true)
 }
 
-fn window(args: &[String]) -> Result<(), String> {
+fn window(args: &[String]) -> Outcome {
     let person = who(args)?;
     let asked = args
         .first()
@@ -288,7 +297,8 @@ fn window(args: &[String]) -> Result<(), String> {
         })
         .invoke_handler(tauri::generate_handler![call_command, choose_project])
         .run(tauri::generate_context!())
-        .map_err(|e| format!("the window could not be opened: {e}"))
+        .map_err(|e| format!("the window could not be opened: {e}"))?;
+    Ok(())
 }
 
 fn main() {
@@ -301,9 +311,7 @@ fn main() {
         }
         Some("call") => call(rest),
         Some("render") => render(rest),
-        Some("mcp") => named(rest, true)
-            .and_then(|file| Bench::open(&file))
-            .and_then(|bench| bench_core::mcp::serve(&bench, &who(rest)?)),
+        Some("mcp") => agent(rest),
         Some("serve") => serve_page(rest),
         _ => window(&args),
     };

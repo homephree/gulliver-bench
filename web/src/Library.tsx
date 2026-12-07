@@ -3,7 +3,7 @@
 // remembers what is open. A thing in the list can be selected, like a box in the picture (§5.4).
 
 import { useState } from "react";
-import type { Contents, Id, Library as Listed } from "./bench";
+import type { Contents, Library as Listed, LibraryEntry } from "./bench";
 
 const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 
@@ -15,7 +15,7 @@ function Entry({
   onShow,
   onChoose,
 }: {
-  id: Id;
+  id: LibraryEntry;
   contents?: Contents | string;
   shown: boolean;
   chosen: string | null;

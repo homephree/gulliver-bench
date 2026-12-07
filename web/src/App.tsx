@@ -8,15 +8,16 @@ import {
   call,
   chooseProject,
   inWindow,
+  type Catalogue,
   type Contents,
-  type Grid,
   type Library as Listed,
   type Look,
-  type Picture,
-  type Project,
-  type Selected,
-  type Topic,
-  type Views,
+  type ProjectSummary,
+  type Shown,
+  type Stamp,
+  type ThingDetails,
+  type Topics,
+  type TopicSummary,
 } from "./bench";
 import { Canvas } from "./Canvas";
 import { Guide } from "./Guide";
@@ -59,9 +60,9 @@ function First({
   topics,
   onTopic,
 }: {
-  project: Project;
+  project: ProjectSummary;
   library: Listed | null;
-  topics: Topic[];
+  topics: TopicSummary[];
   onTopic: (name: string) => void;
 }) {
   const count = (kind: string) => library?.ids.filter((id) => id.kind === kind).length ?? 0;
@@ -119,27 +120,27 @@ function First({
 }
 
 export function App() {
-  const [project, setProject] = useState<Project | null>(null);
+  const [project, setProject] = useState<ProjectSummary | null>(null);
   const [problem, setProblem] = useState("");
   const [started, setStarted] = useState(false);
   const [library, setLibrary] = useState<Listed | null>(null);
   const [contents, setContents] = useState<Record<string, Contents | string>>({});
-  const [catalogues, setCatalogues] = useState<Record<string, Views>>({});
+  const [catalogues, setCatalogues] = useState<Record<string, Catalogue>>({});
   const [look, setLook] = useState<Look | null>(null);
   // What is drawn, and what was asked to get it: so the canvas knows a different picture, which it
   // fits to the pane, from the same one drawn again because a file changed, which it leaves where
   // the person put it.
   const [drawn, setDrawn] = useState<{
     of: string;
-    shown: Picture | Grid | null;
+    shown: Shown | null;
     problem: string;
   } | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
-  const [selected, setSelected] = useState<{ thing: Selected | null; problem: string }>({
+  const [selected, setSelected] = useState<{ thing: ThingDetails | null; problem: string }>({
     thing: null,
     problem: "",
   });
-  const [topics, setTopics] = useState<Topic[]>([]);
+  const [topics, setTopics] = useState<TopicSummary[]>([]);
   const [guide, setGuide] = useState<{ topic: string | null } | null>(null);
   const [turn, setTurn] = useState(0);
   const stamp = useRef<unknown>(null);
@@ -148,7 +149,7 @@ export function App() {
   // changed.
   const read = useCallback(async () => {
     try {
-      setProject(await call<Project>("project"));
+      setProject(await call<ProjectSummary>("project"));
       setProblem("");
     } catch (e) {
       setProject(null);
@@ -158,7 +159,7 @@ export function App() {
     }
     setStarted(true);
     setTurn((now) => now + 1);
-    call<{ topics: Topic[] }>("guide").then(
+    call<Topics>("guide").then(
       (g) => setTopics(g.topics),
       () => {},
     );
@@ -182,7 +183,7 @@ export function App() {
     if (!project) return;
     const tick = setInterval(async () => {
       try {
-        const now = (await call<{ stamp: unknown }>("stamp")).stamp;
+        const now = (await call<Stamp>("stamp")).stamp;
         if (stamp.current !== null && stamp.current !== now) read();
         stamp.current = now;
       } catch (e) {
@@ -198,7 +199,7 @@ export function App() {
   const open = useCallback(
     async (target: string, select: string | null = null) => {
       try {
-        const catalogue = catalogues[target] ?? (await call<Views>("views", { target }));
+        const catalogue = catalogues[target] ?? (await call<Catalogue>("views", { target }));
         setCatalogues((now) => ({ ...now, [target]: catalogue }));
         setLook((now) =>
           now?.target === target
@@ -230,7 +231,7 @@ export function App() {
       ...(view?.focus && look.focus ? { focus: look.focus } : {}),
       ...(look.shut.length ? { shut: look.shut } : {}),
     };
-    call<Picture | Grid>("view", takes).then(
+    call<Shown>("view", takes).then(
       (shown) => {
         if (!stale) setDrawn({ of: asked, shown, problem: "" });
       },
@@ -250,7 +251,7 @@ export function App() {
       return;
     }
     let stale = false;
-    call<Selected>("thing", { target: look.target, id: chosen }).then(
+    call<ThingDetails>("thing", { target: look.target, id: chosen }).then(
       (thing) => {
         if (!stale) setSelected({ thing, problem: "" });
       },

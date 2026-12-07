@@ -15,6 +15,7 @@
 //! Brought across from Gulliver Expert's `legend.rs`, less its colourings and states (DESIGN.md
 //! §14). Nothing here knows a schema: another schema needs another legend, not new code.
 
+use crate::Error;
 use crate::project::Project;
 use crate::views::flat;
 use bench_view::{Graph, Node};
@@ -49,29 +50,34 @@ fn plain(class: &str) -> &str {
 }
 
 impl Legend {
-    /// The project's legend. A project with none is told how to have one.
-    pub fn of(project: &Project) -> Result<Legend, String> {
+    /// Reads the project's legend.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Project`] when the project names no legend, which says how to have one, and when
+    /// the legend cannot be read or has no bands.
+    pub fn of(project: &Project) -> Result<Legend, Error> {
         let Some(file) = &project.legend else {
-            return Err(format!(
+            return Err(Error::Project(format!(
                 "a map needs a legend, and this project names none. Write one, say `legend.yaml`, \
                  beside {}, and add `legend: legend.yaml` to the project file. The guide's topic \
                  `the-map` shows what a legend says.",
                 project.shown(&project.file)
-            ));
+            )));
         };
         let shown = project.shown(file);
         let text = std::fs::read_to_string(file)
-            .map_err(|e| format!("the legend {shown} cannot be read: {e}"))?;
+            .map_err(|e| Error::Project(format!("the legend {shown} cannot be read: {e}")))?;
         let mut legend: Legend = serde_saphyr::from_str(&text).map_err(|e| {
-            format!(
+            Error::Project(format!(
                 "{shown}: {e}\n\nA legend may say: title, name, bands (each with a title and \
                  classes), abreast, links."
-            )
+            ))
         })?;
         if legend.bands.is_empty() {
-            return Err(format!(
+            return Err(Error::Project(format!(
                 "{shown} has no `bands:`, so there is nothing to put on its map"
-            ));
+            )));
         }
         if legend.name.is_empty() {
             legend.name = "name".into();

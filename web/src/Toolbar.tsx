@@ -2,7 +2,7 @@
 // has set about it. Every selector and tick here is drawn from the bench's catalogue (`views`); the
 // page has no list of its own.
 
-import type { Look, Picture, View, Views } from "./bench";
+import type { Catalogue, CatalogueView, Look, Picture } from "./bench";
 
 export function Toolbar({
   catalogue,
@@ -12,7 +12,7 @@ export function Toolbar({
   onLook,
   onGuide,
 }: {
-  catalogue: Views;
+  catalogue: Catalogue;
   look: Look;
   picture: Picture | null;
   /// The name of the thing a view that starts from one is starting from.
@@ -20,7 +20,7 @@ export function Toolbar({
   onLook: (next: Look) => void;
   onGuide: (topic: string) => void;
 }) {
-  const view: View | undefined = catalogue.views.find((v) => v.name === look.view);
+  const view: CatalogueView | undefined = catalogue.views.find((v) => v.name === look.view);
   const set = (name: string, value: string | boolean) =>
     onLook({ ...look, set: { ...look.set, [name]: value } });
   const containers = picture?.containers ?? [];
@@ -63,14 +63,15 @@ export function Toolbar({
         // An asked control's choices come with the picture; what is chosen stays on offer even when
         // the picture has gone.
         const choices = [...c.choices, ...(c.asked ? (picture?.choices[c.name] ?? []) : [])];
-        if (!choices.some(([v]) => v === value)) choices.push([String(value), String(value)]);
+        if (!choices.some((choice) => choice.value === value))
+          choices.push({ value: String(value), title: String(value) });
         return (
           <label key={c.name}>
             {c.title}{" "}
             <select value={String(value)} onChange={(e) => set(c.name, e.target.value)}>
-              {choices.map(([v, title]) => (
-                <option key={v} value={v}>
-                  {title}
+              {choices.map((choice) => (
+                <option key={choice.value} value={choice.value}>
+                  {choice.title}
                 </option>
               ))}
             </select>

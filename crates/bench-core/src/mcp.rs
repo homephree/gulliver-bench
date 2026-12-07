@@ -20,18 +20,18 @@ fn tools() -> Value {
                 let properties: serde_json::Map<String, Value> = command
                     .takes
                     .iter()
-                    .map(|(name, _, about)| {
+                    .map(|argument| {
                         (
-                            name.to_string(),
-                            json!({ "type": "string", "description": about }),
+                            argument.name.to_string(),
+                            json!({ "type": "string", "description": argument.about }),
                         )
                     })
                     .collect();
                 let required: Vec<&str> = command
                     .takes
                     .iter()
-                    .filter(|(_, needed, _)| *needed)
-                    .map(|(name, _, _)| *name)
+                    .filter(|argument| argument.needed)
+                    .map(|argument| argument.name)
                     .collect();
                 json!({
                     "name": command.name,
@@ -71,7 +71,7 @@ pub fn answer(bench: &Bench, person: &str, request: &Value) -> Option<Value> {
             );
             let text = match &said {
                 Ok(value) => serde_json::to_string_pretty(value).unwrap_or_default(),
-                Err(problem) => problem.clone(),
+                Err(problem) => problem.to_string(),
             };
             Ok(json!({ "content": [{ "type": "text", "text": text }], "isError": said.is_err() }))
         }

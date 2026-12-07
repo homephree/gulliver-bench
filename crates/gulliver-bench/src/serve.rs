@@ -8,7 +8,8 @@
 //! | `GET` of anything else | that file of the built page; `/` is its `index.html` |
 //!
 //! A request that is turned away gets the status that says why, and `{"error": "..."}` as its
-//! body. [`Refusal`] lists the reasons.
+//! body. [`Refusal`] lists the reasons, and [`status_of`] gives the status of each kind of error
+//! the bench has.
 //!
 //! The server listens on the loopback address only, and answers only a request whose `Host` names
 //! this machine. Serving people on a network, with sign-in, is the later phase (DESIGN.md §8) and
@@ -22,7 +23,7 @@ use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
-use bench_core::{Bench, commands};
+use bench_core::{Bench, Error};
 use serde_json::{Value, json};
 use std::net::Ipv4Addr;
 use std::path::PathBuf;
@@ -56,16 +57,9 @@ enum Refusal {
     #[error("the arguments are not JSON ({0}). Send a JSON object, or no body at all")]
     NotJson(#[from] serde_json::Error),
 
-    /// There is no command of the name asked for. Holds the bench's own words.
-    #[error("{0}")]
-    NoSuchCommand(String),
-
-    /// The bench would not run the command as asked. Holds the bench's own words.
-    ///
-    /// The bench says why in words alone, so a failure of its own is counted here too. An error
-    /// type in the bench will tell the two apart.
-    #[error("{0}")]
-    Refused(String),
+    /// The bench did not answer the call. Its own error says why, and what kind of failure it is.
+    #[error(transparent)]
+    Bench(#[from] Error),
 
     /// The call did not finish: the task running it was stopped, or panicked.
     #[error("the bench did not finish the call: {0}")]
@@ -77,10 +71,27 @@ impl Refusal {
     fn status(&self) -> StatusCode {
         match self {
             Refusal::NotThisMachine => StatusCode::FORBIDDEN,
-            Refusal::NotJson(_) | Refusal::Refused(_) => StatusCode::BAD_REQUEST,
-            Refusal::NoSuchCommand(_) => StatusCode::NOT_FOUND,
+            Refusal::NotJson(_) => StatusCode::BAD_REQUEST,
+            Refusal::Bench(error) => status_of(error),
             Refusal::Unfinished(_) => StatusCode::INTERNAL_SERVER_ERROR,
         }
+    }
+}
+
+/// Returns the HTTP status that says one of the bench's errors, by its kind.
+///
+/// | The bench's error | Status |
+/// |---|---|
+/// | no such command; what was named is not there | `404 Not Found` |
+/// | the call is wrong in itself | `400 Bad Request` |
+/// | the project's own files stop the call | `409 Conflict` |
+/// | the bench itself failed | `500 Internal Server Error` |
+fn status_of(error: &Error) -> StatusCode {
+    match error {
+        Error::NoSuchCommand { .. } | Error::NotFound(_) => StatusCode::NOT_FOUND,
+        Error::Invalid(_) => StatusCode::BAD_REQUEST,
+        Error::Project(_) => StatusCode::CONFLICT,
+        Error::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
     }
 }
 
@@ -101,12 +112,10 @@ async fn call(
     body: Bytes,
 ) -> Result<Json<Value>, Refusal> {
     let arguments = arguments(&body)?;
-    let command = name.clone();
-    let answer = tokio::task::spawn_blocking(move || {
-        served.bench.call(&served.person, &command, &arguments)
-    })
-    .await?;
-    answer.map(Json).map_err(|said| refused(&name, said))
+    let answer =
+        tokio::task::spawn_blocking(move || served.bench.call(&served.person, &name, &arguments))
+            .await?;
+    Ok(Json(answer?))
 }
 
 /// Reads a call's arguments from a request's body: JSON, or nothing at all for a command that
@@ -116,18 +125,6 @@ fn arguments(body: &[u8]) -> Result<Value, Refusal> {
         return Ok(Value::Null);
     }
     Ok(serde_json::from_slice(body)?)
-}
-
-/// Sorts a call the bench refused: a name that is no command, or a command that would not run.
-fn refused(name: &str, said: String) -> Refusal {
-    if commands::COMMANDS
-        .iter()
-        .any(|command| command.name == name)
-    {
-        Refusal::Refused(said)
-    } else {
-        Refusal::NoSuchCommand(said)
-    }
 }
 
 /// Turns away a request whose `Host` does not name this machine.
@@ -315,13 +312,44 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_command_the_bench_refuses_is_a_bad_request() {
+    async fn a_command_called_wrongly_is_a_bad_request() {
         let answer = ask(request(Method::POST, "/call/contents", "{}")).await;
         assert_eq!(answer.status, StatusCode::BAD_REQUEST);
         assert!(
             answer.error().contains("contents needs `target`"),
             "{}",
             answer.body
+        );
+    }
+
+    #[tokio::test]
+    async fn a_command_asked_about_what_is_not_there_is_not_found() {
+        let nowhere = r#"{"target": "model:@nowhere"}"#;
+        let answer = ask(request(Method::POST, "/call/contents", nowhere)).await;
+        assert_eq!(answer.status, StatusCode::NOT_FOUND);
+        assert!(
+            answer.error().contains("no model named `nowhere`"),
+            "{}",
+            answer.body
+        );
+
+        let nobody = r#"{"target": "model:@corner-clinic", "id": "nobody"}"#;
+        let answer = ask(request(Method::POST, "/call/thing", nobody)).await;
+        assert_eq!(answer.status, StatusCode::NOT_FOUND);
+    }
+
+    #[test]
+    fn each_kind_of_error_the_bench_has_is_said_by_its_own_status() {
+        let said = |error: Error| Refusal::from(error).status();
+        let words = || "why".to_string();
+        let no_command = Error::NoSuchCommand { name: words() };
+        assert_eq!(said(no_command), StatusCode::NOT_FOUND);
+        assert_eq!(said(Error::NotFound(words())), StatusCode::NOT_FOUND);
+        assert_eq!(said(Error::Invalid(words())), StatusCode::BAD_REQUEST);
+        assert_eq!(said(Error::Project(words())), StatusCode::CONFLICT);
+        assert_eq!(
+            said(Error::Internal(words())),
+            StatusCode::INTERNAL_SERVER_ERROR
         );
     }
 
