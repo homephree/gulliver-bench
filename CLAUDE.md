@@ -59,13 +59,20 @@ The repair, in the order proposed to the owner. Each is a step: do not begin one
    a table of names checked by hand and read out of JSON (step 6, with `mcp.rs`, which needs their schema), and
    schema-or-model is still a `schema: bool` passed about though `library::Kind` now exists (step 5).
 4. Break up `draw::svg`: appearance decided first and tested, one function a shape, a builder that always escapes.
+   **Done.** `bench-view/src/draw/look.rs` decides how each shape appears (`BoxLook`, `ContainerLook`, `LinkLook`, each
+   with an `of`) and is tested as plain data; `draw.rs` only writes elements, with the `svg` crate, which escapes every
+   attribute and text. A placed scene's shapes are structs (`PlacedBox`, `PlacedContainer`, `PlacedLink`, each on a
+   `Frame`), and the theme's colours are `Tone::of(number)`. Tests read a picture with `roxmltree`, never by splitting
+   its text. A new colour, dash or width goes in `look.rs` with a test; what the page and the tests read from a
+   picture is listed at the top of `draw.rs`. Left as they were: `place.rs`'s `spread` and `scene` are still long, and
+   a point is still a pair of numbers there.
 5. The views as one list, each view's function beside its catalogue row; enums for layout and direction, and
    `library::Kind` in place of the `schema: bool` flag.
 6. `thing.rs` (the last `#[allow]`), and `clap` for `main.rs`. `mcp.rs` wants the same look as `serve.rs`; with it,
    each command's arguments as a struct that deserialises, so the tools' schemas say what each argument is.
 7. Documentation in rustdoc's shape, with `missing_docs` held by the check. Begun in `bench-view/src/data.rs`.
 
-Still over 100 columns, waiting on steps 4 and 6: the SVG templates in `draw.rs` and the help text in `main.rs`.
+Still over 100 columns, waiting on step 6: the help text in `main.rs`.
 
 ## Working rules
 

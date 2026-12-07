@@ -24,8 +24,7 @@ use crate::kernel::{Kernel, short};
 use crate::legend::Legend;
 use crate::library::{self, Kind, NO_PACKAGE};
 use crate::project::Project;
-use bench_view::draw::TONES;
-use bench_view::{Graph, Link, LinkKind, Node, Options, Placed, Row, Shape};
+use bench_view::{Graph, Link, LinkKind, Node, Options, Placed, Row, Shape, Tone};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -1702,7 +1701,7 @@ pub fn view(project: &Project, kernel: &mut Kernel, arguments: &Value) -> Result
         .key
         .into_iter()
         .map(|(tone, name)| {
-            let (fill, line) = TONES[tone % TONES.len()];
+            let Tone { fill, line } = Tone::of(tone);
             Key { name, fill, line }
         })
         .collect();
@@ -1728,9 +1727,9 @@ fn counted(shapes: &[Shape]) -> (usize, usize) {
     let (mut things, mut links) = (0, 0);
     for shape in shapes {
         match shape {
-            Shape::Box { .. } => things += 1,
-            Shape::Link { .. } => links += 1,
-            Shape::Container { grouping, .. } => things += usize::from(!grouping),
+            Shape::Box(_) => things += 1,
+            Shape::Link(_) => links += 1,
+            Shape::Container(container) => things += usize::from(!container.grouping),
         }
     }
     (things, links)

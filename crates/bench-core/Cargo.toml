@@ -15,3 +15,6 @@ serde_json.workspace = true
 serde-saphyr = "1.1.0"
 ts-rs = "12"
 thiserror.workspace = true
+
+[dev-dependencies]
+roxmltree.workspace = true

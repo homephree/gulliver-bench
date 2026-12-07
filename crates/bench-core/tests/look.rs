@@ -5,6 +5,7 @@
 //! each was put, and what is inside what.
 
 use bench_core::{Bench, Error, views};
+use roxmltree::{Document, Node};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
@@ -46,27 +47,32 @@ impl Placed {
     }
 }
 
-fn attribute<'a>(tag: &'a str, name: &str) -> &'a str {
-    let from = tag
-        .find(&format!(" {name}=\""))
-        .unwrap_or_else(|| panic!("no {name} in {tag}"))
-        + name.len()
-        + 3;
-    &tag[from..from + tag[from..].find('"').unwrap()]
+/// The groups in a picture whose first class is `kind`: `box`, `container` or `link`.
+fn groups<'a>(picture: &'a Document, kind: &str) -> Vec<Node<'a, 'a>> {
+    picture
+        .root_element()
+        .children()
+        .filter(|child| child.has_tag_name("g"))
+        .filter(|group| {
+            let classes = group.attribute("class").unwrap_or_default();
+            classes.split(' ').next() == Some(kind)
+        })
+        .collect()
 }
 
 /// The shapes of one kind in a picture (`box` or `container`), each with the rectangle drawn for
 /// it.
 fn shapes(svg: &str, kind: &str) -> Vec<Placed> {
-    svg.split("<g class=\"")
-        .skip(1)
-        .filter(|group| group.split(['"', ' ']).next() == Some(kind))
+    let picture = Document::parse(svg).unwrap();
+    groups(&picture, kind)
+        .into_iter()
         .map(|group| {
-            let rect = &group[group.find("<rect").unwrap()..];
-            let number = |name: &str| attribute(rect, name).parse::<f64>().unwrap();
+            let rectangle = group.first_element_child().unwrap();
+            assert!(rectangle.has_tag_name("rect"));
+            let number =
+                |name: &str| -> f64 { rectangle.attribute(name).unwrap().parse().unwrap() };
             Placed {
-                id: attribute(&group[..group.find('>').unwrap()], "data-element")
-                    .replace("&amp;", "&"),
+                id: group.attribute("data-element").unwrap().to_string(),
                 x: number("x"),
                 y: number("y"),
                 width: number("width"),
@@ -76,17 +82,27 @@ fn shapes(svg: &str, kind: &str) -> Vec<Placed> {
         .collect()
 }
 
+/// Every link in a picture: what it is from, what it is called, and what it goes to.
 fn links(svg: &str) -> Vec<(String, String, String)> {
-    svg.split("<g class=\"link")
-        .skip(1)
+    let picture = Document::parse(svg).unwrap();
+    groups(&picture, "link")
+        .into_iter()
         .map(|group| {
-            (
-                attribute(group, "data-from").to_string(),
-                attribute(group, "data-name").to_string(),
-                attribute(group, "data-to").to_string(),
-            )
+            let said = |name: &str| group.attribute(name).unwrap().to_string();
+            (said("data-from"), said("data-name"), said("data-to"))
         })
         .collect()
+}
+
+/// The colour of the theme a box was drawn in, as its number.
+fn tone(svg: &str, id: &str) -> String {
+    let picture = Document::parse(svg).unwrap();
+    groups(&picture, "box")
+        .into_iter()
+        .find(|group| group.attribute("data-element") == Some(id))
+        .and_then(|group| group.attribute("data-tone"))
+        .unwrap_or_else(|| panic!("no box for {id} with a tone"))
+        .to_string()
 }
 
 fn short(id: &str) -> &str {
@@ -581,13 +597,7 @@ fn colour_by_file_says_which_file_says_each_thing() {
     // Corner Clinic keeps one file for each package, so every package is one colour: the container
     // takes it.
     let picture = svg(&by_file);
-    let tone = |id: &str| {
-        attribute(
-            &picture[picture.find(&format!("data-element=\"{id}\"")).unwrap() - 30..],
-            "data-tone",
-        )
-        .to_string()
-    };
+    let tone = |id: &str| tone(picture, id);
     let boxes = shapes(picture, "box");
     let id = |name: &str| {
         boxes

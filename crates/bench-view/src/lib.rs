@@ -17,7 +17,11 @@ pub mod place;
 
 pub use compose::Options;
 pub use data::{Graph, Link, LinkKind, Mark, Node, Row};
-pub use place::{ElkRs, LayoutError, Placed, Placer, Shape};
+pub use draw::Tone;
+pub use place::{
+    ElkRs, Frame, LayoutError, LinkLabel, Placed, PlacedBox, PlacedContainer, PlacedLink, Placer,
+    Shape,
+};
 
 /// Runs the whole pipeline, with the placer that is linked in: view data in, a placed scene out.
 ///

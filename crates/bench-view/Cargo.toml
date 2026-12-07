@@ -11,4 +11,8 @@ publish.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 elk-layout = "0.12.2"
+svg = "0.18"
 thiserror.workspace = true
+
+[dev-dependencies]
+roxmltree.workspace = true

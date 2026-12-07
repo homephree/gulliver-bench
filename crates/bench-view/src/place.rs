@@ -33,51 +33,102 @@ impl Placer for ElkRs {
     }
 }
 
+/// A rectangle on the picture: its top left corner and its size.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct Frame {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+impl Frame {
+    /// The middle of the rectangle.
+    fn centre(&self) -> (f64, f64) {
+        (self.x + self.width / 2.0, self.y + self.height / 2.0)
+    }
+}
+
+/// A box with other shapes inside it, placed.
+#[derive(Debug, Clone, Serialize)]
+pub struct PlacedContainer {
+    pub frame: Frame,
+    pub label: String,
+    /// The small line above the label, when it has one.
+    pub kind: Option<String>,
+    /// Which colour of the theme: see [`Tone`](crate::draw::Tone).
+    pub tone: usize,
+    /// The id of what this stands for.
+    pub element: String,
+    /// Only a grouping (a package, a class of elements), not a thing in the model.
+    pub grouping: bool,
+    pub mark: Option<Mark>,
+}
+
+/// A box with nothing drawn inside it but its own rows, placed.
+#[derive(Debug, Clone, Serialize)]
+pub struct PlacedBox {
+    pub frame: Frame,
+    pub label: String,
+    /// The small line above the label, when it has one.
+    pub kind: Option<String>,
+    /// Which colour of the theme: see [`Tone`](crate::draw::Tone).
+    pub tone: usize,
+    /// The id of what this stands for.
+    pub element: String,
+    /// The lines of its compartment, as they are written. Empty when rows are not drawn.
+    pub rows: Vec<String>,
+    /// How many boxes it stands for, when it is a container that was shut.
+    pub holds: Option<usize>,
+    pub mark: Option<Mark>,
+    /// Drawn pale: there, but not the point.
+    pub faded: bool,
+}
+
+/// A link between two shapes, with its route.
+#[derive(Debug, Clone, Serialize)]
+pub struct PlacedLink {
+    /// The points the line goes through, from its start to its arrowhead.
+    pub points: Vec<(f64, f64)>,
+    pub kind: LinkKind,
+    /// The id of the shape it leaves.
+    pub from: String,
+    /// The id of the shape it arrives at.
+    pub to: String,
+    /// What the link is called, whether or not that is written on it.
+    pub name: Option<String>,
+    /// The name as it is written on the link, when it is.
+    pub label: Option<LinkLabel>,
+    pub mark: Option<Mark>,
+}
+
+/// A link's name, where it is written.
+#[derive(Debug, Clone, Serialize)]
+pub struct LinkLabel {
+    /// The left of the space the placer kept for it.
+    pub x: f64,
+    /// The top of that space.
+    pub y: f64,
+    pub text: String,
+}
+
+/// One thing in a placed scene.
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "shape", rename_all = "lowercase")]
 pub enum Shape {
-    Container {
-        x: f64,
-        y: f64,
-        width: f64,
-        height: f64,
-        label: String,
-        kind: Option<String>,
-        tone: usize,
-        element: String,
-        grouping: bool,
-        mark: Option<Mark>,
-    },
-    Box {
-        x: f64,
-        y: f64,
-        width: f64,
-        height: f64,
-        label: String,
-        kind: Option<String>,
-        tone: usize,
-        element: String,
-        rows: Vec<String>,
-        holds: Option<usize>,
-        mark: Option<Mark>,
-        faded: bool,
-    },
-    Link {
-        points: Vec<(f64, f64)>,
-        kind: LinkKind,
-        from: String,
-        to: String,
-        name: Option<String>,
-        label: Option<(f64, f64, String)>,
-        mark: Option<Mark>,
-    },
+    Container(PlacedContainer),
+    Box(PlacedBox),
+    Link(PlacedLink),
 }
 
+/// A view with a place for everything in it: what [`draw::svg`](crate::draw::svg) draws.
 #[derive(Debug, Clone, Serialize)]
 pub struct Placed {
     pub title: String,
     pub width: f64,
     pub height: f64,
+    /// Containers first (outermost first), then links, then boxes: the order they are drawn in, so
+    /// that what is in front is drawn last.
     pub shapes: Vec<Shape>,
 }
 
@@ -85,15 +136,8 @@ fn number(value: &Value, key: &str) -> f64 {
     value.get(key).and_then(Value::as_f64).unwrap_or(0.0)
 }
 
-struct Box4 {
-    x: f64,
-    y: f64,
-    width: f64,
-    height: f64,
-}
-
 /// Every node's absolute box, by id. ELK gives a child's position inside its parent.
-fn boxes(node: &Value, dx: f64, dy: f64, out: &mut HashMap<String, Box4>) {
+fn boxes(node: &Value, dx: f64, dy: f64, out: &mut HashMap<String, Frame>) {
     for child in node
         .get("children")
         .and_then(Value::as_array)
@@ -104,7 +148,7 @@ fn boxes(node: &Value, dx: f64, dy: f64, out: &mut HashMap<String, Box4>) {
         if let Some(id) = child.get("id").and_then(Value::as_str) {
             out.insert(
                 id.to_string(),
-                Box4 {
+                Frame {
                     x,
                     y,
                     width: number(child, "width"),
@@ -120,7 +164,7 @@ type Route = (Vec<(f64, f64)>, Option<(f64, f64)>);
 
 /// Every edge's route and its label's place, by id, in absolute coordinates. An edge's points are
 /// given inside its `container`.
-fn routes(node: &Value, at: &HashMap<String, Box4>, out: &mut HashMap<String, Route>) {
+fn routes(node: &Value, at: &HashMap<String, Frame>, out: &mut HashMap<String, Route>) {
     for edge in node
         .get("edges")
         .and_then(Value::as_array)
@@ -178,23 +222,22 @@ fn routes(node: &Value, at: &HashMap<String, Box4>, out: &mut HashMap<String, Ro
 
 fn shapes(
     node: &Node,
-    at: &HashMap<String, Box4>,
+    at: &HashMap<String, Frame>,
     options: &Options,
     containers: &mut Vec<Shape>,
     leaves: &mut Vec<Shape>,
 ) {
-    let Some(b) = at.get(&node.id) else { return };
+    let Some(frame) = at.get(&node.id) else {
+        return;
+    };
     if node.children.is_empty() {
         let rows = if options.rows && node.holds.is_none() {
             node.rows.iter().map(compose::row_text).collect()
         } else {
             Vec::new()
         };
-        leaves.push(Shape::Box {
-            x: b.x,
-            y: b.y,
-            width: b.width,
-            height: b.height,
+        leaves.push(Shape::Box(PlacedBox {
+            frame: *frame,
             label: node.label.clone(),
             kind: node.kind.clone(),
             tone: node.tone,
@@ -203,20 +246,17 @@ fn shapes(
             holds: node.holds,
             mark: node.mark,
             faded: node.faded,
-        });
+        }));
     } else {
-        containers.push(Shape::Container {
-            x: b.x,
-            y: b.y,
-            width: b.width,
-            height: b.height,
+        containers.push(Shape::Container(PlacedContainer {
+            frame: *frame,
             label: node.label.clone(),
             kind: node.kind.clone(),
             tone: node.tone,
             element: node.id.clone(),
             grouping: node.grouping,
             mark: node.mark,
-        });
+        }));
         for child in &node.children {
             shapes(child, at, options, containers, leaves);
         }
@@ -224,8 +264,8 @@ fn shapes(
 }
 
 /// Where the line from a box's middle towards `to` leaves the box.
-fn edge_of(b: &Box4, to: (f64, f64)) -> (f64, f64) {
-    let (cx, cy) = (b.x + b.width / 2.0, b.y + b.height / 2.0);
+fn edge_of(b: &Frame, to: (f64, f64)) -> (f64, f64) {
+    let (cx, cy) = b.centre();
     let (dx, dy) = (to.0 - cx, to.1 - cy);
     if dx == 0.0 && dy == 0.0 {
         return (cx, cy);
@@ -392,8 +432,8 @@ pub fn scene(placed: &Value, graph: &Graph, options: &Options) -> Placed {
             // edge of the other, named halfway.
             _ => match (at.get(&link.from), at.get(&link.to)) {
                 (Some(a), Some(b)) => {
-                    let start = edge_of(a, (b.x + b.width / 2.0, b.y + b.height / 2.0));
-                    let end = edge_of(b, (a.x + a.width / 2.0, a.y + a.height / 2.0));
+                    let start = edge_of(a, b.centre());
+                    let end = edge_of(b, a.centre());
                     (
                         vec![start, end],
                         Some(((start.0 + end.0) / 2.0, (start.1 + end.1) / 2.0)),
@@ -407,10 +447,14 @@ pub fn scene(placed: &Value, graph: &Graph, options: &Options) -> Placed {
             label,
             options.labels && !compose::from_port(link, options),
         ) {
-            (Some(text), Some((x, y)), true) => Some((x, y, text.clone())),
+            (Some(text), Some((x, y)), true) => Some(LinkLabel {
+                x,
+                y,
+                text: text.clone(),
+            }),
             _ => None,
         };
-        out.push(Shape::Link {
+        out.push(Shape::Link(PlacedLink {
             points,
             kind: link.kind,
             from: link.from.clone(),
@@ -418,7 +462,7 @@ pub fn scene(placed: &Value, graph: &Graph, options: &Options) -> Placed {
             name: link.label.clone(),
             label,
             mark: link.mark,
-        });
+        }));
     }
     out.extend(leaves);
     Placed {
@@ -511,7 +555,7 @@ mod tests {
 
     #[test]
     fn a_straight_link_leaves_from_the_edge_of_its_box() {
-        let b = Box4 {
+        let b = Frame {
             x: 0.0,
             y: 0.0,
             width: 100.0,
