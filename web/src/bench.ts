@@ -1,14 +1,16 @@
 // The bridge to the bench, and the shapes of what it answers. The page holds no rules of its own:
 // every fact it shows came from a command of the bench (DESIGN.md §8, rule 3).
 
+import type { Command } from "./answers";
+
 const tauri = () => (window as any).__TAURI__;
 /// Whether the page is in the program's own window, where a project can be chosen from the
 /// computer's files.
 export const inWindow = () => !!tauri();
 
-/// Any row of the bench's command table: Tauri's bridge in the window, HTTP under `gulliver-bench
-/// serve`.
-export async function call<T = unknown>(name: string, args: object = {}): Promise<T> {
+/// Any command of the bench: Tauri's bridge in the window, HTTP under `gulliver-bench serve`. The
+/// names there are come from the bench, as the type `Command`.
+export async function call<T = unknown>(name: Command, args: object = {}): Promise<T> {
   if (tauri()) return tauri().core.invoke("call_command", { name, arguments: args });
   const response = await fetch("/call/" + name, {
     method: "POST",

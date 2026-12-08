@@ -1,7 +1,7 @@
 //! Gulliver Bench's core (DESIGN.md §8). Everything that knows anything is here: the project file,
 //! the library read through Gulliver, the views and what a selected thing says, the one table of
 //! commands, the guide, and the agent's face. The window, the command line and the agent all reach
-//! it the same way: `Bench::call`, with who is asking, a command's name and its arguments.
+//! it the same way: `Bench::call`, with who is asking, a [`Command`] and its arguments.
 
 pub mod commands;
 mod error;
@@ -14,6 +14,7 @@ pub mod project;
 pub mod thing;
 pub mod views;
 
+pub use commands::Command;
 pub use error::Error;
 use serde_json::Value;
 use std::path::Path;
@@ -22,7 +23,7 @@ use std::sync::mpsc;
 /// One call waiting for its answer.
 struct Job {
     person: String,
-    name: String,
+    command: Command,
     arguments: Value,
     answer: mpsc::Sender<Result<Value, Error>>,
 }
@@ -63,7 +64,7 @@ impl Bench {
                     let _ = job.answer.send(commands::call(
                         &mut desk,
                         &job.person,
-                        &job.name,
+                        job.command,
                         &job.arguments,
                     ));
                 }
@@ -74,17 +75,20 @@ impl Bench {
         Ok(Bench { jobs })
     }
 
-    /// Runs any row of the command table for one person, and gives its answer as JSON.
+    /// Runs a command for one person, and gives its answer as JSON.
+    ///
+    /// A way in that is handed the command's name as text reads it first, with
+    /// `name.parse::<Command>()`, which fails with [`Error::NoSuchCommand`].
     ///
     /// # Errors
     ///
     /// As [`commands::call`], and [`Error::Internal`] when the bench's thread has stopped.
-    pub fn call(&self, person: &str, name: &str, arguments: &Value) -> Result<Value, Error> {
+    pub fn call(&self, person: &str, command: Command, arguments: &Value) -> Result<Value, Error> {
         let (answer, said) = mpsc::channel();
         self.jobs
             .send(Job {
                 person: person.to_string(),
-                name: name.to_string(),
+                command,
                 arguments: arguments.clone(),
                 answer,
             })

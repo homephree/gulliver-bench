@@ -124,6 +124,11 @@ fn a_wrong_call_fails_and_says_how() {
         !ok && out.is_empty() && problem.starts_with("contents needs `target`."),
         "{problem}"
     );
+    let (ok, out, problem) = call(&["nonsense"]);
+    assert!(
+        !ok && out.is_empty() && problem.starts_with("there is no command named nonsense."),
+        "{problem}"
+    );
     let (ok, _, problem) = call(&["contents", "model:@corner-clinic"]);
     assert!(
         !ok && problem.contains("the arguments are not JSON"),

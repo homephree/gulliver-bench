@@ -4,7 +4,7 @@
 //! A picture is tested as what it is, the SVG the bench answers with: which boxes are in it, where
 //! each was put, and what is inside what.
 
-use bench_core::{Bench, Error, views};
+use bench_core::{Bench, Command, Error, views};
 use roxmltree::{Document, Node};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
@@ -111,7 +111,7 @@ fn short(id: &str) -> &str {
 
 fn view(bench: &Bench, arguments: Value) -> Value {
     bench
-        .call(PERSON, "view", &arguments)
+        .call(PERSON, Command::View, &arguments)
         .unwrap_or_else(|problem| panic!("{arguments}: {problem}"))
 }
 
@@ -165,7 +165,7 @@ fn sound(answer: &Value) {
 /// The views a target's catalogue lists, with the thing each needs to start from.
 fn every_view(bench: &Bench, target: &str, focus: &str) -> Vec<(String, Value)> {
     let catalogue = bench
-        .call(PERSON, "views", &json!({ "target": target }))
+        .call(PERSON, Command::Views, &json!({ "target": target }))
         .unwrap();
     catalogue["views"]
         .as_array()
@@ -363,7 +363,7 @@ fn every_view_of_a_schema_is_drawn() {
 fn by_package_every_thing_is_drawn_inside_its_package() {
     let bench = bench();
     let contents = bench
-        .call(PERSON, "contents", &json!({ "target": MODEL }))
+        .call(PERSON, Command::Contents, &json!({ "target": MODEL }))
         .unwrap();
     let flow = view(
         &bench,
@@ -417,7 +417,7 @@ fn by_package_every_thing_is_drawn_inside_its_package() {
         .is_empty()
     );
     let by_class = json!({ "target": SCHEMA, "group": "class" });
-    let refused = bench.call(PERSON, "view", &by_class).unwrap_err();
+    let refused = bench.call(PERSON, Command::View, &by_class).unwrap_err();
     assert!(
         matches!(&refused, Error::Invalid(why) if why.contains("cannot be grouped by class")),
         "{refused:?}"
@@ -495,7 +495,11 @@ fn a_project_with_no_legend_is_told_how_to_have_a_map() {
     std::fs::write(project.join("bench.yaml"), "title: No legend\n").unwrap();
     let bench = Bench::open(&project).unwrap();
     let problem = bench
-        .call(PERSON, "view", &json!({ "target": MODEL, "view": "map" }))
+        .call(
+            PERSON,
+            Command::View,
+            &json!({ "target": MODEL, "view": "map" }),
+        )
         .unwrap_err();
     // The call is sound; it is the project that has no legend.
     assert!(
@@ -635,7 +639,7 @@ fn the_same_ask_gives_the_same_picture() {
 #[test]
 fn a_view_asked_for_wrongly_is_told_how() {
     let bench = bench();
-    let wrong = |arguments: Value| bench.call(PERSON, "view", &arguments).unwrap_err();
+    let wrong = |arguments: Value| bench.call(PERSON, Command::View, &arguments).unwrap_err();
     // Asked in a way that could never work: the error says what a view takes.
     let focus = json!({ "target": MODEL, "view": "neighbourhood" });
     let layout = json!({ "target": MODEL, "view": "flow", "layout": "sideways" });
@@ -689,7 +693,7 @@ fn a_selected_element_says_what_it_is_its_properties_and_its_links() {
     let thing = bench
         .call(
             PERSON,
-            "thing",
+            Command::Thing,
             &json!({ "target": MODEL, "id": "svc-day-surgery" }),
         )
         .unwrap();
@@ -781,7 +785,7 @@ fn a_selected_element_says_what_it_is_its_properties_and_its_links() {
     let need = bench
         .call(
             PERSON,
-            "thing",
+            Command::Thing,
             &json!({ "target": MODEL, "id": "An appointment outside working hours" }),
         )
         .unwrap();
@@ -818,7 +822,7 @@ fn a_selected_element_says_what_it_is_its_properties_and_its_links() {
         "id": "Anyone registered can be seen within a week without missing work",
     });
     assert_eq!(
-        bench.call(PERSON, "thing", &by_name).unwrap()["short"],
+        bench.call(PERSON, Command::Thing, &by_name).unwrap()["short"],
         "obj-seen-within-a-week"
     );
     // A thing is found by its id in full, the last part of its id, or its name; one that is not
@@ -826,13 +830,13 @@ fn a_selected_element_says_what_it_is_its_properties_and_its_links() {
     let by_id = bench
         .call(
             PERSON,
-            "thing",
+            Command::Thing,
             &json!({ "target": MODEL, "id": thing["id"] }),
         )
         .unwrap();
     assert_eq!(by_id, thing);
     let nobody = json!({ "target": MODEL, "id": "nobody" });
-    let missing = bench.call(PERSON, "thing", &nobody).unwrap_err();
+    let missing = bench.call(PERSON, Command::Thing, &nobody).unwrap_err();
     assert!(
         matches!(&missing, Error::NotFound(why) if why.contains("`contents` lists what is")),
         "{missing:?}"
@@ -845,7 +849,7 @@ fn a_selected_class_says_its_own_properties_and_those_it_inherits() {
     let class = bench
         .call(
             PERSON,
-            "thing",
+            Command::Thing,
             &json!({ "target": SCHEMA, "id": "Service" }),
         )
         .unwrap();
@@ -916,7 +920,7 @@ fn a_selected_class_says_its_own_properties_and_those_it_inherits() {
     let element = bench
         .call(
             PERSON,
-            "thing",
+            Command::Thing,
             &json!({ "target": SCHEMA, "id": "Element" }),
         )
         .unwrap();
@@ -958,7 +962,7 @@ fn the_page_holds_no_list_of_views_or_of_what_can_be_set() {
     // What it draws instead: the catalogue, where every control says its choices and where it
     // starts.
     let catalogue = bench()
-        .call(PERSON, "views", &json!({ "target": MODEL }))
+        .call(PERSON, Command::Views, &json!({ "target": MODEL }))
         .unwrap();
     for listed in catalogue["views"].as_array().unwrap() {
         assert!(

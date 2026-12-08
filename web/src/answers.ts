@@ -100,10 +100,16 @@ export type Choice = {
 };
 
 /**
- * One row of the table: a command, what it is for and what it takes. `commands` answers every row.
+ * A command of the bench. Its name, in a call and in an answer alike, is this in lower case.
  */
-export type Command = {
-  name: string;
+export type Command =
+  "project" | "library" | "contents" | "views" | "view" | "thing" | "stamp" | "guide" | "commands";
+
+/**
+ * One row of the table, as `commands` answers it: a command, what it is for and what it takes.
+ */
+export type CommandSummary = {
+  name: Command;
   /**
    * What the command is for, as a sentence.
    */

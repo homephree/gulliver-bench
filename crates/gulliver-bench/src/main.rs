@@ -7,7 +7,7 @@
 
 mod serve;
 
-use bench_core::{Bench, Error, commands, project};
+use bench_core::{Bench, Command, Error, commands, project};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -108,8 +108,9 @@ fn call(args: &[String]) -> Outcome {
         })?,
         None => Value::Null,
     };
+    let command: Command = name.parse()?;
     let bench = Bench::open(&named(args, false)?)?;
-    let answer = bench.call(&who(args)?, name, &arguments)?;
+    let answer = bench.call(&who(args)?, command, &arguments)?;
     println!("{}", serde_json::to_string_pretty(&answer)?);
     Ok(())
 }
@@ -150,7 +151,7 @@ fn render(args: &[String]) -> Outcome {
         arguments["view"] = Value::from(*view);
     }
     let bench = Bench::open(&named(args, false)?)?;
-    let answer = bench.call(&who(args)?, "view", &arguments)?;
+    let answer = bench.call(&who(args)?, Command::View, &arguments)?;
     let Some(svg) = answer["svg"].as_str() else {
         let wrong = format!(
             "{} is a grid, not a picture, and has no SVG. `gulliver-bench call view` answers it as \
@@ -197,7 +198,7 @@ struct Window {
     person: String,
 }
 
-/// Any row of the bench's command table, for the person at the window.
+/// Any command of the bench, for the person at the window. The page names it as text.
 #[tauri::command(async)]
 fn call_command(
     window: tauri::State<Window>,
@@ -212,13 +213,14 @@ fn call_command(
     let Some(bench) = bench else {
         return Err("no project is open".into());
     };
+    let command: Command = name.parse().map_err(|error: Error| error.to_string())?;
     let started = std::time::Instant::now();
-    let answer = bench.call(&window.person, &name, &arguments);
+    let answer = bench.call(&window.person, command, &arguments);
     // What the window asked for, on standard error: a way to see it working from where it was
-    // started.
-    if name != "stamp" {
+    // started. The page asks for the stamp every few seconds, which would fill the log.
+    if command != Command::Stamp {
         eprintln!(
-            "{name}: {} in {:.0?}",
+            "{command}: {} in {:.0?}",
             if answer.is_ok() {
                 "answered"
             } else {

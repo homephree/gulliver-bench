@@ -23,7 +23,7 @@ use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
-use bench_core::{Bench, Error};
+use bench_core::{Bench, Command, Error};
 use serde_json::{Value, json};
 use std::net::Ipv4Addr;
 use std::path::PathBuf;
@@ -102,7 +102,7 @@ impl IntoResponse for Refusal {
     }
 }
 
-/// Runs one command of the bench's table, for the person the server answers for.
+/// Runs the command a request names, for the person the server answers for.
 ///
 /// The bench answers on a thread of its own and a call waits for it, so the wait is kept off the
 /// threads that serve requests.
@@ -111,9 +111,10 @@ async fn call(
     Path(name): Path<String>,
     body: Bytes,
 ) -> Result<Json<Value>, Refusal> {
+    let command: Command = name.parse()?;
     let arguments = arguments(&body)?;
     let answer =
-        tokio::task::spawn_blocking(move || served.bench.call(&served.person, &name, &arguments))
+        tokio::task::spawn_blocking(move || served.bench.call(&served.person, command, &arguments))
             .await?;
     Ok(Json(answer?))
 }

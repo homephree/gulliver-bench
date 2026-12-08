@@ -2,7 +2,7 @@
 //! commands reached the same way by every front end, and the rule that the bench writes in two
 //! places only.
 
-use bench_core::{Bench, Error, commands, guide, mcp};
+use bench_core::{Bench, Command, Error, guide, mcp};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -60,27 +60,25 @@ fn files(root: &Path) -> BTreeMap<String, Vec<u8>> {
 }
 
 /// Arguments that make each command do its work, so a test can run the whole table.
-fn example(command: &str) -> Vec<Value> {
+fn example(command: Command) -> Vec<Value> {
     match command {
-        "contents" => vec![
+        Command::Contents | Command::Views => vec![
             json!({ "target": "model:@corner-clinic" }),
             json!({ "target": "schema:@phase" }),
         ],
-        "views" => vec![
-            json!({ "target": "model:@corner-clinic" }),
-            json!({ "target": "schema:@phase" }),
-        ],
-        "view" => vec![
+        Command::View => vec![
             json!({ "target": "model:@corner-clinic" }),
             json!({ "target": "model:@corner-clinic", "view": "map" }),
             json!({ "target": "schema:@phase", "view": "matrix" }),
         ],
-        "thing" => vec![
+        Command::Thing => vec![
             json!({ "target": "model:@corner-clinic", "id": "svc-day-surgery" }),
             json!({ "target": "schema:@phase", "id": "Service" }),
         ],
-        "guide" => vec![Value::Null, json!({ "topic": "where-files-go" })],
-        _ => vec![Value::Null],
+        Command::Guide => vec![Value::Null, json!({ "topic": "where-files-go" })],
+        Command::Project | Command::Library | Command::Stamp | Command::Commands => {
+            vec![Value::Null]
+        }
     }
 }
 
@@ -89,11 +87,11 @@ fn the_bench_writes_in_two_places_only() {
     let project = copy("two-places");
     let before = files(&project);
     let bench = Bench::open(&project).unwrap();
-    for command in commands::COMMANDS {
-        for arguments in example(command.name) {
+    for &command in Command::ALL {
+        for arguments in example(command) {
             bench
-                .call(PERSON, command.name, &arguments)
-                .unwrap_or_else(|problem| panic!("{}: {problem}", command.name));
+                .call(PERSON, command, &arguments)
+                .unwrap_or_else(|problem| panic!("{command}: {problem}"));
         }
     }
     let after = files(&project);
@@ -114,7 +112,7 @@ fn the_bench_writes_in_two_places_only() {
 #[test]
 fn a_project_file_says_what_the_project_is_and_where_things_are() {
     let bench = Bench::open(&demo().join("bench.yaml")).unwrap();
-    let project = bench.call(PERSON, "project", &Value::Null).unwrap();
+    let project = bench.call(PERSON, Command::Project, &Value::Null).unwrap();
     assert_eq!(project["title"], "Corner Clinic");
     assert_eq!(project["person"], PERSON);
     assert_eq!(project["variant"], "common");
@@ -139,7 +137,7 @@ fn a_project_file_says_what_the_project_is_and_where_things_are() {
     assert_eq!(
         Bench::open(&demo())
             .unwrap()
-            .call(PERSON, "project", &Value::Null)
+            .call(PERSON, Command::Project, &Value::Null)
             .unwrap()["title"],
         "Corner Clinic"
     );
@@ -181,7 +179,7 @@ fn a_project_file_that_is_wrong_says_how() {
 #[test]
 fn the_library_lists_every_schema_and_model_with_its_files() {
     let bench = Bench::open(&demo()).unwrap();
-    let library = bench.call(PERSON, "library", &Value::Null).unwrap();
+    let library = bench.call(PERSON, Command::Library, &Value::Null).unwrap();
     let ids: Vec<(&str, usize)> = library["ids"]
         .as_array()
         .unwrap()
@@ -208,7 +206,7 @@ fn a_model_and_a_schema_are_listed_by_package() {
     let bench = Bench::open(&demo()).unwrap();
     let packages = |target: &str| -> Vec<(String, usize)> {
         let contents = bench
-            .call(PERSON, "contents", &json!({ "target": target }))
+            .call(PERSON, Command::Contents, &json!({ "target": target }))
             .unwrap();
         contents["packages"]
             .as_array()
@@ -256,7 +254,7 @@ fn a_model_and_a_schema_are_listed_by_package() {
     let contents = bench
         .call(
             PERSON,
-            "contents",
+            Command::Contents,
             &json!({ "target": "model:@corner-clinic" }),
         )
         .unwrap();
@@ -285,7 +283,7 @@ fn a_file_that_cannot_be_read_is_left_out_and_the_library_says_so() {
     )
     .unwrap();
     let bench = Bench::open(&project).unwrap();
-    let library = bench.call(PERSON, "library", &Value::Null).unwrap();
+    let library = bench.call(PERSON, Command::Library, &Value::Null).unwrap();
     let skipped = library["skipped"][0].as_str().unwrap();
     assert!(
         skipped.contains("control.model.yaml") && skipped.contains("line 4"),
@@ -296,7 +294,7 @@ fn a_file_that_cannot_be_read_is_left_out_and_the_library_says_so() {
         bench
             .call(
                 PERSON,
-                "contents",
+                Command::Contents,
                 &json!({ "target": "model:@corner-clinic" })
             )
             .unwrap()["count"],
@@ -308,28 +306,47 @@ fn a_file_that_cannot_be_read_is_left_out_and_the_library_says_so() {
 #[test]
 fn a_call_without_what_it_needs_is_told_how() {
     let bench = Bench::open(&demo()).unwrap();
-    let wrong = |name: &str, arguments: Value| bench.call(PERSON, name, &arguments).unwrap_err();
+    let wrong =
+        |command: Command, arguments: Value| bench.call(PERSON, command, &arguments).unwrap_err();
     // What is wrong comes first, then how the command is used.
-    let missing = wrong("contents", Value::Null);
+    let missing = wrong(Command::Contents, Value::Null);
     assert!(
         matches!(&missing, Error::Invalid(why)
             if why.starts_with("contents needs `target`.")
                 && why.contains("gulliver-bench call contents '{\"target\": \"…\"}'")),
         "{missing:?}"
     );
-    let not_a_target = wrong("contents", json!({ "target": "corner-clinic" }));
+    let not_a_target = wrong(Command::Contents, json!({ "target": "corner-clinic" }));
     assert!(
         matches!(&not_a_target, Error::Invalid(why) if why.contains("is not a target")),
         "{not_a_target:?}"
     );
-    let stray = wrong("library", json!({ "variant": "x" }));
+    let stray = wrong(Command::Library, json!({ "variant": "x" }));
     assert!(
         matches!(&stray, Error::Invalid(why)
             if why.starts_with("`variant` is not an argument of library.")),
         "{stray:?}"
     );
+}
+
+#[test]
+fn a_command_is_named_in_lower_case_and_any_other_name_is_refused() {
+    for &command in Command::ALL {
+        let name = command.to_string();
+        assert_eq!(name, name.to_lowercase());
+        assert_eq!(
+            name.parse(),
+            Ok(command),
+            "{name} is read back as it is written"
+        );
+        assert_eq!(
+            json!(command),
+            json!(name),
+            "and is written so in an answer"
+        );
+    }
     // A name that is no command is its own kind of error, and lists the commands there are.
-    let no_command = wrong("nonsense", Value::Null);
+    let no_command = "nonsense".parse::<Command>().unwrap_err();
     assert_eq!(
         no_command,
         Error::NoSuchCommand {
@@ -337,13 +354,17 @@ fn a_call_without_what_it_needs_is_told_how() {
         }
     );
     assert!(no_command.to_string().contains("contents"), "{no_command}");
+    assert!(
+        "Contents".parse::<Command>().is_err(),
+        "a name is as it is written, to the letter"
+    );
 }
 
 #[test]
 fn the_person_is_an_argument_and_must_be_a_name() {
     let bench = Bench::open(&demo()).unwrap();
     assert_eq!(
-        bench.call("ann", "project", &Value::Null).unwrap()["places"]
+        bench.call("ann", Command::Project, &Value::Null).unwrap()["places"]
             .as_array()
             .unwrap()
             .last()
@@ -351,7 +372,9 @@ fn the_person_is_an_argument_and_must_be_a_name() {
         "changes/ann"
     );
     for name in ["", "../ann", "a/b", ".hidden", "ann smith"] {
-        let refused = bench.call(name, "project", &Value::Null).unwrap_err();
+        let refused = bench
+            .call(name, Command::Project, &Value::Null)
+            .unwrap_err();
         assert!(
             matches!(&refused, Error::Invalid(why) if why.contains("cannot be a person's name")),
             "{name}: {refused:?}"
@@ -367,14 +390,14 @@ fn the_library_follows_the_files() {
         bench
             .call(
                 PERSON,
-                "contents",
+                Command::Contents,
                 &json!({ "target": "model:@corner-clinic" }),
             )
             .unwrap()["count"]
             .as_u64()
             .unwrap()
     };
-    let stamp = || bench.call(PERSON, "stamp", &Value::Null).unwrap()["stamp"].clone();
+    let stamp = || bench.call(PERSON, Command::Stamp, &Value::Null).unwrap()["stamp"].clone();
     let (before, was) = (count(), stamp());
     assert_eq!(stamp(), was, "nothing changed, so the stamp is the same");
     let file = project.join("models/control.model.yaml");
@@ -389,21 +412,20 @@ fn the_library_follows_the_files() {
 #[test]
 fn every_command_says_what_it_is_for_and_the_guide_names_it() {
     let guide: String = guide::TOPICS.iter().map(|(_, text)| *text).collect();
-    for command in commands::COMMANDS {
-        assert!(command.about.ends_with('.'), "{}", command.name);
+    for command in Command::ALL {
+        assert!(command.about().ends_with('.'), "{command}");
         assert!(
-            guide.contains(&format!("`{}`", command.name)),
-            "the guide does not mention the command `{}`",
-            command.name
+            guide.contains(&format!("`{command}`")),
+            "the guide does not mention the command `{command}`"
         );
-        let mut names: Vec<&str> = command.takes.iter().map(|argument| argument.name).collect();
+        let takes = command.takes();
+        let mut names: Vec<&str> = takes.iter().map(|argument| argument.name).collect();
         names.sort_unstable();
         names.dedup();
         assert_eq!(
             names.len(),
-            command.takes.len(),
-            "{} names an argument twice",
-            command.name
+            takes.len(),
+            "{command} names an argument twice"
         );
     }
 }
@@ -416,7 +438,7 @@ fn the_guide_lists_its_topics_and_a_project_may_add_its_own() {
                  # Our rules\n\nIds begin with what the thing is.\n";
     std::fs::write(project.join("guide/our-rules.md"), rules).unwrap();
     let bench = Bench::open(&project).unwrap();
-    let topics = bench.call(PERSON, "guide", &Value::Null).unwrap();
+    let topics = bench.call(PERSON, Command::Guide, &Value::Null).unwrap();
     let names: Vec<&str> = topics["topics"]
         .as_array()
         .unwrap()
@@ -446,7 +468,7 @@ fn the_guide_lists_its_topics_and_a_project_may_add_its_own() {
                 && !t["about"].as_str().unwrap().is_empty())
     );
     let ours = bench
-        .call(PERSON, "guide", &json!({ "topic": "our-rules" }))
+        .call(PERSON, Command::Guide, &json!({ "topic": "our-rules" }))
         .unwrap();
     assert_eq!(
         (ours["title"].as_str(), ours["projects"].as_bool()),
@@ -454,7 +476,7 @@ fn the_guide_lists_its_topics_and_a_project_may_add_its_own() {
     );
     assert!(ours["body"].as_str().unwrap().contains("Ids begin with"));
     let missing = bench
-        .call(PERSON, "guide", &json!({ "topic": "nothing" }))
+        .call(PERSON, Command::Guide, &json!({ "topic": "nothing" }))
         .unwrap_err();
     assert!(
         matches!(&missing, Error::NotFound(why) if why.contains("what-this-is")),
@@ -485,13 +507,8 @@ fn an_agent_is_offered_the_same_table_and_gets_the_same_answers() {
         .iter()
         .map(|t| t["name"].as_str().unwrap())
         .collect();
-    assert_eq!(
-        offered,
-        commands::COMMANDS
-            .iter()
-            .map(|c| c.name)
-            .collect::<Vec<_>>()
-    );
+    let commands: Vec<String> = Command::ALL.iter().map(Command::to_string).collect();
+    assert_eq!(offered, commands);
     assert_eq!(
         tools["result"]["tools"][2]["inputSchema"]["required"],
         json!(["target"])
@@ -508,7 +525,10 @@ fn an_agent_is_offered_the_same_table_and_gets_the_same_answers() {
     assert_eq!(said["result"]["isError"], false);
     let text: Value =
         serde_json::from_str(said["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
-    assert_eq!(text, bench.call(PERSON, "contents", &arguments).unwrap());
+    assert_eq!(
+        text,
+        bench.call(PERSON, Command::Contents, &arguments).unwrap()
+    );
     let refused = ask(json!({
         "jsonrpc": "2.0",
         "id": 4,
@@ -517,6 +537,16 @@ fn an_agent_is_offered_the_same_table_and_gets_the_same_answers() {
     }))
     .unwrap();
     assert_eq!(refused["result"]["isError"], true);
+    let no_tool = ask(json!({
+        "jsonrpc": "2.0",
+        "id": 6,
+        "method": "tools/call",
+        "params": { "name": "nonsense" },
+    }))
+    .unwrap();
+    assert_eq!(no_tool["result"]["isError"], true);
+    let why = no_tool["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(why.contains("no command named nonsense"), "{why}");
     let unknown = ask(json!({ "jsonrpc": "2.0", "id": 5, "method": "resources/list" })).unwrap();
     assert_eq!(unknown["error"]["code"], -32601);
 }

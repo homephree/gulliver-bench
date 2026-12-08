@@ -28,6 +28,6 @@ fn main() -> Result<(), ExportError> {
     commands::Stamp::export_all(&config)?;
     guide::Topics::export_all(&config)?;
     guide::Topic::export_all(&config)?;
-    commands::Command::export_all(&config)?;
+    commands::CommandSummary::export_all(&config)?;
     Ok(())
 }

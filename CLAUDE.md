@@ -33,6 +33,9 @@ target/debug/gulliver-bench call library --project examples/corner-clinic
 target/debug/gulliver-bench render model:@corner-clinic map --project examples/corner-clinic > map.svg
 ```
 
+Gulliver is linked from the checkout next door as it stands, so when that checkout is mid-change and does not compile,
+neither does the bench. Do not change it: wait, or say so.
+
 ## How the code is written
 
 The code is written for a person to read, review and own. On 2026-12-06 the owner read it and called its methods
@@ -73,6 +76,19 @@ The repair, in the order proposed to the owner. Each is a step: do not begin one
 7. Documentation in rustdoc's shape, with `missing_docs` held by the check. Begun in `bench-view/src/data.rs`.
 
 Still over 100 columns, waiting on step 6: the help text in `main.rs`.
+
+Done apart from the steps, at the owner's asking (2026-12-08): **the commands are an enum**, `bench_core::Command`.
+`Bench::call` takes a `Command`, never a name; each way in reads the name it is handed once, with
+`name.parse::<Command>()`, which fails with `Error::NoSuchCommand`. What a command is for, what it takes and what runs
+it are each a `match` on the enum in `commands.rs`, so the compiler says where a new command is not yet answered for.
+A new command is: a variant; an arm in `about`, `takes` and `run`; its example arguments in `tests/frame.rs`; a mention
+in the guide. The page's `call` takes the generated type `Command`, so a name the bench has not is a type error there.
+`clap` was not needed for this and is still step 6.
+
+Found while testing every way in (2026-12-08), all in how `main.rs` reads the command line by hand, and all for step
+6 to put right and to test: `call --as ann project` (a flag before the name) and `call --project X` (a flag and no
+name) take the flag for the command's name; a word too many is ignored without a word; `serve --port N project` does
+not see the project; and a mistyped form (`gulliver-bench rendr ...`) opens the window on a project of that name.
 
 ## Working rules
 

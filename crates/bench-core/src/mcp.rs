@@ -1,12 +1,11 @@
 //! The agent's face (DESIGN.md §7): the command table served over MCP, on standard input and
-//! output, for one person. A tool is a row of the table and nothing else, so an agent can do
-//! exactly what the window can.
+//! output, for one person. A tool is a [`Command`] and nothing else, so an agent can do exactly
+//! what the window can.
 //!
 //! At this step every command only reads. What an agent may write, and where, comes with the
 //! commands that write.
 
-use crate::Bench;
-use crate::commands::COMMANDS;
+use crate::{Bench, Command};
 use serde_json::{Value, json};
 use std::io::{BufRead, Write};
 
@@ -14,11 +13,11 @@ const PROTOCOL: &str = "2025-06-18";
 
 fn tools() -> Value {
     json!(
-        COMMANDS
+        Command::ALL
             .iter()
             .map(|command| {
                 let properties: serde_json::Map<String, Value> = command
-                    .takes
+                    .takes()
                     .iter()
                     .map(|argument| {
                         (
@@ -28,14 +27,14 @@ fn tools() -> Value {
                     })
                     .collect();
                 let required: Vec<&str> = command
-                    .takes
+                    .takes()
                     .iter()
                     .filter(|argument| argument.needed)
                     .map(|argument| argument.name)
                     .collect();
                 json!({
-                    "name": command.name,
-                    "description": command.about,
+                    "name": command,
+                    "description": command.about(),
                     "inputSchema": {
                         "type": "object",
                         "properties": properties,
@@ -64,11 +63,10 @@ pub fn answer(bench: &Bench, person: &str, request: &Value) -> Option<Value> {
         "tools/list" => Ok(json!({ "tools": tools() })),
         "tools/call" => {
             let name = request["params"]["name"].as_str().unwrap_or_default();
-            let said = bench.call(
-                person,
-                name,
-                request["params"].get("arguments").unwrap_or(&Value::Null),
-            );
+            let arguments = request["params"].get("arguments").unwrap_or(&Value::Null);
+            let said = name
+                .parse::<Command>()
+                .and_then(|command| bench.call(person, command, arguments));
             let text = match &said {
                 Ok(value) => serde_json::to_string_pretty(value).unwrap_or_default(),
                 Err(problem) => problem.to_string(),
