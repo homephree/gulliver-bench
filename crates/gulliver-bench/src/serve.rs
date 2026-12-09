@@ -317,7 +317,7 @@ mod tests {
         let answer = ask(request(Method::POST, "/call/contents", "{}")).await;
         assert_eq!(answer.status, StatusCode::BAD_REQUEST);
         assert!(
-            answer.error().contains("contents needs `target`"),
+            answer.error().contains("missing field `target`"),
             "{}",
             answer.body
         );

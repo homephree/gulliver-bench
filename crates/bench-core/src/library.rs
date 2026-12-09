@@ -5,7 +5,9 @@
 use crate::Error;
 use crate::kernel::{Kernel, short};
 use crate::project::Project;
+use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt;
 use std::path::Path;
@@ -120,6 +122,26 @@ impl FromStr for Target {
             ))
         })
     }
+}
+
+impl JsonSchema for Target {
+    fn schema_name() -> Cow<'static, str> {
+        "Target".into()
+    }
+
+    /// Describes a target as a call writes it: text, with its kind and its id.
+    fn json_schema(_: &mut SchemaGenerator) -> Schema {
+        json_schema!({ "type": "string", "pattern": "^(schema|model):@.+$" })
+    }
+}
+
+/// What a command about one schema or model takes.
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OfTarget {
+    /// A schema or model on the library, with its kind: `schema:@id` or `model:@id`. `library`
+    /// lists them.
+    pub target: Target,
 }
 
 impl TryFrom<String> for Target {

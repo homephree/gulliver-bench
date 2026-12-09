@@ -4,7 +4,8 @@
 
 use crate::Error;
 use crate::project::Project;
-use serde::Serialize;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 macro_rules! topics {
@@ -110,6 +111,14 @@ fn all(project: &Project) -> Vec<Topic> {
         }
     }
     topics
+}
+
+/// What `guide` takes.
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Ask {
+    /// A topic's name, as the list of topics gives it. Without one, the list.
+    pub topic: Option<String>,
 }
 
 /// Lists the guide's topics, in reading order.

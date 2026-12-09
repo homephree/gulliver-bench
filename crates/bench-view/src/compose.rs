@@ -3,6 +3,7 @@
 //! Text is measured by a rule of thumb: a fixed share of the font size for each character.
 
 use super::data::{Graph, Link, LinkKind, Node};
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::HashSet;
@@ -19,7 +20,7 @@ pub const GROUP_TITLE: f64 = 30.0;
 
 /// How the boxes of a view are arranged: one of ELK's algorithms. Each is written, in a call and in
 /// an answer, as ELK names it.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub enum Layout {
     /// In layers along the direction, each link running from one layer to a later one.
     #[default]
@@ -62,7 +63,7 @@ impl Layout {
 }
 
 /// Which way a layout runs. Each is written, in a call and in an answer, as ELK names it.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub enum Direction {
     /// From left to right.
     #[default]

@@ -2,71 +2,168 @@
 //! with `call`, `render`, `mcp` or `serve` it is the same commands without one. Every way in ends
 //! at `Bench::call`, with who is asking.
 //!
+//! The command line is read by `clap`, from [`Cli`]: each form is a variant of [`Form`], and what
+//! `--help` says is the comments on them.
+//!
 //! Who is asking is settled here, by the program, and handed to every call: `--as NAME`, else the
 //! name this machine knows the person by. No command works that out for itself.
 
+mod mcp;
 mod serve;
 
+use bench_core::library::Target;
 use bench_core::{Bench, Command, Error, commands, project};
+use clap::{Args, CommandFactory, FromArgMatches, Parser, Subcommand};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
+use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 use tauri::Manager;
 use tauri_plugin_dialog::DialogExt;
 
-const HELP: &str = "Gulliver Bench: schemas and models, looked at and changed in variants.
+/// Gulliver Bench: schemas and models, looked at and changed in variants.
+///
+/// With no form it is the window, on the project named, or the project this folder is in, or the
+/// one it had open last.
+#[derive(Parser)]
+#[command(name = "gulliver-bench", version)]
+struct Cli {
+    #[command(subcommand)]
+    form: Option<Form>,
 
-  gulliver-bench                          the window, on the project this folder is in, or the last one opened
-  gulliver-bench path/to/bench.yaml       the window, on that project
-  gulliver-bench call NAME [ARGUMENTS]    one command, answered as JSON; ARGUMENTS is a JSON object
-  gulliver-bench render TARGET [VIEW] [ARGUMENTS]
-                                          a view as SVG, on standard output, or into the file --out names
-  gulliver-bench mcp [bench.yaml]         the commands as tools for an agent, on standard input and output
-  gulliver-bench serve [bench.yaml]       the window's page in a browser on this machine, for development
-  gulliver-bench help                     this
+    /// The project file, or the folder it is in, for the window to open.
+    #[arg(value_name = "PROJECT")]
+    project: Option<PathBuf>,
 
-  --project FILE   the project file, or the folder it is in (for call and render; mcp and serve take it as their first word too)
-  --out FILE       where render writes the picture
-  --as NAME        who is asking: their changes are kept in a folder under this name
-  --port N         where serve listens on this machine (8796)
-";
+    #[command(flatten)]
+    common: Common,
+}
+
+/// What every form of the program takes.
+#[derive(Args)]
+struct Common {
+    /// The project file, or the folder it is in. Without it, the project this folder is in.
+    #[arg(long = "project", global = true, value_name = "FILE")]
+    named: Option<PathBuf>,
+
+    /// Who is asking: their changes are kept in a folder under this name. Without it, the name
+    /// this machine knows them by.
+    #[arg(long = "as", global = true, value_name = "NAME")]
+    person: Option<String>,
+}
+
+/// A form of the program that has no window.
+#[derive(Subcommand)]
+enum Form {
+    /// One command, answered as JSON.
+    Call {
+        /// The command's name.
+        name: Command,
+        /// What the command takes, as a JSON object: '{"target": "model:@id"}'.
+        #[arg(value_parser = json_object)]
+        arguments: Option<Value>,
+    },
+    /// A view as SVG, on standard output or into the file --out names.
+    Render {
+        /// The schema or model to show: schema:@id or model:@id.
+        target: Target,
+        /// The view's name, then what the view takes as a JSON object. Either can be left out.
+        #[arg(value_name = "VIEW | ARGUMENTS", num_args = 0..=2)]
+        words: Vec<Word>,
+        /// Where to write the picture.
+        #[arg(long, value_name = "FILE")]
+        out: Option<PathBuf>,
+    },
+    /// The commands as tools for an agent, on standard input and output.
+    Mcp {
+        /// The project file, or the folder it is in.
+        #[arg(value_name = "PROJECT")]
+        project: Option<PathBuf>,
+    },
+    /// The window's page in a browser on this machine, for development.
+    Serve {
+        /// The project file, or the folder it is in.
+        #[arg(value_name = "PROJECT")]
+        project: Option<PathBuf>,
+        /// Where to listen on this machine.
+        #[arg(long, value_name = "N", default_value_t = 8796)]
+        port: u16,
+    },
+}
+
+/// A word after `render`'s target: a view's name, or what the view takes.
+#[derive(Clone)]
+enum Word {
+    View(String),
+    Arguments(Value),
+}
+
+impl FromStr for Word {
+    type Err = String;
+
+    /// Reads a word as a JSON object if it begins as one, and as a view's name otherwise.
+    fn from_str(word: &str) -> Result<Word, String> {
+        if word.starts_with('{') {
+            json_object(word).map(Word::Arguments)
+        } else {
+            Ok(Word::View(word.to_string()))
+        }
+    }
+}
+
+/// Reads a command's arguments from the command line: a JSON object.
+fn json_object(text: &str) -> Result<Value, String> {
+    match serde_json::from_str(text) {
+        Ok(object @ Value::Object(_)) => Ok(object),
+        Ok(_) => {
+            Err("a command's arguments are a JSON object: '{\"target\": \"model:@id\"}'".into())
+        }
+        Err(problem) => Err(format!(
+            "this is not JSON ({problem}). Write the arguments as an object: '{{\"target\": \
+             \"model:@id\"}}'"
+        )),
+    }
+}
 
 /// How one form of the program ends: done, or with what to tell whoever started it.
 type Outcome = Result<(), Box<dyn std::error::Error>>;
 
-/// The word after a flag.
-fn value(args: &[String], name: &str) -> Option<String> {
-    args.iter()
-        .position(|arg| arg == name)
-        .and_then(|at| args.get(at + 1))
-        .cloned()
-}
-
-/// Who is asking: `--as`, else this machine's name for them, made fit to be a folder's name.
-fn who(args: &[String]) -> Result<String, Error> {
-    if let Some(name) = value(args, "--as") {
-        return project::person(&name).map(str::to_string);
+impl Common {
+    /// Settles who is asking: `--as`, else this machine's name for them, made fit to be a
+    /// folder's name.
+    fn person(&self) -> Result<String, Error> {
+        if let Some(name) = &self.person {
+            return project::person(name).map(str::to_string);
+        }
+        let found = std::env::var("USER")
+            .or_else(|_| std::env::var("USERNAME"))
+            .unwrap_or_default();
+        let fit = |c: char| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.');
+        let name: String = found
+            .trim()
+            .chars()
+            .map(|c| if fit(c) { c } else { '-' })
+            .collect();
+        let name = name.trim_start_matches('.');
+        Ok(if name.is_empty() { "me" } else { name }.to_string())
     }
-    let found = std::env::var("USER")
-        .or_else(|_| std::env::var("USERNAME"))
-        .unwrap_or_default();
-    let fit: String = found
-        .trim()
-        .chars()
-        .map(|c| {
-            if c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.') {
-                c
-            } else {
-                '-'
-            }
-        })
-        .collect();
-    let fit = fit.trim_start_matches('.').to_string();
-    Ok(if fit.is_empty() {
-        "me".to_string()
-    } else {
-        fit
-    })
+
+    /// Opens the project a form without a window is asked for: the one named as its first word,
+    /// else by `--project`, else the one this folder is in.
+    fn bench(&self, first_word: Option<PathBuf>) -> Result<Bench, Box<dyn std::error::Error>> {
+        if first_word.is_some() && self.named.is_some() {
+            return Err("name the project once: as the first word, or with --project.".into());
+        }
+        let named = first_word.or_else(|| self.named.clone());
+        let Some(file) = named.or_else(around) else {
+            return Err(
+                "no project was named, and this folder is not in one. Name one with \
+                        --project."
+                    .into(),
+            );
+        };
+        Ok(Bench::open(&file)?)
+    }
 }
 
 /// The project file of the folder the program was started in, or of a folder above it.
@@ -77,118 +174,45 @@ fn around() -> Option<PathBuf> {
         .find(|file| file.is_file())
 }
 
-/// The project a headless form is asked for: named first, or by `--project`, or the one around.
-fn named(args: &[String], first: bool) -> Result<PathBuf, String> {
-    let positional = if first {
-        args.first().filter(|word| !word.starts_with("--")).cloned()
-    } else {
-        None
-    };
-    positional
-        .or_else(|| value(args, "--project"))
-        .map(PathBuf::from)
-        .or_else(around)
-        .ok_or_else(|| format!("no project was named, and this folder is not in one.\n\n{HELP}"))
-}
-
-fn call(args: &[String]) -> Outcome {
-    let Some(name) = args.first() else {
-        let wrong = format!(
-            "call needs a command's name. The commands:\n{}",
-            commands::listed()
-        );
-        return Err(wrong.into());
-    };
-    let arguments: Value = match args.get(1).filter(|word| !word.starts_with("--")) {
-        Some(text) => serde_json::from_str(text).map_err(|e| {
-            format!(
-                "the arguments are not JSON ({e}). Write them as an object: '{{\"target\": \
-                 \"model:@id\"}}'"
-            )
-        })?,
-        None => Value::Null,
-    };
-    let command: Command = name.parse()?;
-    let bench = Bench::open(&named(args, false)?)?;
-    let answer = bench.call(&who(args)?, command, &arguments)?;
-    println!("{}", serde_json::to_string_pretty(&answer)?);
+/// Runs one command and prints its answer as JSON: `call NAME [ARGUMENTS]`.
+fn call(common: &Common, command: Command, arguments: Option<Value>) -> Outcome {
+    let bench = common.bench(None)?;
+    let arguments = arguments.unwrap_or(Value::Null);
+    let answer = bench.call(&common.person()?, command, &arguments)?;
+    println!("{answer:#}");
     Ok(())
 }
 
-/// A view as SVG: `render TARGET [VIEW] [ARGUMENTS]`. It is the `view` command, with the picture
-/// taken out of its answer and written where the person says.
-fn render(args: &[String]) -> Outcome {
-    // The words that are not flags or what a flag takes.
-    let mut words = Vec::new();
-    let mut at = 0;
-    while let Some(word) = args.get(at) {
-        if word.starts_with("--") {
-            at += 2;
-        } else {
-            words.push(word.as_str());
-            at += 1;
+/// Writes a view as SVG: `render TARGET [VIEW] [ARGUMENTS]`. It is the `view` command, with the
+/// picture taken out of its answer and written where the person says.
+fn render(common: &Common, target: &Target, words: Vec<Word>, out: Option<&Path>) -> Outcome {
+    let mut arguments = serde_json::json!({});
+    let mut view = None;
+    for word in words {
+        match word {
+            Word::Arguments(given) => arguments = given,
+            Word::View(name) => view = Some(name),
         }
     }
-    let Some(target) = words.first() else {
-        return Err(
-            "render needs a target: a schema or a model, as `schema:@id` or `model:@id`. Then, if \
-             you like, a view's name and its arguments.\n\n  gulliver-bench render \
-             model:@corner-clinic flow --out flow.svg"
-                .into(),
-        );
-    };
-    let mut arguments = match words.iter().skip(1).find(|word| word.starts_with('{')) {
-        Some(text) => serde_json::from_str(text).map_err(|e| {
-            format!(
-                "the arguments are not JSON ({e}). Write them as an object: '{{\"focus\": \
-                 \"Service\"}}'"
-            )
-        })?,
-        None => serde_json::json!({}),
-    };
-    arguments["target"] = Value::from(*target);
-    if let Some(view) = words.iter().skip(1).find(|word| !word.starts_with('{')) {
-        arguments["view"] = Value::from(*view);
+    arguments["target"] = Value::from(target.to_string());
+    if let Some(view) = view {
+        arguments["view"] = Value::from(view);
     }
-    let bench = Bench::open(&named(args, false)?)?;
-    let answer = bench.call(&who(args)?, Command::View, &arguments)?;
+    let bench = common.bench(None)?;
+    let answer = bench.call(&common.person()?, Command::View, &arguments)?;
     let Some(svg) = answer["svg"].as_str() else {
+        let title = answer["title"].as_str().unwrap_or("this view");
         let wrong = format!(
-            "{} is a grid, not a picture, and has no SVG. `gulliver-bench call view` answers it as \
-             rows and columns.",
-            answer["title"].as_str().unwrap_or("this view")
+            "{title} is a grid, not a picture, and has no SVG. `gulliver-bench call view` answers \
+             it as rows and columns."
         );
         return Err(wrong.into());
     };
-    match value(args, "--out") {
-        Some(file) => {
-            std::fs::write(&file, svg).map_err(|e| format!("{file} could not be written: {e}"))?
-        }
+    match out {
+        Some(file) => std::fs::write(file, svg)
+            .map_err(|e| format!("{} could not be written: {e}", file.display()))?,
         None => print!("{svg}"),
     }
-    Ok(())
-}
-
-/// The commands as tools for an agent, on standard input and output: `mcp [bench.yaml]`.
-fn agent(args: &[String]) -> Outcome {
-    let bench = Bench::open(&named(args, true)?)?;
-    bench_core::mcp::serve(&bench, &who(args)?)?;
-    Ok(())
-}
-
-/// The port `serve` listens on when `--port` names none.
-const PORT: u16 = 8796;
-
-/// The page in a browser on this machine: `serve [bench.yaml] [--port N]`.
-fn serve_page(args: &[String]) -> Outcome {
-    let bench = Bench::open(&named(args, true)?)?;
-    let port = match value(args, "--port") {
-        Some(port) => port
-            .parse()
-            .map_err(|_| format!("--port takes a port's number, and `{port}` is not one"))?,
-        None => PORT,
-    };
-    serve::serve(bench, &who(args)?, port)?;
     Ok(())
 }
 
@@ -270,12 +294,19 @@ async fn choose_project(app: tauri::AppHandle) -> Result<bool, String> {
     open(&app, &file).map(|()| true)
 }
 
-fn window(args: &[String]) -> Outcome {
-    let person = who(args)?;
-    let asked = args
-        .first()
-        .filter(|word| !word.starts_with("--"))
-        .map(PathBuf::from);
+/// Opens the window, on the project asked for; else the project this folder is in; else the one
+/// open last time.
+fn window(common: &Common, asked: Option<PathBuf>) -> Outcome {
+    let asked = asked.or_else(|| common.named.clone());
+    if let Some(file) = asked.as_ref().filter(|file| !file.exists()) {
+        let wrong = format!(
+            "there is no project at `{}`. Name a project file or the folder it is in; or one of \
+             the forms call, render, mcp and serve. `gulliver-bench --help` says how.",
+            file.display()
+        );
+        return Err(wrong.into());
+    }
+    let person = common.person()?;
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Window {
@@ -283,7 +314,6 @@ fn window(args: &[String]) -> Outcome {
             person,
         })
         .setup(move |app| {
-            // What was asked for; else the project this folder is in; else the one open last time.
             let last = || {
                 remembered(app.handle())
                     .and_then(|note| std::fs::read_to_string(note).ok())
@@ -303,19 +333,31 @@ fn window(args: &[String]) -> Outcome {
     Ok(())
 }
 
+/// Reads the command line. `--help` ends with the bench's commands, which `call` takes by name.
+fn command_line() -> Cli {
+    let commands = format!("The commands, for `call`:\n{}", commands::listed());
+    let matches = Cli::command().after_help(commands).get_matches();
+    Cli::from_arg_matches(&matches).unwrap_or_else(|problem| problem.exit())
+}
+
 fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let rest = args.get(1..).unwrap_or_default();
-    let outcome = match args.first().map(String::as_str) {
-        Some("help" | "--help" | "-h") => {
-            println!("{HELP}\nThe commands:\n{}", commands::listed());
-            Ok(())
+    let Cli {
+        form,
+        project,
+        common,
+    } = command_line();
+    let outcome = match form {
+        None => window(&common, project),
+        Some(Form::Call { name, arguments }) => call(&common, name, arguments),
+        Some(Form::Render { target, words, out }) => {
+            render(&common, &target, words, out.as_deref())
         }
-        Some("call") => call(rest),
-        Some("render") => render(rest),
-        Some("mcp") => agent(rest),
-        Some("serve") => serve_page(rest),
-        _ => window(&args),
+        Some(Form::Mcp { project }) => common
+            .bench(project)
+            .and_then(|bench| Ok(mcp::serve(bench, &common.person()?)?)),
+        Some(Form::Serve { project, port }) => common
+            .bench(project)
+            .and_then(|bench| Ok(serve::serve(bench, &common.person()?, port)?)),
     };
     if let Err(problem) = outcome {
         eprintln!("{problem}");

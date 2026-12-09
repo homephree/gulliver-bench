@@ -9,6 +9,7 @@
 use super::{Ask, View};
 use crate::library::Kind;
 use bench_view::{Direction, Layout, Options};
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use ts_rs::TS;
@@ -63,7 +64,7 @@ impl Control {
 }
 
 /// What the things of a view are gathered into containers by.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub enum Group {
     /// Things of one package together.
     #[serde(rename = "package")]
@@ -77,7 +78,7 @@ pub enum Group {
 }
 
 /// What a thing's colour says of it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub enum Colour {
     /// Its package; or its class, where a model is not grouped by package.
     #[serde(rename = "")]
@@ -168,18 +169,21 @@ const REACHES: std::ops::RangeInclusive<usize> = 1..=3;
 
 /// How many links out a view reaches, as a call gives it: a number, or a number written as text,
 /// which is what a selector on the page gives.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
 #[serde(try_from = "Written")]
+#[schemars(with = "Written")]
 pub struct Reach(pub usize);
 
 /// A number as a call may write it.
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
 #[serde(
     untagged,
     expecting = "a whole number of links, as a number or as text"
 )]
 enum Written {
+    /// As a number.
     Number(usize),
+    /// As text.
     Text(String),
 }
 

@@ -60,8 +60,8 @@ use crate::library::{Kind, Target};
 use crate::project::Project;
 use bench_view::{Direction, Graph, Layout, Options, Shape, Tone};
 use controls::{Colour, Group, Reach, Setting, Settings};
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 use std::collections::{BTreeMap, HashMap};
 use ts_rs::TS;
 
@@ -158,27 +158,34 @@ pub fn around_a(kind: Kind) -> &'static View {
     }
 }
 
-/// What `view` is asked for: a target, a view of it, and whatever the person has set. What they
-/// have not set is where the view starts.
-#[derive(Debug, Clone, Deserialize)]
+/// What `view` takes: a target, a view of it, and whatever the person has set. What they have not
+/// set is where the view starts, which `views` says.
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct Ask {
-    /// The schema or model to show.
+    /// The schema or model to show, with its kind: `schema:@id` or `model:@id`. `library` lists
+    /// them.
     pub target: Target,
-    /// Which view, as `views` names them. Without one, the first of the target's kind.
+    /// Which view, as `views` names them. Without one, the first: the class map of a schema, the
+    /// flow of a model.
     pub view: Option<String>,
-    /// The thing a view starts from: its id in full, the last part of its id, or its name.
+    /// The thing the view starts from, for a view that starts from one: its id in full, the last
+    /// part of its id, or its name.
     pub focus: Option<String>,
-    /// Trace: where the paths end.
+    /// Trace: the thing the paths end at. Without it, everything downstream of `focus`.
     pub to: Option<String>,
-    /// How many links out from `focus`.
+    /// Around a class, neighbourhood: how many links out from `focus`. 1 if not said.
     pub depth: Option<Reach>,
-    /// What things are gathered into containers by.
+    /// What things are gathered into containers by: `package`, `class` (a model's elements), or
+    /// `` for no grouping.
     pub group: Option<Group>,
     /// Containment: the name of the link to nest by.
     pub nest: Option<String>,
-    /// What a thing's colour says of it.
+    /// `file` colours each thing by the file that says it. Without it, or with ``, by package or
+    /// class.
     pub colour: Option<Colour>,
-    /// The ids of the containers to draw shut, as one box each.
+    /// The ids of the containers to draw shut, as one box each. The answer's `containers` lists
+    /// what can be.
     #[serde(default)]
     pub shut: Vec<String>,
     /// Whether each box lists its properties.
@@ -189,9 +196,10 @@ pub struct Ask {
     pub extends: Option<bool>,
     /// Whether each link says its name.
     pub names: Option<bool>,
-    /// How the boxes are arranged.
+    /// How the boxes are arranged: `layered`, `mrtree` (a tree), `rectpacking` (packed), `stress`
+    /// or `force`.
     pub layout: Option<Layout>,
-    /// Which way the arrangement runs.
+    /// Which way the arrangement runs: `RIGHT` across, `DOWN` down.
     pub direction: Option<Direction>,
 }
 
@@ -351,30 +359,21 @@ impl Key {
 ///
 /// # Errors
 ///
-/// [`Error::Invalid`] when the arguments are not those of a view, a schema is to be grouped by
-/// class, or a view that starts from one thing is given none; [`Error::NotFound`] when the target,
-/// the view or the thing to start from is not there; [`Error::Project`] when Gulliver cannot read
-/// the target or a map has no legend to go by.
-pub fn view(project: &Project, kernel: &mut Kernel, arguments: &Value) -> Result<Shown, Error> {
-    let given = match arguments {
-        Value::Null => Value::Object(serde_json::Map::new()),
-        given => given.clone(),
-    };
-    let ask: Ask = serde_json::from_value(given).map_err(|problem| {
-        Error::Invalid(format!(
-            "the arguments of view are not as they should be: {problem}"
-        ))
-    })?;
+/// [`Error::Invalid`] when a schema is to be grouped by class, or a view that starts from one
+/// thing is given none; [`Error::NotFound`] when the target, the view or the thing to start from
+/// is not there; [`Error::Project`] when Gulliver cannot read the target or a map has no legend to
+/// go by.
+pub fn view(project: &Project, kernel: &mut Kernel, ask: &Ask) -> Result<Shown, Error> {
     let view = ask.view()?;
     match view.show {
         Show::Grid(grid) => grid(kernel, &ask.target).map(Shown::Grid),
         Show::Picture(resolve) => {
-            let settings = Settings::of(view, &ask);
+            let settings = Settings::of(view, ask);
             let scene = Scene {
                 project,
                 kernel,
                 view,
-                ask: &ask,
+                ask,
                 settings,
                 options: settings.options(),
                 choices: BTreeMap::new(),

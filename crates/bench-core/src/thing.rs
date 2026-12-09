@@ -10,13 +10,29 @@ use crate::kernel::{Kernel, short};
 use crate::library::{Kind, Parts, Target};
 use crate::project::Project;
 use crate::views::{self, Whole};
-use bench_view::{LinkKind, Node};
-use serde::Serialize;
-use std::collections::{BTreeSet, HashMap, HashSet};
+use bench_view::{Link, LinkKind, Node};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 use ts_rs::TS;
 
+/// What `thing` takes.
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Ask {
+    /// The schema or model the thing is in, with its kind: `schema:@id` or `model:@id`. `library`
+    /// lists them.
+    pub target: Target,
+    /// The thing: its id in full, the last part of its id, or its name. `contents` lists them.
+    pub id: String,
+}
+
+/// The property that says what class an element is of.
 const TYPE: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
+/// The property that says what a class is for.
 const COMMENT: &str = "http://www.w3.org/2000/01/rdf-schema#comment";
+/// The name, in short, of the property that says one class is a kind of another.
+const SUBCLASS: &str = "subClassOf";
 /// Every property a schema's classes are given, with the file that says it and what it is for.
 const SHAPES: &str = "SELECT ?g ?class ?p ?about WHERE { GRAPH ?g { ?s sh:targetClass ?class ; \
     sh:property ?ps . ?ps sh:path ?p . OPTIONAL { ?ps sh:description ?about } } }";
@@ -178,47 +194,54 @@ fn rank(property: &str) -> u8 {
     }
 }
 
-/// Describes one thing of a target. `said` is its id in full, the last part of its id, or its name.
-///
-/// # Errors
-///
-/// [`Error::NotFound`] when the target is not on the library or holds no such thing;
-/// [`Error::Project`] when Gulliver cannot read it.
-pub fn thing(
-    project: &Project,
-    kernel: &mut Kernel,
-    target: &Target,
-    said: &str,
-) -> Result<ThingDetails, Error> {
-    let of_schema = target.kind == Kind::Schema;
-    let whole = views::whole(kernel, target, "name")?;
-    // A name too long for its box is still the thing's name.
-    let by_name = || {
-        whole
-            .name
-            .iter()
-            .find(|(_, name)| *name == said)
-            .and_then(|(id, _)| views::named(&whole.graph, id))
-    };
-    let Some(node) = views::named(&whole.graph, said).or_else(by_name) else {
-        return Err(Error::NotFound(format!(
-            "`{said}` is not in {target}. `contents` lists what is, by package; a thing is named \
-             by its id, the last part of its id, or its name."
-        )));
-    };
-    let mut parts = Parts::default();
-    let iri = written(&node.id)?;
-    // What is said of it, and what is said to it, each with the part that says so.
-    let of_it: Vec<(Option<String>, String, String, bool)> = kernel
-        .select(
-            target,
-            &format!(
-                "SELECT ?g ?p ?o (isLiteral(?o) AS ?literal) WHERE {{ GRAPH ?g {{ {iri} ?p ?o }} }}"
-            ),
-        )?
-        .rows
-        .into_iter()
-        .filter_map(|row| {
+/// One statement about a thing: a property and its value, with the file that says so.
+struct Statement {
+    file: Option<String>,
+    /// The property's id in full.
+    property: String,
+    value: String,
+    /// Whether the value is a literal, and not another thing.
+    literal: bool,
+}
+
+/// Which file says each link to a thing, by the id of the thing the link is from and the link's
+/// name.
+type Incoming = HashMap<(String, String), Option<String>>;
+
+/// What a schema says of one property of one class.
+#[derive(Clone, Default)]
+struct Shape {
+    /// The file that gives the class the property.
+    file: Option<String>,
+    /// What the property is for.
+    about: Option<String>,
+}
+
+/// What a schema says of every property, by the class's id and the property's name.
+type Shapes = HashMap<(String, String), Shape>;
+
+/// Reads what the library says of a target, and which file says each thing.
+struct Sources<'a> {
+    project: &'a Project,
+    kernel: &'a mut Kernel,
+    target: &'a Target,
+    parts: Parts,
+}
+
+impl Sources<'_> {
+    /// Returns the file a part of the library is, as the project shows it.
+    fn file(&mut self, part: &str) -> Option<String> {
+        self.parts.file(self.project, self.kernel, part)
+    }
+
+    /// Reads everything said of a thing, each statement with the file that says it. `iri` is the
+    /// thing's id as a query writes it.
+    fn said_of(&mut self, iri: &str) -> Result<Vec<Statement>, Error> {
+        let query = format!(
+            "SELECT ?g ?p ?o (isLiteral(?o) AS ?literal) WHERE {{ GRAPH ?g {{ {iri} ?p ?o }} }}"
+        );
+        let rows = self.kernel.select(self.target, &query)?.rows;
+        let statement = |row: Vec<Option<String>>| {
             let mut cells = row.into_iter();
             let (part, property, value, literal) = (
                 cells.next()??,
@@ -226,176 +249,275 @@ pub fn thing(
                 cells.next()??,
                 cells.next()??,
             );
-            Some((
-                parts.file(project, kernel, &part),
+            Some(Statement {
+                file: self.file(&part),
                 property,
                 value,
-                literal == "true",
-            ))
-        })
-        .collect();
-    let to_it: HashMap<(String, String), Option<String>> = kernel
-        .select(
-            target,
-            &format!("SELECT ?g ?s ?p WHERE {{ GRAPH ?g {{ ?s ?p {iri} }} }}"),
-        )?
-        .rows
-        .into_iter()
-        .filter_map(|row| {
+                literal: literal == "true",
+            })
+        };
+        Ok(rows.into_iter().filter_map(statement).collect())
+    }
+
+    /// Reads which file says each link to a thing. `iri` is the thing's id as a query writes it.
+    fn said_to(&mut self, iri: &str) -> Result<Incoming, Error> {
+        let query = format!("SELECT ?g ?s ?p WHERE {{ GRAPH ?g {{ ?s ?p {iri} }} }}");
+        let rows = self.kernel.select(self.target, &query)?.rows;
+        let link = |row: Vec<Option<String>>| {
             let mut cells = row.into_iter();
             let (part, subject, property) = (cells.next()??, cells.next()??, cells.next()??);
-            Some((
-                (subject, short(&property).to_string()),
-                parts.file(project, kernel, &part),
-            ))
+            Some(((subject, short(&property).to_string()), self.file(&part)))
+        };
+        Ok(rows.into_iter().filter_map(link).collect())
+    }
+
+    /// Reads what a schema says of every property of every class: the file that gives the class
+    /// the property, and what the property is for.
+    fn shapes(&mut self) -> Result<Shapes, Error> {
+        let mut shapes = Shapes::new();
+        for row in self.kernel.select(self.target, SHAPES)?.rows {
+            let mut cells = row.into_iter();
+            let (Some(Some(part)), Some(Some(class)), Some(Some(property))) =
+                (cells.next(), cells.next(), cells.next())
+            else {
+                continue;
+            };
+            let shape = Shape {
+                file: self.file(&part),
+                about: cells.next().flatten(),
+            };
+            shapes.insert((class, short(&property).to_string()), shape);
+        }
+        Ok(shapes)
+    }
+
+    /// Finds the class of an element, and the schema that has it: a click away. `class` is the
+    /// class's id in full.
+    fn class_of_element(&mut self, class: &str) -> Result<ElementClass, Error> {
+        let model = self.target;
+        let schemas: Vec<String> = self
+            .kernel
+            .listing()?
+            .entries
+            .into_iter()
+            .filter(|listed| listed.target == *model)
+            .flat_map(|listed| listed.schemas)
+            .collect();
+        let asked = format!(
+            "SELECT ?class WHERE {{ ?class a rdfs:Class . FILTER(?class = {}) }}",
+            written(class)?
+        );
+        let home = schemas.iter().map(|id| Target::schema(id)).find(|schema| {
+            self.kernel
+                .select(schema, &asked)
+                .is_ok_and(|table| !table.rows.is_empty())
+        });
+        Ok(ElementClass {
+            id: class.to_string(),
+            name: short(class).to_string(),
+            target: home.map(|schema| schema.to_string()),
         })
-        .collect();
-    let files: BTreeSet<&String> = of_it
-        .iter()
-        .filter_map(|(file, ..)| file.as_ref())
-        .collect();
-    let by_id: HashMap<&str, &Node> = whole
-        .graph
-        .things()
-        .into_iter()
-        .map(|thing| (thing.id.as_str(), thing))
-        .collect();
-    let package = |thing: &str| whole.package.get(thing).cloned();
-    // A link, with the thing at its other end: enough to show that thing and to select it.
-    let link = |name: &str, thing: &str, file: &Option<String>| {
-        let found = by_id.get(thing);
-        let label = whole
-            .name
-            .get(thing)
-            .cloned()
-            .or_else(|| found.map(|node| node.label.clone()));
-        let kind = if of_schema {
-            package(thing)
-        } else {
-            found.and_then(|node| node.kind.clone())
+    }
+}
+
+/// One thing, with everything read about it that a class and an element both need.
+struct About<'a> {
+    /// Whether it is in a schema or a model.
+    kind: Kind,
+    /// Everything in its target.
+    whole: &'a Whole,
+    /// The thing itself.
+    node: &'a Node,
+    /// The things of its target, by id.
+    by_id: HashMap<&'a str, &'a Node>,
+    /// What is said of it.
+    of_it: Vec<Statement>,
+    /// Which file says each link to it.
+    to_it: Incoming,
+}
+
+impl About<'_> {
+    /// Describes a link by the thing at its other end: enough to show that thing and to select it.
+    fn linked(&self, name: &str, other: &str, file: Option<String>) -> Linked {
+        let found = self.by_id.get(other);
+        let label = self.whole.name.get(other).cloned();
+        let label = label.or_else(|| found.map(|node| node.label.clone()));
+        let kind = match self.kind {
+            Kind::Schema => self.whole.package.get(other).cloned(),
+            Kind::Model => found.and_then(|node| node.kind.clone()),
         };
         Linked {
             name: name.to_string(),
-            id: thing.to_string(),
-            label: label.unwrap_or_else(|| short(thing).to_string()),
+            id: other.to_string(),
+            label: label.unwrap_or_else(|| short(other).to_string()),
             kind,
-            source: Source::common(file.clone()),
+            source: Source::common(file),
         }
-    };
-    let said_of = |property: &str, value: &str| {
-        of_it
-            .iter()
-            .find(|(_, p, o, _)| short(p) == property && o == value)
-            .and_then(|(file, ..)| file.clone())
-    };
+    }
 
-    let told = if of_schema {
-        class(
-            project, kernel, target, &whole, node, &of_it, &to_it, &mut parts, &link,
-        )?
-    } else {
-        // An element: its literal properties, its name and description first; its links are the
-        // model's links.
-        let mut properties: Vec<Property> = of_it
+    /// Returns the file that says the thing has this value of this property, named in short.
+    fn file_saying(&self, property: &str, value: &str) -> Option<String> {
+        let said = |statement: &&Statement| {
+            short(&statement.property) == property && statement.value == value
+        };
+        self.of_it.iter().find(said)?.file.clone()
+    }
+
+    /// Returns the file that says the thing `from` has a link of this name to this one.
+    fn file_linking(&self, from: &str, name: &str) -> Option<String> {
+        let key = (from.to_string(), name.to_string());
+        self.to_it.get(&key).cloned().flatten()
+    }
+
+    /// Returns the value of the first statement of this property, given by its id in full.
+    fn value_of(&self, property: &str) -> Option<&String> {
+        let found = self.of_it.iter().find(|said| said.property == property);
+        found.map(|said| &said.value)
+    }
+
+    /// Returns the links that leave the thing.
+    fn leaving(&self) -> impl Iterator<Item = &Link> {
+        let links = self.whole.graph.links.iter();
+        links.filter(|link| link.from == self.node.id)
+    }
+
+    /// Returns the links that reach the thing.
+    fn reaching(&self) -> impl Iterator<Item = &Link> {
+        let links = self.whole.graph.links.iter();
+        links.filter(|link| link.to == self.node.id)
+    }
+
+    /// Describes an element: its literal properties, its name and description first; its links,
+    /// which are the model's links; and its class.
+    fn element(&self, sources: &mut Sources) -> Result<Told, Error> {
+        let literal = |said: &&Statement| said.literal && said.property != TYPE;
+        let mut properties: Vec<Property> = self
+            .of_it
             .iter()
-            .filter(|(_, property, _, literal)| *literal && property != TYPE)
-            .map(|(file, property, value, _)| Property {
-                name: short(property).to_string(),
-                value: value.clone(),
-                source: Source::common(file.clone()),
+            .filter(literal)
+            .map(|said| Property {
+                name: short(&said.property).to_string(),
+                value: said.value.clone(),
+                source: Source::common(said.file.clone()),
                 ..Property::default()
             })
             .collect();
         properties.sort_by(|a, b| {
             (rank(&a.name), &a.name, &a.value).cmp(&(rank(&b.name), &b.name, &b.value))
         });
-        let out: Vec<Linked> = whole
-            .graph
-            .links
-            .iter()
-            .filter(|l| l.from == node.id)
-            .map(|l| {
-                link(
-                    l.label.as_deref().unwrap_or_default(),
-                    &l.to,
-                    &said_of(l.label.as_deref().unwrap_or_default(), &l.to),
-                )
-            })
-            .collect();
-        let into: Vec<Linked> = whole
-            .graph
-            .links
-            .iter()
-            .filter(|l| l.to == node.id)
-            .map(|l| {
-                link(
-                    l.label.as_deref().unwrap_or_default(),
-                    &l.from,
-                    &to_it
-                        .get(&(l.from.clone(), l.label.clone().unwrap_or_default()))
-                        .cloned()
-                        .flatten(),
-                )
-            })
-            .collect();
-        // Its class, and the schema that has it: a click away.
-        let class_iri = of_it
-            .iter()
-            .find(|(_, property, ..)| property == TYPE)
-            .map(|(_, _, class, _)| class.clone());
-        let class = match class_iri {
-            Some(class_iri) => {
-                let schemas: Vec<String> = kernel
-                    .listing()?
-                    .entries
-                    .into_iter()
-                    .filter(|listed| listed.target == *target)
-                    .flat_map(|listed| listed.schemas)
-                    .collect();
-                let asked = format!(
-                    "SELECT ?class WHERE {{ ?class a rdfs:Class . FILTER(?class = {}) }}",
-                    written(&class_iri)?
-                );
-                let home = schemas.iter().map(|id| Target::schema(id)).find(|schema| {
-                    kernel
-                        .select(schema, &asked)
-                        .is_ok_and(|table| !table.rows.is_empty())
-                });
-                Some(ElementClass {
-                    name: short(&class_iri).to_string(),
-                    target: home.map(|schema| schema.to_string()),
-                    id: class_iri,
-                })
-            }
+        let name = |link: &Link| link.label.clone().unwrap_or_default();
+        let out = self.leaving().map(|link| {
+            let file = self.file_saying(&name(link), &link.to);
+            self.linked(&name(link), &link.to, file)
+        });
+        let into = self.reaching().map(|link| {
+            let file = self.file_linking(&link.from, &name(link));
+            self.linked(&name(link), &link.from, file)
+        });
+        let class = match self.value_of(TYPE) {
+            Some(class) => Some(sources.class_of_element(class)?),
             None => None,
         };
-        Told {
+        Ok(Told {
             properties,
-            out,
-            into,
+            out: out.collect(),
+            into: into.collect(),
             about: None,
             class,
+        })
+    }
+
+    /// Describes a class: every property it has or inherits, with the class each comes from; what
+    /// it extends and refers to; what extends it and refers to it.
+    fn class(&self, sources: &mut Sources) -> Result<Told, Error> {
+        let shapes = sources.shapes()?;
+        let shape = |class: &str, link: &Link| {
+            let key = (class.to_string(), link.label.clone().unwrap_or_default());
+            shapes.get(&key).and_then(|shape| shape.file.clone())
+        };
+        let extends = |link: &Link| link.kind == LinkKind::Extends;
+        let out = self.leaving().map(|link| {
+            if extends(link) {
+                let file = self.file_saying(SUBCLASS, &link.to);
+                self.linked("extends", &link.to, file)
+            } else {
+                let name = link.label.as_deref().unwrap_or_default();
+                self.linked(name, &link.to, shape(&self.node.id, link))
+            }
+        });
+        let into = self.reaching().map(|link| {
+            if extends(link) {
+                let file = self.file_linking(&link.from, SUBCLASS);
+                self.linked("extended by", &link.from, file)
+            } else {
+                let name = link.label.as_deref().unwrap_or_default();
+                self.linked(name, &link.from, shape(&link.from, link))
+            }
+        });
+        Ok(Told {
+            properties: self.own_and_inherited(&shapes),
+            out: out.collect(),
+            into: into.collect(),
+            about: self.value_of(COMMENT).cloned(),
+            class: None,
+        })
+    }
+
+    /// Lists a class's own properties, then each ancestor's, nearest first. A loop of parents is
+    /// walked once.
+    fn own_and_inherited(&self, shapes: &Shapes) -> Vec<Property> {
+        let links = &self.whole.graph.links;
+        let parents = |class: &str| {
+            let extends = links
+                .iter()
+                .filter(move |link| link.kind == LinkKind::Extends && link.from == class);
+            extends.map(|link| link.to.clone()).collect::<Vec<_>>()
+        };
+        let mut properties = Vec::new();
+        let mut seen = HashSet::new();
+        let mut queue = VecDeque::from([self.node.id.clone()]);
+        while let Some(at) = queue.pop_front() {
+            if !seen.insert(at.clone()) {
+                continue;
+            }
+            if let Some(class) = self.by_id.get(at.as_str()) {
+                let inherited = (at != self.node.id).then(|| class.label.clone());
+                let rows = class.rows.iter();
+                properties.extend(rows.map(|row| self.property(class, row, &inherited, shapes)));
+            }
+            queue.extend(parents(&at));
         }
-    };
-    Ok(ThingDetails {
-        target: target.to_string(),
-        kind: if of_schema {
-            ThingKind::Class
-        } else {
-            ThingKind::Element
-        },
-        id: node.id.clone(),
-        short: short(&node.id).to_string(),
-        name: whole.name.get(&node.id).unwrap_or(&node.label).clone(),
-        class: told.class,
-        package: package(&node.id),
-        about: told.about,
-        files: files.into_iter().cloned().collect(),
-        properties: told.properties,
-        out: told.out,
-        into: told.into,
-        around: views::around_a(target.kind).name,
-    })
+        properties
+    }
+
+    /// Describes one property a class is given: a row of the class's box, with what the schema
+    /// says of it. `inherited` names the class it comes from, when that is not the thing itself.
+    fn property(
+        &self,
+        class: &Node,
+        row: &bench_view::Row,
+        inherited: &Option<String>,
+        shapes: &Shapes,
+    ) -> Property {
+        let key = (class.id.clone(), row.name.clone());
+        let shape = shapes.get(&key).cloned().unwrap_or_default();
+        let to = row.to.as_ref().map(|to| {
+            let label = self.by_id.get(to.as_str()).map(|class| class.label.clone());
+            RefersTo {
+                id: to.clone(),
+                label: label.unwrap_or_else(|| short(to).to_string()),
+            }
+        });
+        Property {
+            name: row.name.clone(),
+            value: row.value.clone(),
+            note: row.many.then_some("any number"),
+            about: shape.about,
+            from: inherited.clone(),
+            to,
+            source: Source::common(shape.file),
+        }
+    }
 }
 
 /// What is told of a thing that differs between a class and an element.
@@ -407,139 +529,69 @@ struct Told {
     class: Option<ElementClass>,
 }
 
-type Said = (Option<String>, String, String, bool);
+/// Finds the thing a person means by `said` in everything a target holds: its id in full, the last
+/// part of its id, or its name, which may be longer than its box shows.
+fn found<'a>(whole: &'a Whole, said: &str) -> Option<&'a Node> {
+    let by_full_name = || {
+        let named = whole.name.iter().find(|(_, name)| *name == said);
+        named.and_then(|(id, _)| views::named(&whole.graph, id))
+    };
+    views::named(&whole.graph, said).or_else(by_full_name)
+}
 
-/// A class: every property it has or inherits, with the class each comes from; what it extends and
-/// refers to; what extends it and refers to it.
-#[allow(clippy::too_many_arguments)]
-fn class(
-    project: &Project,
-    kernel: &mut Kernel,
-    target: &Target,
-    whole: &Whole,
-    node: &Node,
-    of_it: &[Said],
-    to_it: &HashMap<(String, String), Option<String>>,
-    parts: &mut Parts,
-    link: &dyn Fn(&str, &str, &Option<String>) -> Linked,
-) -> Result<Told, Error> {
-    let graph = &whole.graph;
-    let by_id: HashMap<&str, &Node> = graph
-        .things()
-        .into_iter()
-        .map(|thing| (thing.id.as_str(), thing))
-        .collect();
-    // Which file gives each class each property, and what the property is for.
-    let mut shapes: HashMap<(String, String), (Option<String>, Option<String>)> = HashMap::new();
-    for row in kernel.select(target, SHAPES)?.rows {
-        let mut cells = row.into_iter();
-        let (Some(Some(part)), Some(Some(class)), Some(Some(property))) =
-            (cells.next(), cells.next(), cells.next())
-        else {
-            continue;
-        };
-        shapes.insert(
-            (class, short(&property).to_string()),
-            (parts.file(project, kernel, &part), cells.next().flatten()),
-        );
-    }
-    // Its own properties, then each ancestor's, nearest first; a loop of parents is walked once.
-    let parents = |class: &str| {
-        graph
-            .links
-            .iter()
-            .filter(|link| link.kind == LinkKind::Extends && link.from == class)
-            .map(|link| link.to.clone())
-            .collect::<Vec<_>>()
+/// Describes one thing of a target.
+///
+/// # Errors
+///
+/// [`Error::NotFound`] when the target is not on the library or holds no such thing;
+/// [`Error::Project`] when Gulliver cannot read it.
+pub fn thing(project: &Project, kernel: &mut Kernel, ask: &Ask) -> Result<ThingDetails, Error> {
+    let Ask { target, id: said } = ask;
+    let whole = views::whole(kernel, target, "name")?;
+    let Some(node) = found(&whole, said) else {
+        return Err(Error::NotFound(format!(
+            "`{said}` is not in {target}. `contents` lists what is, by package; a thing is named \
+             by its id, the last part of its id, or its name."
+        )));
     };
-    let (mut seen, mut queue, mut properties) = (
-        HashSet::new(),
-        std::collections::VecDeque::from([node.id.clone()]),
-        Vec::new(),
-    );
-    while let Some(at) = queue.pop_front() {
-        if !seen.insert(at.clone()) {
-            continue;
-        }
-        if let Some(found) = by_id.get(at.as_str()) {
-            for row in &found.rows {
-                let (file, about) = shapes
-                    .get(&(at.clone(), row.name.clone()))
-                    .cloned()
-                    .unwrap_or_default();
-                let to = row.to.as_ref().map(|to| {
-                    let label = by_id.get(to.as_str()).map(|class| class.label.clone());
-                    RefersTo {
-                        id: to.clone(),
-                        label: label.unwrap_or_else(|| short(to).to_string()),
-                    }
-                });
-                properties.push(Property {
-                    name: row.name.clone(),
-                    value: row.value.clone(),
-                    note: row.many.then_some("any number"),
-                    about,
-                    from: (at != node.id).then(|| found.label.clone()),
-                    to,
-                    source: Source::common(file),
-                });
-            }
-        }
-        queue.extend(parents(&at));
-    }
-    let subclass = "subClassOf";
-    let named = |l: &bench_view::Link, extends: &str| {
-        if l.kind == LinkKind::Extends {
-            extends.to_string()
-        } else {
-            l.label.clone().unwrap_or_default()
-        }
+    let mut sources = Sources {
+        project,
+        kernel,
+        target,
+        parts: Parts::default(),
     };
-    let out: Vec<Linked> = graph
-        .links
+    let iri = written(&node.id)?;
+    let things = whole.graph.things().into_iter();
+    let about = About {
+        kind: target.kind,
+        whole: &whole,
+        node,
+        by_id: things.map(|thing| (thing.id.as_str(), thing)).collect(),
+        of_it: sources.said_of(&iri)?,
+        to_it: sources.said_to(&iri)?,
+    };
+    let (kind, told) = match target.kind {
+        Kind::Schema => (ThingKind::Class, about.class(&mut sources)?),
+        Kind::Model => (ThingKind::Element, about.element(&mut sources)?),
+    };
+    let files: BTreeSet<&String> = about
+        .of_it
         .iter()
-        .filter(|l| l.from == node.id)
-        .map(|l| {
-            let file = if l.kind == LinkKind::Extends {
-                of_it
-                    .iter()
-                    .find(|(_, p, o, _)| short(p) == subclass && *o == l.to)
-                    .and_then(|(file, ..)| file.clone())
-            } else {
-                shapes
-                    .get(&(node.id.clone(), l.label.clone().unwrap_or_default()))
-                    .and_then(|(file, _)| file.clone())
-            };
-            link(&named(l, "extends"), &l.to, &file)
-        })
+        .filter_map(|said| said.file.as_ref())
         .collect();
-    let into: Vec<Linked> = graph
-        .links
-        .iter()
-        .filter(|l| l.to == node.id)
-        .map(|l| {
-            let file = if l.kind == LinkKind::Extends {
-                to_it
-                    .get(&(l.from.clone(), subclass.to_string()))
-                    .cloned()
-                    .flatten()
-            } else {
-                shapes
-                    .get(&(l.from.clone(), l.label.clone().unwrap_or_default()))
-                    .and_then(|(file, _)| file.clone())
-            };
-            link(&named(l, "extended by"), &l.from, &file)
-        })
-        .collect();
-    let about = of_it
-        .iter()
-        .find(|(_, property, ..)| property == COMMENT)
-        .map(|(_, _, comment, _)| comment.clone());
-    Ok(Told {
-        properties,
-        out,
-        into,
-        about,
-        class: None,
+    Ok(ThingDetails {
+        target: target.to_string(),
+        kind,
+        id: node.id.clone(),
+        short: short(&node.id).to_string(),
+        name: whole.name.get(&node.id).unwrap_or(&node.label).clone(),
+        class: told.class,
+        package: whole.package.get(&node.id).cloned(),
+        about: told.about,
+        files: files.into_iter().cloned().collect(),
+        properties: told.properties,
+        out: told.out,
+        into: told.into,
+        around: views::around_a(target.kind).name,
     })
 }

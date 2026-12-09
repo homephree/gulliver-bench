@@ -17,15 +17,23 @@
 //! assert!(matches!("nonsense".parse::<Command>(), Err(Error::NoSuchCommand { .. })));
 //! ```
 //!
+//! What a command takes is a struct of its own too, which reads itself from the call's JSON and
+//! refuses what it does not know. Its schema is what `commands` lists and what an agent is told
+//! each tool takes, so the words beside an argument are the comment on its field.
+//!
 //! A command's answer is a struct of its own, written beside the function that makes it. The table
 //! turns it into JSON, which is what every way in speaks, and the page's types are generated from
 //! the same structs (`tools/page-types.sh`).
 
 use crate::kernel::Kernel;
-use crate::library::Target;
+use crate::library::OfTarget;
 use crate::project::{self, Project};
 use crate::{Error, guide, library, thing, views};
-use serde::Serialize;
+use schemars::generate::SchemaSettings;
+use schemars::transform::RecursiveTransform;
+use schemars::{JsonSchema, Schema};
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::path::Path;
 use strum::{Display, EnumString, VariantArray};
@@ -50,58 +58,25 @@ impl Desk {
     }
 }
 
-/// One call: who is asking, and with what.
-pub struct Ask<'a> {
-    pub person: &'a str,
-    pub arguments: &'a Value,
-}
+/// A JSON object: names and their values.
+pub type JsonObject = serde_json::Map<String, Value>;
 
-impl Ask<'_> {
-    /// Returns the argument of this name, when it was given and is text.
-    fn text(&self, name: &str) -> Option<&str> {
-        self.arguments.get(name).and_then(Value::as_str)
-    }
-
-    /// Reads the argument `target`.
-    ///
-    /// # Errors
-    ///
-    /// [`Error::Invalid`] when it is not written as a target.
-    fn target(&self) -> Result<Target, Error> {
-        self.text("target").unwrap_or_default().parse()
-    }
-}
-
-/// One argument a command takes.
-#[derive(Debug, Clone, Copy, Serialize, TS)]
+/// One argument a command takes, as `commands` lists it.
+#[derive(Debug, Clone, Serialize, TS)]
 #[ts(export_to = "answers.ts")]
 pub struct Argument {
-    pub name: &'static str,
+    /// The argument's name.
+    pub name: String,
     /// Whether the command cannot be called without it.
     pub needed: bool,
     /// What it is and what it may be, in a sentence or two.
-    pub about: &'static str,
+    pub about: String,
 }
 
-impl Argument {
-    /// Describes an argument the command cannot be called without.
-    const fn needed(name: &'static str, about: &'static str) -> Argument {
-        Argument {
-            name,
-            needed: true,
-            about,
-        }
-    }
-
-    /// Describes an argument the command can be called without.
-    const fn optional(name: &'static str, about: &'static str) -> Argument {
-        Argument {
-            name,
-            needed: false,
-            about,
-        }
-    }
-}
+/// What a command takes when it takes nothing.
+#[derive(Debug, Clone, Copy, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Nothing {}
 
 /// A command of the bench. Its name, in a call and in an answer alike, is this in lower case.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS, Display, EnumString, VariantArray)]
@@ -132,13 +107,15 @@ fn no_such_command(name: &str) -> Error {
 }
 
 /// One row of the table, as `commands` answers it: a command, what it is for and what it takes.
-#[derive(Debug, Clone, Copy, Serialize, TS)]
+#[derive(Debug, Clone, Serialize, TS)]
 #[ts(export_to = "answers.ts")]
 pub struct CommandSummary {
+    /// The command.
     pub name: Command,
     /// What the command is for, as a sentence.
     pub about: &'static str,
-    pub takes: &'static [Argument],
+    /// The arguments it takes.
+    pub takes: Vec<Argument>,
 }
 
 /// What `stamp` answers.
@@ -148,77 +125,6 @@ pub struct Stamp {
     /// A number that changes whenever a file of the library has.
     pub stamp: u64,
 }
-
-const TARGET: Argument = Argument::needed(
-    "target",
-    "A schema or model on the library, with its kind: `schema:@id` or `model:@id`. `library` lists \
-     them.",
-);
-
-/// What `view` takes.
-const VIEW_ARGUMENTS: &[Argument] = &[
-    TARGET,
-    Argument::optional(
-        "view",
-        "Which view, as `views` names them. Without one, the first: the class map of a schema, the \
-         flow of a model.",
-    ),
-    Argument::optional(
-        "focus",
-        "The thing the view starts from, for a view that starts from one: its id in full, the last \
-         part of its id, or its name.",
-    ),
-    Argument::optional(
-        "to",
-        "Trace: where the paths end. Without it, everything downstream of `focus`.",
-    ),
-    Argument::optional(
-        "depth",
-        "Around a class, neighbourhood: how many links out from `focus`. 1 if not said.",
-    ),
-    Argument::optional(
-        "group",
-        "`package`, `class` (a model's elements) or `` for no grouping. Each view starts where \
-         `views` says.",
-    ),
-    Argument::optional("nest", "Containment: the name of the link to nest by."),
-    Argument::optional(
-        "colour",
-        "`file` colours each thing by the file that says it. Without it, by package or class.",
-    ),
-    Argument::optional(
-        "shut",
-        "A list of the ids of containers to draw shut, as one box each. The answer's `containers` \
-         lists what can be.",
-    ),
-    Argument::optional(
-        "properties",
-        "true or false: each box lists its properties.",
-    ),
-    Argument::optional("links", "true or false: the links are drawn."),
-    Argument::optional("extends", "true or false: a schema's `extends` are drawn."),
-    Argument::optional("names", "true or false: each link says its name."),
-    Argument::optional(
-        "layout",
-        "`layered`, `mrtree`, `rectpacking`, `stress` or `force`.",
-    ),
-    Argument::optional("direction", "`RIGHT` or `DOWN`."),
-];
-
-/// What `thing` takes.
-const THING_ARGUMENTS: &[Argument] = &[
-    TARGET,
-    Argument::needed(
-        "id",
-        "The thing: its id in full, the last part of its id, or its name. `contents` lists them.",
-    ),
-];
-
-/// What `guide` takes.
-const GUIDE_ARGUMENTS: &[Argument] = &[Argument::optional(
-    "topic",
-    "A topic's name, as the list of topics gives it. Without one, the list.",
-)];
 
 impl Command {
     /// Every command, in the order they are listed in.
@@ -259,40 +165,74 @@ impl Command {
         }
     }
 
-    /// Returns the arguments the command takes.
-    pub fn takes(self) -> &'static [Argument] {
+    /// Returns the JSON Schema of what the command takes: an object, each argument a property
+    /// described by the comment on its field.
+    pub fn schema(self) -> JsonObject {
         match self {
-            Command::Project | Command::Library | Command::Stamp | Command::Commands => &[],
-            Command::Contents | Command::Views => &[TARGET],
-            Command::View => VIEW_ARGUMENTS,
-            Command::Thing => THING_ARGUMENTS,
-            Command::Guide => GUIDE_ARGUMENTS,
+            Command::Project | Command::Library | Command::Stamp | Command::Commands => {
+                schema_of::<Nothing>()
+            }
+            Command::Contents | Command::Views => schema_of::<OfTarget>(),
+            Command::View => schema_of::<views::Ask>(),
+            Command::Thing => schema_of::<thing::Ask>(),
+            Command::Guide => schema_of::<guide::Ask>(),
         }
     }
 
-    /// Runs the command, and gives its answer as JSON.
-    fn run(self, desk: &mut Desk, ask: &Ask) -> Result<Value, Error> {
+    /// Returns the arguments the command takes, read from its schema.
+    pub fn takes(self) -> Vec<Argument> {
+        let schema = self.schema();
+        let needed: Vec<&str> = schema
+            .get("required")
+            .and_then(Value::as_array)
+            .map(|names| names.iter().filter_map(Value::as_str).collect())
+            .unwrap_or_default();
+        let properties = schema.get("properties").and_then(Value::as_object);
+        let argument = |(name, property): (&String, &Value)| Argument {
+            name: name.clone(),
+            needed: needed.contains(&name.as_str()),
+            about: property["description"]
+                .as_str()
+                .unwrap_or_default()
+                .to_string(),
+        };
+        properties.into_iter().flatten().map(argument).collect()
+    }
+
+    /// Runs the command for one person, and gives its answer as JSON.
+    fn run(self, desk: &mut Desk, person: &str, arguments: &Value) -> Result<Value, Error> {
+        let (project, common) = (&desk.project, &mut desk.common);
         match self {
-            Command::Project => json(Ok(desk.project.summary(ask.person))),
-            Command::Library => json(library::listed(&desk.project, &desk.common)),
-            Command::Contents => json(library::contents(&mut desk.common, &ask.target()?)),
-            Command::Views => json(Ok(views::catalogue(&ask.target()?))),
-            Command::View => json(views::view(&desk.project, &mut desk.common, ask.arguments)),
-            Command::Thing => {
-                let id = ask.text("id").unwrap_or_default();
-                json(thing::thing(
-                    &desk.project,
-                    &mut desk.common,
-                    &ask.target()?,
-                    id,
-                ))
+            Command::Project => {
+                let Nothing {} = self.read(arguments)?;
+                json(Ok(project.summary(person)))
             }
-            Command::Stamp => json(desk.common.refresh().map(|stamp| Stamp { stamp })),
-            Command::Guide => match ask.text("topic") {
-                Some(name) => json(guide::topic(&desk.project, name)),
-                None => json(Ok(guide::topics(&desk.project))),
+            Command::Library => {
+                let Nothing {} = self.read(arguments)?;
+                json(library::listed(project, common))
+            }
+            Command::Contents => {
+                let OfTarget { target } = self.read(arguments)?;
+                json(library::contents(common, &target))
+            }
+            Command::Views => {
+                let OfTarget { target } = self.read(arguments)?;
+                json(Ok(views::catalogue(&target)))
+            }
+            Command::View => json(views::view(project, common, &self.read(arguments)?)),
+            Command::Thing => json(thing::thing(project, common, &self.read(arguments)?)),
+            Command::Stamp => {
+                let Nothing {} = self.read(arguments)?;
+                json(common.refresh().map(|stamp| Stamp { stamp }))
+            }
+            Command::Guide => match self.read(arguments)? {
+                guide::Ask { topic: Some(name) } => json(guide::topic(project, &name)),
+                guide::Ask { topic: None } => json(Ok(guide::topics(project))),
             },
-            Command::Commands => json(Ok(table())),
+            Command::Commands => {
+                let Nothing {} = self.read(arguments)?;
+                json(Ok(table()))
+            }
         }
     }
 
@@ -312,7 +252,7 @@ impl Command {
         if takes.is_empty() {
             out.push_str("\n  It takes no arguments.\n");
         }
-        for argument in takes {
+        for argument in &takes {
             let needed = if argument.needed { "  (needed)" } else { "" };
             out.push_str(&format!(
                 "\n  {}{needed}\n      {}\n",
@@ -335,49 +275,46 @@ impl Command {
         out
     }
 
-    /// Checks what was given against what the command takes: an object, with every needed
-    /// argument and no argument the command does not have.
+    /// Reads what the command takes from a call's arguments: a JSON object, or nothing at all
+    /// where every argument can be left out.
     ///
     /// # Errors
     ///
-    /// [`Error::Invalid`], which says what is wrong and then how the command is used.
-    fn check(self, arguments: &Value) -> Result<(), Error> {
-        let none = serde_json::Map::new();
+    /// [`Error::Invalid`] when an argument is missing, is not one the command has, or is not what
+    /// it should be. The error says which, and then how the command is used.
+    fn read<A: DeserializeOwned>(self, arguments: &Value) -> Result<A, Error> {
         let given = match arguments {
-            Value::Null => &none,
-            Value::Object(given) => given,
-            _ => {
-                return Err(
-                    self.misused("a command's arguments are an object of names and values.".into())
-                );
-            }
+            Value::Null => Value::Object(serde_json::Map::new()),
+            Value::Object(_) => arguments.clone(),
+            _ => return Err(self.misused("its arguments are an object of names and values")),
         };
-        let takes = self.takes();
-        let missing: Vec<&str> = takes
-            .iter()
-            .filter(|argument| argument.needed)
-            .filter(|argument| given.get(argument.name).is_none_or(Value::is_null))
-            .map(|argument| argument.name)
-            .collect();
-        if !missing.is_empty() {
-            let names = missing.join("` and `");
-            return Err(self.misused(format!("{self} needs `{names}`.")));
-        }
-        let stray: Vec<&str> = given
-            .keys()
-            .map(String::as_str)
-            .filter(|key| !takes.iter().any(|argument| argument.name == *key))
-            .collect();
-        if !stray.is_empty() {
-            let names = stray.join("`, `");
-            return Err(self.misused(format!("`{names}` is not an argument of {self}.")));
-        }
-        Ok(())
+        serde_json::from_value(given).map_err(|problem| self.misused(&problem.to_string()))
     }
 
     /// Makes the error for a command called wrongly: what is wrong, then how the command is used.
-    fn misused(self, wrong: String) -> Error {
-        Error::Invalid(format!("{wrong}\n\n{}", self.usage()))
+    fn misused(self, wrong: &str) -> Error {
+        let wrong = wrong.trim_end_matches('.');
+        Error::Invalid(format!(
+            "{self} cannot be called that way: {wrong}.\n\n{}",
+            self.usage()
+        ))
+    }
+}
+
+/// Writes the JSON Schema of a command's arguments, with every type written out where it is used:
+/// a tool's schema stands alone.
+fn schema_of<A: JsonSchema>() -> JsonObject {
+    let mut settings = SchemaSettings::draft2020_12().with_transform(RecursiveTransform(unwrapped));
+    settings.inline_subschemas = true;
+    let mut schema = settings.into_generator().into_root_schema_for::<A>();
+    std::mem::take(schema.ensure_object())
+}
+
+/// Takes the line ends out of a schema's description. The description is a comment in the code,
+/// wrapped to fit the code's width, and where its lines end is no part of what it says.
+fn unwrapped(schema: &mut Schema) {
+    if let Some(Value::String(description)) = schema.get_mut("description") {
+        *description = description.replace('\n', " ");
     }
 }
 
@@ -419,6 +356,5 @@ pub fn call(
     arguments: &Value,
 ) -> Result<Value, Error> {
     let person = project::person(person)?;
-    command.check(arguments)?;
-    command.run(desk, &Ask { person, arguments })
+    command.run(desk, person, arguments)
 }

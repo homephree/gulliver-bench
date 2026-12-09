@@ -2,7 +2,7 @@
 //! commands reached the same way by every front end, and the rule that the bench writes in two
 //! places only.
 
-use bench_core::{Bench, Command, Error, guide, mcp};
+use bench_core::{Bench, Command, Error, guide};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -312,7 +312,7 @@ fn a_call_without_what_it_needs_is_told_how() {
     let missing = wrong(Command::Contents, Value::Null);
     assert!(
         matches!(&missing, Error::Invalid(why)
-            if why.starts_with("contents needs `target`.")
+            if why.starts_with("contents cannot be called that way: missing field `target`.")
                 && why.contains("gulliver-bench call contents '{\"target\": \"…\"}'")),
         "{missing:?}"
     );
@@ -321,10 +321,15 @@ fn a_call_without_what_it_needs_is_told_how() {
         matches!(&not_a_target, Error::Invalid(why) if why.contains("is not a target")),
         "{not_a_target:?}"
     );
+    let not_an_object = wrong(Command::Contents, json!(["model:@corner-clinic"]));
+    assert!(
+        matches!(&not_an_object, Error::Invalid(why) if why.contains("an object of names")),
+        "{not_an_object:?}"
+    );
     let stray = wrong(Command::Library, json!({ "variant": "x" }));
     assert!(
         matches!(&stray, Error::Invalid(why)
-            if why.starts_with("`variant` is not an argument of library.")),
+            if why.starts_with("library cannot be called that way: unknown field `variant`")),
         "{stray:?}"
     );
 }
@@ -419,14 +424,22 @@ fn every_command_says_what_it_is_for_and_the_guide_names_it() {
             "the guide does not mention the command `{command}`"
         );
         let takes = command.takes();
-        let mut names: Vec<&str> = takes.iter().map(|argument| argument.name).collect();
-        names.sort_unstable();
-        names.dedup();
-        assert_eq!(
-            names.len(),
-            takes.len(),
-            "{command} names an argument twice"
-        );
+        for argument in &takes {
+            assert!(
+                argument.about.ends_with('.') && !argument.about.contains('\n'),
+                "{command} does not say what `{}` is, in sentences: {:?}",
+                argument.name,
+                argument.about
+            );
+        }
+        // What `commands` lists is what the command reads: called with nothing, it is refused
+        // just when it needs something.
+        let needs = takes.iter().any(|argument| argument.needed);
+        let refused = Bench::open(&demo())
+            .unwrap()
+            .call(PERSON, *command, &Value::Null)
+            .is_err();
+        assert_eq!(refused, needs, "{command}");
     }
 }
 
@@ -482,71 +495,4 @@ fn the_guide_lists_its_topics_and_a_project_may_add_its_own() {
         matches!(&missing, Error::NotFound(why) if why.contains("what-this-is")),
         "{missing:?}"
     );
-}
-
-#[test]
-fn an_agent_is_offered_the_same_table_and_gets_the_same_answers() {
-    let bench = Bench::open(&demo()).unwrap();
-    let ask = |request: Value| mcp::answer(&bench, PERSON, &request);
-    let hello = ask(json!({
-        "jsonrpc": "2.0",
-        "id": 1,
-        "method": "initialize",
-        "params": { "protocolVersion": "2025-06-18" },
-    }))
-    .unwrap();
-    assert_eq!(hello["result"]["serverInfo"]["name"], "gulliver-bench");
-    assert!(
-        ask(json!({ "jsonrpc": "2.0", "method": "notifications/initialized" })).is_none(),
-        "a notification is not answered"
-    );
-    let tools = ask(json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list" })).unwrap();
-    let offered: Vec<&str> = tools["result"]["tools"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|t| t["name"].as_str().unwrap())
-        .collect();
-    let commands: Vec<String> = Command::ALL.iter().map(Command::to_string).collect();
-    assert_eq!(offered, commands);
-    assert_eq!(
-        tools["result"]["tools"][2]["inputSchema"]["required"],
-        json!(["target"])
-    );
-    // The same command, asked for as a tool and called directly.
-    let arguments = json!({ "target": "model:@corner-clinic" });
-    let said = ask(json!({
-        "jsonrpc": "2.0",
-        "id": 3,
-        "method": "tools/call",
-        "params": { "name": "contents", "arguments": arguments },
-    }))
-    .unwrap();
-    assert_eq!(said["result"]["isError"], false);
-    let text: Value =
-        serde_json::from_str(said["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
-    assert_eq!(
-        text,
-        bench.call(PERSON, Command::Contents, &arguments).unwrap()
-    );
-    let refused = ask(json!({
-        "jsonrpc": "2.0",
-        "id": 4,
-        "method": "tools/call",
-        "params": { "name": "contents" },
-    }))
-    .unwrap();
-    assert_eq!(refused["result"]["isError"], true);
-    let no_tool = ask(json!({
-        "jsonrpc": "2.0",
-        "id": 6,
-        "method": "tools/call",
-        "params": { "name": "nonsense" },
-    }))
-    .unwrap();
-    assert_eq!(no_tool["result"]["isError"], true);
-    let why = no_tool["result"]["content"][0]["text"].as_str().unwrap();
-    assert!(why.contains("no command named nonsense"), "{why}");
-    let unknown = ask(json!({ "jsonrpc": "2.0", "id": 5, "method": "resources/list" })).unwrap();
-    assert_eq!(unknown["error"]["code"], -32601);
 }

@@ -4,7 +4,7 @@
 
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Write};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 
 const PROGRAM: &str = env!("CARGO_BIN_EXE_gulliver-bench");
 
@@ -66,6 +66,124 @@ impl Drop for Serving {
     }
 }
 
+/// The program serving the demo project's commands to an agent, with the agent's end held here.
+struct Agent {
+    program: Child,
+    to: ChildStdin,
+    from: BufReader<ChildStdout>,
+    asked: u64,
+}
+
+impl Agent {
+    /// Starts `gulliver-bench mcp` and greets it as an agent does.
+    fn start() -> Agent {
+        let mut program = Command::new(PROGRAM)
+            .args(["mcp", &demo(), "--as", "ann"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let to = program.stdin.take().unwrap();
+        let from = BufReader::new(program.stdout.take().unwrap());
+        let mut agent = Agent {
+            program,
+            to,
+            from,
+            asked: 0,
+        };
+        let me = json!({ "name": "the tests", "version": "0" });
+        let hello =
+            json!({ "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": me });
+        let greeted = agent.ask("initialize", hello);
+        assert_eq!(greeted["result"]["serverInfo"]["name"], "gulliver-bench");
+        agent.say(json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }));
+        agent
+    }
+
+    /// Sends one message.
+    fn say(&mut self, message: Value) {
+        writeln!(self.to, "{message}").unwrap();
+    }
+
+    /// Sends a request and waits for the answer to it.
+    fn ask(&mut self, method: &str, params: Value) -> Value {
+        self.asked += 1;
+        let id = self.asked;
+        self.say(json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params }));
+        loop {
+            let mut line = String::new();
+            let read = self.from.read_line(&mut line).unwrap();
+            assert!(read > 0, "the program stopped before answering {method}");
+            let answer: Value = serde_json::from_str(&line).unwrap();
+            if answer["id"] == id {
+                return answer;
+            }
+        }
+    }
+
+    /// Calls a tool, and returns whether it was refused and what it said.
+    fn call(&mut self, name: &str, arguments: Value) -> (bool, String) {
+        let answer = self.ask(
+            "tools/call",
+            json!({ "name": name, "arguments": arguments }),
+        );
+        let result = &answer["result"];
+        let text = result["content"][0]["text"].as_str().unwrap_or_default();
+        (result["isError"] == true, text.to_string())
+    }
+}
+
+impl Drop for Agent {
+    fn drop(&mut self) {
+        let _ = self.program.kill();
+        let _ = self.program.wait();
+    }
+}
+
+#[test]
+fn an_agent_is_offered_the_table_as_tools_whose_schemas_say_what_each_takes() {
+    let mut agent = Agent::start();
+    let listed = agent.ask("tools/list", json!({}));
+    let tools = listed["result"]["tools"].as_array().unwrap();
+    let (_, out, _) = call(&["commands"]);
+    let commands: Value = serde_json::from_str(&out).unwrap();
+    let names = |list: &[Value]| -> Vec<String> {
+        let name = |item: &Value| item["name"].as_str().unwrap().to_string();
+        list.iter().map(name).collect()
+    };
+    assert_eq!(names(tools), names(commands.as_array().unwrap()));
+
+    let view = tools.iter().find(|tool| tool["name"] == "view").unwrap();
+    let takes = &view["inputSchema"];
+    assert_eq!(takes["required"], json!(["target"]));
+    assert_eq!(takes["additionalProperties"], false);
+    let properties = &takes["properties"];
+    assert_eq!(properties["target"]["type"], "string");
+    assert!(properties["names"]["type"].to_string().contains("boolean"));
+    assert_eq!(properties["shut"]["type"], "array");
+    let layouts = properties["layout"].to_string();
+    assert!(
+        layouts.contains("\"mrtree\"") && layouts.contains("\"rectpacking\""),
+        "a choice's schema names what can be chosen: {layouts}"
+    );
+    let said = properties["focus"]["description"].as_str().unwrap();
+    assert!(said.starts_with("The thing the view starts from"), "{said}");
+
+    // A call the bench refuses is an answer, in the bench's words, marked as an error.
+    let (refused, why) = agent.call("contents", json!({}));
+    assert!(refused && why.contains("missing field `target`"), "{why}");
+    let (refused, why) = agent.call("nonsense", json!({}));
+    assert!(
+        refused && why.contains("no command named nonsense"),
+        "{why}"
+    );
+    let (refused, why) = agent.call("view", json!({ "target": "model:@m", "layout": "up" }));
+    assert!(refused && why.contains("unknown variant `up`"), "{why}");
+    // What the bench does not offer is refused by the protocol.
+    let unknown = agent.ask("resources/list", json!({}));
+    assert_eq!(unknown["error"]["code"], -32601);
+}
+
 #[test]
 fn one_command_answers_the_same_from_call_from_mcp_and_from_the_page() {
     let (ok, out, _) = call(&["contents", r#"{"target": "model:@corner-clinic"}"#]);
@@ -74,30 +192,10 @@ fn one_command_answers_the_same_from_call_from_mcp_and_from_the_page() {
     assert_eq!(called["count"], 25);
 
     // To an agent.
-    let mut agent = Command::new(PROGRAM)
-        .args(["mcp", &demo(), "--as", "ann"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()
-        .unwrap();
-    let request = json!({
-        "jsonrpc": "2.0",
-        "id": 1,
-        "method": "tools/call",
-        "params": { "name": "contents", "arguments": { "target": "model:@corner-clinic" } },
-    });
-    writeln!(agent.stdin.take().unwrap(), "{request}").unwrap();
-    let mut line = String::new();
-    BufReader::new(agent.stdout.take().unwrap())
-        .read_line(&mut line)
-        .unwrap();
-    agent.wait().unwrap();
-    let told: Value = serde_json::from_str(&line).unwrap();
-    assert_eq!(
-        serde_json::from_str::<Value>(told["result"]["content"][0]["text"].as_str().unwrap())
-            .unwrap(),
-        called
-    );
+    let (refused, told) =
+        Agent::start().call("contents", json!({ "target": "model:@corner-clinic" }));
+    assert!(!refused, "{told}");
+    assert_eq!(serde_json::from_str::<Value>(&told).unwrap(), called);
 
     // To the page, in a browser on this machine.
     let serving = Serving::start();
@@ -117,39 +215,82 @@ fn one_command_answers_the_same_from_call_from_mcp_and_from_the_page() {
     assert!(page.contains("<title>Gulliver Bench</title>"), "{page}");
 }
 
+/// Runs the program with these words, and returns whether it succeeded and what it wrote to
+/// standard error.
+fn program(words: &[&str]) -> (bool, String) {
+    let out = Command::new(PROGRAM).args(words).output().unwrap();
+    let problem = String::from_utf8_lossy(&out.stderr).to_string();
+    (out.status.success(), problem)
+}
+
 #[test]
 fn a_wrong_call_fails_and_says_how() {
     let (ok, out, problem) = call(&["contents"]);
     assert!(
-        !ok && out.is_empty() && problem.starts_with("contents needs `target`."),
+        !ok && out.is_empty()
+            && problem.starts_with("contents cannot be called that way: missing field `target`."),
         "{problem}"
     );
     let (ok, out, problem) = call(&["nonsense"]);
     assert!(
-        !ok && out.is_empty() && problem.starts_with("there is no command named nonsense."),
+        !ok && out.is_empty() && problem.contains("there is no command named nonsense."),
         "{problem}"
     );
     let (ok, _, problem) = call(&["contents", "model:@corner-clinic"]);
+    assert!(!ok && problem.contains("this is not JSON"), "{problem}");
+    let (ok, _, problem) = call(&["contents", "[1]"]);
+    assert!(!ok && problem.contains("are a JSON object"), "{problem}");
+    let demo = demo();
+    let (ok, problem) = program(&["call", "project", "--project", &demo, "--as", "../ann"]);
     assert!(
-        !ok && problem.contains("the arguments are not JSON"),
+        !ok && problem.contains("cannot be a person's name"),
         "{problem}"
     );
-    let named = Command::new(PROGRAM)
-        .args(["call", "project", "--project", &demo(), "--as", "../ann"])
+    let (ok, problem) = program(&["serve", &demo, "--port", "eighty"]);
+    assert!(
+        !ok && problem.contains("invalid value 'eighty'"),
+        "{problem}"
+    );
+}
+
+#[test]
+fn the_command_line_is_read_the_same_whatever_order_its_words_come_in() {
+    let demo = demo();
+    // A flag may come before the command's name.
+    let before = Command::new(PROGRAM)
+        .args(["call", "--as", "ann", "--project", &demo, "project"])
         .output()
         .unwrap();
+    let (_, after, _) = call(&["project"]);
+    assert!(before.status.success());
+    assert_eq!(String::from_utf8_lossy(&before.stdout), after);
+    // A flag is never taken for the command's name, nor a word too many let pass.
+    let (ok, problem) = program(&["call", "--project", &demo]);
+    assert!(!ok && problem.contains("<NAME>"), "{problem}");
+    let (ok, problem) = program(&["call", "project", "{}", "more", "--project", &demo]);
     assert!(
-        !named.status.success()
-            && String::from_utf8_lossy(&named.stderr).contains("cannot be a person's name")
+        !ok && problem.contains("unexpected argument 'more'"),
+        "{problem}"
     );
-    let ported = Command::new(PROGRAM)
-        .args(["serve", &demo(), "--port", "eighty"])
-        .output()
-        .unwrap();
+    // `serve` sees its project wherever the port is said.
+    let (ok, problem) = program(&["serve", "--port", "eighty", &demo]);
     assert!(
-        !ported.status.success()
-            && String::from_utf8_lossy(&ported.stderr).contains("`eighty` is not one")
+        !ok && problem.contains("invalid value 'eighty'"),
+        "{problem}"
     );
+    let (ok, problem) = program(&["serve", "--port", "1", "no-such-project"]);
+    assert!(!ok && problem.contains("no-such-project"), "{problem}");
+    // A project is named once.
+    let (ok, problem) = program(&["mcp", &demo, "--project", &demo]);
+    assert!(!ok && problem.contains("once"), "{problem}");
+    // A mistyped form is not a project to open a window on.
+    let (ok, problem) = program(&["rendr"]);
+    assert!(
+        !ok && problem.contains("there is no project at `rendr`"),
+        "{problem}"
+    );
+    let (ok, problem) = program(&["rendr", "model:@corner-clinic", "map"]);
+    assert!(!ok && problem.contains("render"), "{problem}");
 }
 
 #[test]
@@ -212,8 +353,5 @@ fn render_writes_the_picture_that_view_answers_with() {
         "{problem}"
     );
     let (ok, _, problem) = run(&[]);
-    assert!(
-        !ok && problem.contains("render needs a target"),
-        "{problem}"
-    );
+    assert!(!ok && problem.contains("<TARGET>"), "{problem}");
 }

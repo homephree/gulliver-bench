@@ -652,7 +652,7 @@ fn a_view_asked_for_wrongly_is_told_how() {
         ),
         (
             json!({ "target": MODEL, "sideways": true }),
-            "`sideways` is not an argument of view",
+            "unknown field `sideways`",
         ),
     ] {
         let error = wrong(arguments);

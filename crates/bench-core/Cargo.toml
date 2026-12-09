@@ -16,6 +16,7 @@ serde-saphyr = "1.1.0"
 ts-rs = "12"
 thiserror.workspace = true
 strum = { version = "0.28", features = ["derive"] }
+schemars = { version = "1", features = ["preserve_order"] }
 
 [dev-dependencies]
 roxmltree.workspace = true

@@ -15,8 +15,8 @@ Gulliver itself is a sibling checkout at `../gulliver` and is used unchanged.
 
 - `crates/bench-view`: view data to ELK to SVG. Knows no Gulliver.
 - `crates/bench-core`: the project file, Gulliver linked in (`kernel.rs` only), the library by package, the views
-  (`views/`, `legend.rs`), what a selected thing says (`thing.rs`), the one table of commands, the guide, the agent's face.
-- `crates/gulliver-bench`: the one program: the window, `call`, `render`, `mcp`, `serve`.
+  (`views/`, `legend.rs`), what a selected thing says (`thing.rs`), the one table of commands, the guide.
+- `crates/gulliver-bench`: the one program: the window, `call`, `render`, `mcp` (`mcp.rs`), `serve` (`serve.rs`).
 - `web/`: the page. It draws what commands answer; which views and controls there are comes from `views`.
 - `examples/corner-clinic`: the demo and test project, with a legend for its map.
 
@@ -79,23 +79,28 @@ The repair, in the order proposed to the owner. Each is a step: do not begin one
    handed. `views/reshape.rs` holds the ways of making one view's data from another's, `views/colour.rs` the
    colouring. A value a control cannot take is now refused by serde when the call is read, whatever the view.
 6. `thing.rs` (the last `#[allow]`), and `clap` for `main.rs`. `mcp.rs` wants the same look as `serve.rs`; with it,
-   each command's arguments as a struct that deserialises, so the tools' schemas say what each argument is.
+   each command's arguments as a struct that deserialises, so the tools' schemas say what each argument is. **Done.**
+   - **Arguments.** What a command takes is a struct beside the command (`views::Ask`, `thing::Ask`, `guide::Ask`,
+     `library::OfTarget`, `commands::Nothing`), deriving `Deserialize` with `deny_unknown_fields` and
+     `schemars::JsonSchema`. `Command::run` reads it with serde; `Command::schema` gives its JSON Schema, and
+     `commands`, the usage text and the agent's tools are all written from that schema. The words beside an argument
+     are the doc comment on its field. A new argument is a field with a comment, and nothing else.
+   - **The agent's face** is `crates/gulliver-bench/src/mcp.rs`, beside `serve.rs`, on the `rmcp` library: the bench
+     says which tools there are and answers a call, and the library speaks the protocol. An agent must greet the
+     program (`initialize`) before it asks, as the protocol says.
+   - **The command line** is read by `clap` from `Cli` and `Form` in `main.rs`; `--help` is their doc comments, and
+     ends with the bench's commands. `--project` and `--as` go anywhere. The five faults found on 2026-12-08 are put
+     right and tested in `tests/program.rs`. A wrong command line ends with status 2, a refused call with 1.
+   - **`thing.rs`** has no `#[allow]`: `Sources` reads what the library says and which file says it, and `About` is
+     one thing with what was read of it, described as a class or as an element.
 7. Documentation in rustdoc's shape, with `missing_docs` held by the check. Begun in `bench-view/src/data.rs`.
-
-Still over 100 columns, waiting on step 6: the help text in `main.rs`.
 
 Done apart from the steps, at the owner's asking (2026-12-08): **the commands are an enum**, `bench_core::Command`.
 `Bench::call` takes a `Command`, never a name; each way in reads the name it is handed once, with
 `name.parse::<Command>()`, which fails with `Error::NoSuchCommand`. What a command is for, what it takes and what runs
 it are each a `match` on the enum in `commands.rs`, so the compiler says where a new command is not yet answered for.
-A new command is: a variant; an arm in `about`, `takes` and `run`; its example arguments in `tests/frame.rs`; a mention
+A new command is: a variant; an arm in `about`, `schema` and `run`, with a struct for what it takes; its example arguments in `tests/frame.rs`; a mention
 in the guide. The page's `call` takes the generated type `Command`, so a name the bench has not is a type error there.
-`clap` was not needed for this and is still step 6.
-
-Found while testing every way in (2026-12-08), all in how `main.rs` reads the command line by hand, and all for step
-6 to put right and to test: `call --as ann project` (a flag before the name) and `call --project X` (a flag and no
-name) take the flag for the command's name; a word too many is ignored without a word; `serve --port N project` does
-not see the project; and a mistyped form (`gulliver-bench rendr ...`) opens the window on a project of that name.
 
 ## Working rules
 
