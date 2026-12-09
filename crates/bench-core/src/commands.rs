@@ -41,6 +41,7 @@ use ts_rs::TS;
 
 /// What the bench thread owns: the open project, and common's library loaded by Gulliver.
 pub struct Desk {
+    /// The open project.
     pub project: Project,
     common: Kernel,
 }
@@ -88,14 +89,23 @@ pub struct Nothing {}
 )]
 #[ts(export_to = "answers.ts", rename_all = "lowercase")]
 pub enum Command {
+    /// The open project, and whose changes these are.
     Project,
+    /// What is on the library.
     Library,
+    /// One schema's classes, or one model's elements, by package.
     Contents,
+    /// The views there are of a schema or a model.
     Views,
+    /// One view of a schema or a model.
     View,
+    /// One class or element, as the properties pane shows it.
     Thing,
+    /// Whether the library's files have changed.
     Stamp,
+    /// The guide's topics, or one of them.
     Guide,
+    /// This table.
     Commands,
 }
 

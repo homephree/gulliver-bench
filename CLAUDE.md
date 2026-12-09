@@ -93,7 +93,11 @@ The repair, in the order proposed to the owner. Each is a step: do not begin one
      right and tested in `tests/program.rs`. A wrong command line ends with status 2, a refused call with 1.
    - **`thing.rs`** has no `#[allow]`: `Sources` reads what the library says and which file says it, and `About` is
      one thing with what was read of it, described as a class or as an element.
-7. Documentation in rustdoc's shape, with `missing_docs` held by the check. Begun in `bench-view/src/data.rs`.
+7. Documentation in rustdoc's shape, with `missing_docs` held by the check. **Done.** The workspace's `Cargo.toml`
+   turns on `missing_docs`, and clippy's `missing_errors_doc` and `missing_panics_doc`, for all three crates;
+   `tools/check.sh` makes every warning an error and builds the documentation with `cargo doc`, so an item that does
+   not say what it is, or a link in a comment that leads nowhere, fails the check. `cargo doc --workspace --no-deps
+   --document-private-items --open` reads it.
 
 Done apart from the steps, at the owner's asking (2026-12-08): **the commands are an enum**, `bench_core::Command`.
 `Bench::call` takes a `Command`, never a name; each way in reads the name it is handed once, with

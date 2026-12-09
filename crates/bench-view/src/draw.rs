@@ -1,6 +1,6 @@
 //! A placed scene as SVG.
 //!
-//! Positions are already fixed, and [`look`] says how each shape appears, so this only writes
+//! Positions are already fixed, and `look.rs` says how each shape appears, so this only writes
 //! elements: one function a shape. They are built with the `svg` crate, which escapes every
 //! attribute and every piece of text as it writes them, so nothing a model says can break the
 //! picture.

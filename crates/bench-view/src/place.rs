@@ -14,6 +14,7 @@ use std::collections::HashMap;
 #[error("the layout engine could not place the view: {0}")]
 pub struct LayoutError(pub String);
 
+/// A layout engine: something that can give every box and link of an ELK graph a place.
 pub trait Placer {
     /// Places an ELK graph: the same graph back, with a position for every box and link.
     ///
@@ -36,9 +37,13 @@ impl Placer for ElkRs {
 /// A rectangle on the picture: its top left corner and its size.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Frame {
+    /// The left edge.
     pub x: f64,
+    /// The top edge.
     pub y: f64,
+    /// How wide it is.
     pub width: f64,
+    /// How high it is.
     pub height: f64,
 }
 
@@ -52,7 +57,9 @@ impl Frame {
 /// A box with other shapes inside it, placed.
 #[derive(Debug, Clone, Serialize)]
 pub struct PlacedContainer {
+    /// Where it is, and how large.
     pub frame: Frame,
+    /// The name written on it.
     pub label: String,
     /// The small line above the label, when it has one.
     pub kind: Option<String>,
@@ -62,13 +69,16 @@ pub struct PlacedContainer {
     pub element: String,
     /// Only a grouping (a package, a class of elements), not a thing in the model.
     pub grouping: bool,
+    /// In a comparison: what became of it.
     pub mark: Option<Mark>,
 }
 
 /// A box with nothing drawn inside it but its own rows, placed.
 #[derive(Debug, Clone, Serialize)]
 pub struct PlacedBox {
+    /// Where it is, and how large.
     pub frame: Frame,
+    /// The name written on it.
     pub label: String,
     /// The small line above the label, when it has one.
     pub kind: Option<String>,
@@ -80,6 +90,7 @@ pub struct PlacedBox {
     pub rows: Vec<String>,
     /// How many boxes it stands for, when it is a container that was shut.
     pub holds: Option<usize>,
+    /// In a comparison: what became of it.
     pub mark: Option<Mark>,
     /// Drawn pale: there, but not the point.
     pub faded: bool,
@@ -90,6 +101,7 @@ pub struct PlacedBox {
 pub struct PlacedLink {
     /// The points the line goes through, from its start to its arrowhead.
     pub points: Vec<(f64, f64)>,
+    /// What the link says, which decides how it is drawn.
     pub kind: LinkKind,
     /// The id of the shape it leaves.
     pub from: String,
@@ -99,6 +111,7 @@ pub struct PlacedLink {
     pub name: Option<String>,
     /// The name as it is written on the link, when it is.
     pub label: Option<LinkLabel>,
+    /// In a comparison: what became of it.
     pub mark: Option<Mark>,
 }
 
@@ -109,6 +122,7 @@ pub struct LinkLabel {
     pub x: f64,
     /// The top of that space.
     pub y: f64,
+    /// The name, as it is written.
     pub text: String,
 }
 
@@ -116,16 +130,22 @@ pub struct LinkLabel {
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "shape", rename_all = "lowercase")]
 pub enum Shape {
+    /// A box with other shapes inside it.
     Container(PlacedContainer),
+    /// A box with nothing inside it but its own rows.
     Box(PlacedBox),
+    /// A link between two shapes.
     Link(PlacedLink),
 }
 
 /// A view with a place for everything in it: what [`draw::svg`](crate::draw::svg) draws.
 #[derive(Debug, Clone, Serialize)]
 pub struct Placed {
+    /// The view's title.
     pub title: String,
+    /// How wide the whole picture is.
     pub width: f64,
+    /// How high the whole picture is.
     pub height: f64,
     /// Containers first (outermost first), then links, then boxes: the order they are drawn in, so
     /// that what is in front is drawn last.

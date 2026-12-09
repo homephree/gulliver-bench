@@ -193,6 +193,7 @@ pub struct Library {
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export_to = "answers.ts")]
 pub struct LibraryEntry {
+    /// Whether it is a schema or a model.
     pub kind: Kind,
     /// Its id, without the `@`.
     pub id: String,
@@ -252,6 +253,7 @@ const ELEMENTS: &str = r#"SELECT ?element ?class ?package ?name WHERE {
 pub struct Contents {
     /// The target that was asked about.
     pub target: String,
+    /// Whether the target is a schema or a model.
     pub kind: Kind,
     /// The target's id, without its kind or the `@`.
     pub id: String,
@@ -265,6 +267,7 @@ pub struct Contents {
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export_to = "answers.ts")]
 pub struct Package {
+    /// The package's name. For the things that have none, `No package`.
     pub name: String,
     /// Whether this holds the things that have no package, and so is no package of the schema's.
     pub unpackaged: bool,

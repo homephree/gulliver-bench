@@ -48,10 +48,13 @@ struct Written {
 /// An open project: what its file says, with every path made whole.
 #[derive(Debug, Clone)]
 pub struct Project {
+    /// What the project is called.
     pub title: String,
+    /// What the project is about, in a sentence or two.
     pub about: String,
     /// The directory the project file lies in. Every path shown to a person is relative to it.
     pub directory: PathBuf,
+    /// The project file itself.
     pub file: PathBuf,
     /// Gulliver's library file: what common is.
     pub library: PathBuf,
@@ -61,6 +64,7 @@ pub struct Project {
     pub changes: PathBuf,
     /// Common's regression tests.
     pub tests: PathBuf,
+    /// The legend the project's map goes by, when the project has one.
     pub legend: Option<PathBuf>,
 }
 

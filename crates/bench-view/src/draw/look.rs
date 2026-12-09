@@ -51,7 +51,9 @@ const EXTENDS_DASHES: &str = "5 3";
 /// One colour of the theme: a soft fill and the strong line that goes with it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Tone {
+    /// The colour inside a box, as CSS writes it.
     pub fill: &'static str,
+    /// The colour of a box's edge, as CSS writes it.
     pub line: &'static str,
 }
 

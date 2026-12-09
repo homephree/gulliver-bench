@@ -143,6 +143,9 @@ export type Contents = {
    * The target that was asked about.
    */
   target: string;
+  /**
+   * Whether the target is a schema or a model.
+   */
   kind: Kind;
   /**
    * The target's id, without its kind or the `@`.
@@ -273,6 +276,9 @@ export type Library = {
  * One schema or model on the library.
  */
 export type LibraryEntry = {
+  /**
+   * Whether it is a schema or a model.
+   */
   kind: Kind;
   /**
    * Its id, without the `@`.
@@ -331,6 +337,9 @@ export type Owner = "common";
  * The things of one package.
  */
 export type Package = {
+  /**
+   * The package's name. For the things that have none, `No package`.
+   */
   name: string;
   /**
    * Whether this holds the things that have no package, and so is no package of the schema's.
@@ -450,7 +459,13 @@ export type ProjectSummary = {
  * range; for an element it is a value the element has.
  */
 export type Property = {
+  /**
+   * The property's name.
+   */
   name: string;
+  /**
+   * A class's property's range, or an element's property's value.
+   */
   value: string;
   /**
    * For a class's property that may have more than one value: how many.
@@ -481,7 +496,16 @@ export type Property = {
 /**
  * The class a property refers to.
  */
-export type RefersTo = { id: string; label: string };
+export type RefersTo = {
+  /**
+   * The class's id in full.
+   */
+  id: string;
+  /**
+   * The class's name.
+   */
+  label: string;
+};
 
 /**
  * What `view` answers: a picture or, for the matrix, a grid. `kind` says which.
@@ -547,6 +571,9 @@ export type ThingDetails = {
    * The target it was found in.
    */
   target: string;
+  /**
+   * Whether it is a class or an element.
+   */
   kind: ThingKind;
   /**
    * Its id in full.
@@ -612,6 +639,9 @@ export type Topic = {
    * What the topic is asked for by: its file's name, without `.md`.
    */
   name: string;
+  /**
+   * What a person reads as the topic's name.
+   */
   title: string;
   /**
    * What the topic is about, in a line.
@@ -631,6 +661,9 @@ export type TopicSummary = {
    * What the topic is asked for by: its file's name, without `.md`.
    */
   name: string;
+  /**
+   * What a person reads as the topic's name.
+   */
   title: string;
   /**
    * What the topic is about, in a line.
@@ -645,4 +678,9 @@ export type TopicSummary = {
 /**
  * What `guide` answers when no topic is asked for: every topic there is, in reading order.
  */
-export type Topics = { topics: Array<TopicSummary> };
+export type Topics = {
+  /**
+   * The topics, in reading order.
+   */
+  topics: Array<TopicSummary>;
+};

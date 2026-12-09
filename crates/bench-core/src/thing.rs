@@ -43,6 +43,7 @@ const SHAPES: &str = "SELECT ?g ?class ?p ?about WHERE { GRAPH ?g { ?s sh:target
 pub struct ThingDetails {
     /// The target it was found in.
     pub target: String,
+    /// Whether it is a class or an element.
     pub kind: ThingKind,
     /// Its id in full.
     pub id: String,
@@ -75,7 +76,9 @@ pub struct ThingDetails {
 #[serde(rename_all = "lowercase")]
 #[ts(export_to = "answers.ts")]
 pub enum ThingKind {
+    /// A class of a schema.
     Class,
+    /// An element of a model.
     Element,
 }
 
@@ -97,7 +100,9 @@ pub struct ElementClass {
 #[derive(Debug, Clone, Default, Serialize, TS)]
 #[ts(export_to = "answers.ts")]
 pub struct Property {
+    /// The property's name.
     pub name: String,
+    /// A class's property's range, or an element's property's value.
     pub value: String,
     /// For a class's property that may have more than one value: how many.
     pub note: Option<&'static str>,
@@ -107,6 +112,7 @@ pub struct Property {
     pub from: Option<String>,
     /// The class a class's property refers to.
     pub to: Option<RefersTo>,
+    /// Where the property is said.
     #[serde(flatten)]
     pub source: Source,
 }
@@ -115,7 +121,9 @@ pub struct Property {
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export_to = "answers.ts")]
 pub struct RefersTo {
+    /// The class's id in full.
     pub id: String,
+    /// The class's name.
     pub label: String,
 }
 
@@ -131,6 +139,7 @@ pub struct Linked {
     pub label: String,
     /// What the thing at the other end is: a class's package, or an element's class.
     pub kind: Option<String>,
+    /// Where the link is said.
     #[serde(flatten)]
     pub source: Source,
 }

@@ -8,14 +8,23 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::HashSet;
 
+/// The height of the line a box's label is written on.
 pub const TITLE_HEIGHT: f64 = 26.0;
+/// The height of the small line above a label, where a box has one.
 pub const KIND_HEIGHT: f64 = 12.0;
+/// The height of one row of a box's compartment.
 pub const ROW_HEIGHT: f64 = 16.0;
+/// The space between a box's edge and its writing.
 pub const PAD: f64 = 10.0;
+/// The font size of a box's label.
 pub const TITLE_SIZE: f64 = 13.0;
+/// The font size of the small line above a label.
 pub const KIND_SIZE: f64 = 10.0;
+/// The font size of a row.
 pub const ROW_SIZE: f64 = 11.0;
+/// The font size of a link's name.
 pub const LABEL_SIZE: f64 = 10.0;
+/// The height of a container's title.
 pub const GROUP_TITLE: f64 = 30.0;
 
 /// How the boxes of a view are arranged: one of ELK's algorithms. Each is written, in a call and in
@@ -130,6 +139,7 @@ pub fn width(text: &str, size: f64) -> f64 {
     text.chars().count() as f64 * size * 0.56
 }
 
+/// Writes a row as its box shows it: the name, the value, and ` *` where there may be several.
 pub fn row_text(row: &super::data::Row) -> String {
     format!(
         "{}: {}{}",
@@ -149,6 +159,8 @@ pub fn head(node: &Node) -> f64 {
         }
 }
 
+/// Returns the width and height of a box: wide enough for its longest line, and high enough for
+/// its rows where they are drawn.
 pub fn size(node: &Node, options: &Options) -> (f64, f64) {
     let mut wide = width(&node.label, TITLE_SIZE);
     if let Some(kind) = &node.kind {
@@ -169,6 +181,7 @@ pub fn size(node: &Node, options: &Options) -> (f64, f64) {
     ((wide + 2.0 * PAD).ceil().max(80.0), high)
 }
 
+/// Returns the id of the port a link leaves a row from: the box's id and the row's name.
 pub fn port_id(node: &str, row: &str) -> String {
     format!("{node}::{row}")
 }

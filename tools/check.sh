@@ -2,7 +2,8 @@
 # Everything that must hold before a step is called done: the page's types are those of the
 # program's answers, the page builds (which type-checks it against them), the code is formatted
 # (Prettier for the page, rustfmt for the program), the program builds with no warnings and clippy
-# has nothing to say, every test passes, and Gulliver's own check and Corner Clinic's tests pass on
+# has nothing to say, the documentation is whole (everything public says what it is, and every link
+# in it leads somewhere), every test passes, and Gulliver's own check and Corner Clinic's tests pass on
 # the demo.
 #
 # To format before checking: `cargo fmt --all`, and `npm run format` in web/.
@@ -28,6 +29,9 @@ RUSTFLAGS="-D warnings" cargo build -j 4 --workspace
 
 step "clippy, with nothing to say"
 cargo clippy -j 4 --workspace --all-targets -- -D warnings
+
+step "the documentation, whole"
+RUSTDOCFLAGS="-D warnings" cargo doc -j 4 --workspace --no-deps --document-private-items --quiet
 
 step "the tests"
 RUSTFLAGS="-D warnings" cargo test -j 4 --workspace --no-fail-fast

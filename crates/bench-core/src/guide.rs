@@ -30,6 +30,7 @@ pub const TOPICS: &[(&str, &str)] = topics![
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export_to = "answers.ts")]
 pub struct Topics {
+    /// The topics, in reading order.
     pub topics: Vec<TopicSummary>,
 }
 
@@ -39,6 +40,7 @@ pub struct Topics {
 pub struct TopicSummary {
     /// What the topic is asked for by: its file's name, without `.md`.
     pub name: String,
+    /// What a person reads as the topic's name.
     pub title: String,
     /// What the topic is about, in a line.
     pub about: String,
@@ -50,6 +52,7 @@ pub struct TopicSummary {
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export_to = "answers.ts")]
 pub struct Topic {
+    /// The topic's name, its title and what it is about.
     #[serde(flatten)]
     pub summary: TopicSummary,
     /// The topic's text, in Markdown.

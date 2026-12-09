@@ -259,7 +259,7 @@ impl<'a> Scene<'a> {
     ///
     /// # Errors
     ///
-    /// As [`whole`]: the target is not on the library, or cannot be read.
+    /// As [`whole()`]: the target is not on the library, or cannot be read.
     pub fn everything(&mut self) -> Result<Graph, Error> {
         self.everything_named_by("name")
     }
@@ -268,7 +268,7 @@ impl<'a> Scene<'a> {
     ///
     /// # Errors
     ///
-    /// As [`whole`]: the target is not on the library, or cannot be read.
+    /// As [`whole()`]: the target is not on the library, or cannot be read.
     pub fn everything_named_by(&mut self, name: &str) -> Result<Graph, Error> {
         let whole = whole(self.kernel, &self.ask.target, name)?;
         self.package = whole.package;

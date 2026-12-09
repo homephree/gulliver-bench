@@ -22,12 +22,15 @@ use bench_view::{Graph, Node};
 use serde::Deserialize;
 use std::collections::BTreeMap;
 
+/// A project's legend: how its map is laid out. It is read from the file the project names.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Legend {
+    /// What the map is called.
     pub title: String,
     /// The property that is a thing's name.
     pub name: String,
+    /// The bands, from the top of the map to the bottom.
     pub bands: Vec<Band>,
     /// How many things sit side by side in a band before it wraps into another row. 6 if not said.
     pub abreast: usize,
@@ -36,10 +39,13 @@ pub struct Legend {
     pub links: BTreeMap<String, String>,
 }
 
+/// One band of a map: a row across it, holding the elements of some classes.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Band {
+    /// What the band is called.
     pub title: String,
+    /// The classes whose elements sit in the band, as the legend writes them.
     pub classes: Vec<String>,
 }
 

@@ -46,7 +46,7 @@ pub struct Grid {
 ///
 /// # Errors
 ///
-/// As [`whole`]: the target is not on the library, or cannot be read.
+/// As [`whole()`]: the target is not on the library, or cannot be read.
 fn matrix(kernel: &mut Kernel, target: &Target) -> Result<Grid, Error> {
     let of_schema = target.kind == Kind::Schema;
     let graph = whole(kernel, target, "name")?.graph;

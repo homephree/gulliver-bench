@@ -22,7 +22,10 @@ pub enum Error {
         "there is no command named {name}. The commands:\n{}",
         crate::commands::listed()
     )]
-    NoSuchCommand { name: String },
+    NoSuchCommand {
+        /// The name that was asked for.
+        name: String,
+    },
 
     /// The call is wrong in itself: an argument is missing, is not one the command takes, or has a
     /// value it cannot have. Asked again the same way, it fails the same way.
