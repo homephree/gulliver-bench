@@ -17,19 +17,90 @@ pub const ROW_SIZE: f64 = 11.0;
 pub const LABEL_SIZE: f64 = 10.0;
 pub const GROUP_TITLE: f64 = 30.0;
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(default)]
+/// How the boxes of a view are arranged: one of ELK's algorithms. Each is written, in a call and in
+/// an answer, as ELK names it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Layout {
+    /// In layers along the direction, each link running from one layer to a later one.
+    #[default]
+    #[serde(rename = "layered")]
+    Layered,
+    /// As a tree, each box under the one that leads to it.
+    #[serde(rename = "mrtree")]
+    Tree,
+    /// Packed into a rectangle, taking no account of the links.
+    #[serde(rename = "rectpacking")]
+    Packed,
+    /// Boxes that are linked a set distance apart.
+    #[serde(rename = "stress")]
+    Stress,
+    /// Boxes pushed apart, and pulled together by their links.
+    #[serde(rename = "force")]
+    Force,
+}
+
+impl Layout {
+    /// Every layout, in the order a person is offered them.
+    pub const ALL: &'static [Layout] = &[
+        Layout::Layered,
+        Layout::Tree,
+        Layout::Packed,
+        Layout::Stress,
+        Layout::Force,
+    ];
+
+    /// Returns the algorithm's id, as ELK's `elk.algorithm` option takes it.
+    pub fn elk_algorithm(self) -> &'static str {
+        match self {
+            Layout::Layered => "org.eclipse.elk.layered",
+            Layout::Tree => "org.eclipse.elk.mrtree",
+            Layout::Packed => "org.eclipse.elk.rectpacking",
+            Layout::Stress => "org.eclipse.elk.stress",
+            Layout::Force => "org.eclipse.elk.force",
+        }
+    }
+}
+
+/// Which way a layout runs. Each is written, in a call and in an answer, as ELK names it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Direction {
+    /// From left to right.
+    #[default]
+    #[serde(rename = "RIGHT")]
+    Right,
+    /// From top to bottom.
+    #[serde(rename = "DOWN")]
+    Down,
+}
+
+impl Direction {
+    /// Every direction, in the order a person is offered them.
+    pub const ALL: &'static [Direction] = &[Direction::Right, Direction::Down];
+
+    /// Returns the direction, as ELK's `elk.direction` option takes it.
+    pub fn elk_direction(self) -> &'static str {
+        match self {
+            Direction::Right => "RIGHT",
+            Direction::Down => "DOWN",
+        }
+    }
+}
+
+/// How a view is placed and drawn: what is shown of it, and how it is arranged.
+#[derive(Debug, Clone)]
 pub struct Options {
     /// Draw each box's compartment of rows.
     pub rows: bool,
+    /// Draw the links that say one class is a kind of another.
     pub extends: bool,
+    /// Draw the links that are references and relationships.
     pub references: bool,
     /// Write a link's name on it, where it does not leave from a row.
     pub labels: bool,
-    /// ELK's algorithm: `layered`, `mrtree`, `radial`, `rectpacking`, `force`, `stress`.
-    pub algorithm: String,
-    /// `RIGHT`, `DOWN`, `LEFT` or `UP`.
-    pub direction: String,
+    /// How the boxes are arranged.
+    pub layout: Layout,
+    /// Which way the arrangement runs.
+    pub direction: Direction,
     /// Ids of boxes or containers to keep in this order along the direction, whatever the links
     /// between them say: a map's bands. The placer is given an unseen link from each to the next.
     pub order: Vec<String>,
@@ -45,8 +116,8 @@ impl Default for Options {
             extends: false,
             references: true,
             labels: true,
-            algorithm: "layered".into(),
-            direction: "RIGHT".into(),
+            layout: Layout::default(),
+            direction: Direction::default(),
             order: Vec::new(),
             before: Vec::new(),
         }
@@ -101,16 +172,14 @@ pub fn port_id(node: &str, row: &str) -> String {
     format!("{node}::{row}")
 }
 
-/// Whether a link is handed to ELK the other way round: `extends` under the tree and radial
-/// layouts, which grow from a root, and any link the view marked `back`.
+/// Whether a link is handed to ELK the other way round: `extends` under the tree layout, which
+/// grows from a root, and any link the view marked `back`.
 pub fn upside_down(options: &Options, link: &Link) -> bool {
-    link.back
-        != (link.kind == LinkKind::Extends
-            && matches!(options.algorithm.as_str(), "mrtree" | "radial"))
+    link.back != (link.kind == LinkKind::Extends && options.layout == Layout::Tree)
 }
 
 fn ported(options: &Options) -> bool {
-    options.rows && options.algorithm == "layered"
+    options.rows && options.layout == Layout::Layered
 }
 
 /// The links that are drawn, in the order both `graph` and `place::scene` number them.
@@ -161,18 +230,13 @@ fn node(node: &Node, options: &Options, leaving: &HashSet<(&str, &str)>) -> Valu
         for (index, row) in node.rows.iter().enumerate() {
             if leaving.contains(&(node.id.as_str(), row.name.as_str())) {
                 let y = head(node) + index as f64 * ROW_HEIGHT + ROW_HEIGHT / 2.0;
-                let (side, x) = if options.direction == "LEFT" {
-                    ("WEST", 0.0)
-                } else {
-                    ("EAST", wide)
-                };
                 ports.push(json!({
                     "id": port_id(&node.id, &row.name),
-                    "x": x,
+                    "x": wide,
                     "y": y,
                     "width": 0.0,
                     "height": 0.0,
-                    "layoutOptions": { "elk.port.side": side },
+                    "layoutOptions": { "elk.port.side": "EAST" },
                 }));
             }
         }
@@ -258,12 +322,6 @@ pub fn graph(graph: &Graph, options: &Options) -> Value {
         .chain(ordering)
         .collect();
 
-    let algorithm = match options.algorithm.as_str() {
-        "layered" | "mrtree" | "radial" | "rectpacking" | "force" | "stress" | "box" | "disco" => {
-            format!("org.eclipse.elk.{}", options.algorithm)
-        }
-        other => other.to_string(),
-    };
     let children: Vec<Value> = graph
         .nodes
         .iter()
@@ -272,8 +330,8 @@ pub fn graph(graph: &Graph, options: &Options) -> Value {
     json!({
         "id": "root",
         "layoutOptions": {
-            "elk.algorithm": algorithm,
-            "elk.direction": options.direction,
+            "elk.algorithm": options.layout.elk_algorithm(),
+            "elk.direction": options.direction.elk_direction(),
             "elk.hierarchyHandling": "INCLUDE_CHILDREN",
             "elk.edgeRouting": "ORTHOGONAL",
             "elk.spacing.nodeNode": "22",

@@ -645,7 +645,7 @@ fn a_view_asked_for_wrongly_is_told_how() {
     let layout = json!({ "target": MODEL, "view": "flow", "layout": "sideways" });
     for (arguments, says) in [
         (focus, "starts from one element"),
-        (layout, "`layered` (Layered)"),
+        (layout, "expected one of `layered`, `mrtree`"),
         (
             json!({ "target": "corner-clinic" }),
             "`schema:@id` or `model:@id`",
@@ -934,13 +934,25 @@ fn the_page_holds_no_list_of_views_or_of_what_can_be_set() {
     // The names of the views, and of the layouts and directions: words the page could only have if
     // it kept a list. (The other controls' names and values are everyday words, `links` or
     // `package`, and prove nothing by being on the page.)
-    let mut names: Vec<&str> = views::VIEWS.iter().map(|view| view.name).collect();
-    names.extend(
-        views::CONTROLS
-            .iter()
-            .filter(|control| matches!(control.name, "layout" | "direction"))
-            .flat_map(|control| control.choices.iter().map(|(value, _)| *value)),
-    );
+    let mut names: Vec<String> = views::VIEWS
+        .iter()
+        .map(|view| view.name.to_string())
+        .collect();
+    let catalogue = bench()
+        .call(PERSON, Command::Views, &json!({ "target": MODEL }))
+        .unwrap();
+    let controls = catalogue["views"][0]["controls"].as_array().unwrap();
+    for control in controls {
+        if matches!(control["name"].as_str(), Some("layout" | "direction")) {
+            let choices = control["choices"].as_array().unwrap();
+            names.extend(
+                choices
+                    .iter()
+                    .map(|choice| choice["value"].as_str().unwrap().to_string()),
+            );
+        }
+    }
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
     assert!(
         names.contains(&"neighbourhood")
             && names.contains(&"rectpacking")

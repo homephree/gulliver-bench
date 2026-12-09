@@ -17,7 +17,7 @@
 
 use crate::Error;
 use crate::project::Project;
-use crate::views::flat;
+use crate::views::reshape::flat;
 use bench_view::{Graph, Node};
 use serde::Deserialize;
 use std::collections::BTreeMap;

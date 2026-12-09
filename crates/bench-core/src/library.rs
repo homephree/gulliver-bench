@@ -5,10 +5,12 @@
 use crate::Error;
 use crate::kernel::{Kernel, short};
 use crate::project::Project;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt;
 use std::path::Path;
+use std::str::FromStr;
+use strum::{Display, EnumString};
 use ts_rs::TS;
 
 /// What things with no package are listed under.
@@ -20,7 +22,7 @@ pub const NO_PACKAGE: &str = "No package";
 /// as one whole, with no file to name.
 #[derive(Default)]
 pub struct Parts {
-    known: HashMap<(bool, String), Vec<String>>,
+    known: HashMap<Target, Vec<String>>,
 }
 
 impl Parts {
@@ -28,66 +30,104 @@ impl Parts {
     pub fn file(&mut self, project: &Project, kernel: &mut Kernel, part: &str) -> Option<String> {
         let (kind, rest) = part.strip_prefix("gulliver:")?.split_once('/')?;
         let (id, number) = rest.rsplit_once('/')?;
-        let schema = match kind {
-            "schema" => true,
-            "model" => false,
-            _ => return None,
+        let of = Target {
+            kind: kind.parse().ok()?,
+            id: id.to_string(),
         };
-        let files = self
-            .known
-            .entry((schema, id.to_string()))
-            .or_insert_with(|| {
-                kernel
-                    .parts(schema, id)
-                    .unwrap_or_default()
-                    .iter()
-                    .map(|path| project.shown(path))
-                    .collect()
-            });
+        let files = self.known.entry(of.clone()).or_insert_with(|| {
+            kernel
+                .parts(&of)
+                .unwrap_or_default()
+                .iter()
+                .map(|path| project.shown(path))
+                .collect()
+        });
         files.get(number.parse::<usize>().ok()?).cloned()
     }
 }
 
-/// Whether something on the library is a schema or a model.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+/// Whether something on the library is a schema or a model. Written `schema` or `model`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, TS, Display, EnumString)]
 #[serde(rename_all = "lowercase")]
+#[strum(serialize_all = "lowercase")]
 #[ts(export_to = "answers.ts")]
 pub enum Kind {
+    /// Classes, with their properties and the links between them.
     Schema,
+    /// Elements, each of a class of the schemas the model is written against.
     Model,
 }
 
-impl Kind {
-    /// Returns the kind that the flag `schema` stands for, where a function passes one.
-    pub fn of(schema: bool) -> Kind {
-        if schema { Kind::Schema } else { Kind::Model }
+/// A schema or a model on the library: what a command is asked about.
+///
+/// A target is written with its kind, `schema:@id` or `model:@id`, and that is how it is read from
+/// a call and written in an answer:
+///
+/// ```
+/// use bench_core::library::{Kind, Target};
+///
+/// let target: Target = "model:@corner-clinic".parse().unwrap();
+/// assert_eq!((target.kind, target.id.as_str()), (Kind::Model, "corner-clinic"));
+/// assert_eq!(target.to_string(), "model:@corner-clinic");
+/// assert!("corner-clinic".parse::<Target>().is_err());
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize)]
+#[serde(try_from = "String")]
+pub struct Target {
+    /// Whether it is a schema or a model.
+    pub kind: Kind,
+    /// Its id, without the `@`.
+    pub id: String,
+}
+
+impl Target {
+    /// Returns the target that is the schema of this id.
+    pub fn schema(id: &str) -> Target {
+        Target {
+            kind: Kind::Schema,
+            id: id.to_string(),
+        }
     }
 }
 
-impl fmt::Display for Kind {
-    /// Writes the kind as a target does: `schema` or `model`.
+impl fmt::Display for Target {
+    /// Writes the target as a command takes it: `schema:@id` or `model:@id`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Kind::Schema => "schema",
-            Kind::Model => "model",
+        write!(f, "{}:@{}", self.kind, self.id)
+    }
+}
+
+impl FromStr for Target {
+    type Err = Error;
+
+    /// Reads a target as a command takes it.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Invalid`] when the text is not written as a target.
+    fn from_str(text: &str) -> Result<Target, Error> {
+        let read = text.split_once(":@").and_then(|(kind, id)| {
+            let kind = kind.parse().ok()?;
+            (!id.is_empty()).then(|| Target {
+                kind,
+                id: id.to_string(),
+            })
+        });
+        read.ok_or_else(|| {
+            Error::Invalid(format!(
+                "`{text}` is not a target. A target is a schema or a model on the library, with \
+                 its kind: `schema:@id` or `model:@id`. `library` lists them."
+            ))
         })
     }
 }
 
-/// Reads a target as commands take it, `schema:@id` or `model:@id`, into whether it is a schema
-/// and its id.
-///
-/// # Errors
-///
-/// [`Error::Invalid`] when the text is not written as a target.
-pub fn target(text: &str) -> Result<(bool, &str), Error> {
-    match text.split_once(":@") {
-        Some(("schema", id)) if !id.is_empty() => Ok((true, id)),
-        Some(("model", id)) if !id.is_empty() => Ok((false, id)),
-        _ => Err(Error::Invalid(format!(
-            "`{text}` is not a target. A target is a schema or a model on the library, with its \
-             kind: `schema:@id` or `model:@id`. `library` lists them."
-        ))),
+impl TryFrom<String> for Target {
+    type Error = Error;
+
+    /// Reads a target as a command takes it. As [`Target::from_str`].
+    fn try_from(text: String) -> Result<Target, Error> {
+        text.parse()
     }
 }
 
@@ -154,14 +194,14 @@ pub fn listed(project: &Project, kernel: &Kernel) -> Result<Library, Error> {
         .entries
         .into_iter()
         .map(|listed| LibraryEntry {
-            target: format!("{}:@{}", listed.kind, listed.id),
+            target: listed.target.to_string(),
             files: listed
                 .files
                 .iter()
                 .map(|file| project.shown(file))
                 .collect(),
-            kind: listed.kind,
-            id: listed.id,
+            kind: listed.target.kind,
+            id: listed.target.id,
             schemas: listed.schemas,
         })
         .collect();
@@ -229,11 +269,14 @@ pub struct Thing {
 ///
 /// # Errors
 ///
-/// [`Error::Invalid`] when `named` is not a target, [`Error::NotFound`] when it is not on the
-/// library, and [`Error::Project`] when Gulliver cannot read it.
-pub fn contents(kernel: &mut Kernel, named: &str) -> Result<Contents, Error> {
-    let (schema, id) = target(named)?;
-    let table = kernel.select(schema, id, if schema { CLASSES } else { ELEMENTS })?;
+/// [`Error::NotFound`] when the target is not on the library, and [`Error::Project`] when Gulliver
+/// cannot read it.
+pub fn contents(kernel: &mut Kernel, target: &Target) -> Result<Contents, Error> {
+    let query = match target.kind {
+        Kind::Schema => CLASSES,
+        Kind::Model => ELEMENTS,
+    };
+    let table = kernel.select(target, query)?;
     let mut packages: BTreeMap<(bool, String), Vec<Thing>> = BTreeMap::new();
     let mut seen = HashSet::new();
     for row in &table.rows {
@@ -242,10 +285,9 @@ pub fn contents(kernel: &mut Kernel, named: &str) -> Result<Contents, Error> {
         if !seen.insert(thing) {
             continue;
         }
-        let (class, package, name) = if schema {
-            ("class", cell(1), None)
-        } else {
-            (cell(1).map(short).unwrap_or_default(), cell(2), cell(3))
+        let (class, package, name) = match target.kind {
+            Kind::Schema => ("class", cell(1), None),
+            Kind::Model => (cell(1).map(short).unwrap_or_default(), cell(2), cell(3)),
         };
         let key = (package.is_none(), package.unwrap_or(NO_PACKAGE).to_string());
         packages.entry(key).or_default().push(Thing {
@@ -268,9 +310,9 @@ pub fn contents(kernel: &mut Kernel, named: &str) -> Result<Contents, Error> {
         })
         .collect();
     Ok(Contents {
-        target: named.to_string(),
-        kind: Kind::of(schema),
-        id: id.to_string(),
+        target: target.to_string(),
+        kind: target.kind,
+        id: target.id.clone(),
         count,
         packages,
     })

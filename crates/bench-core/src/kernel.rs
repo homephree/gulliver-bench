@@ -8,7 +8,7 @@
 //! different library.
 
 use crate::Error;
-use crate::library::Kind;
+use crate::library::{Kind, Target};
 use gulliver::diagnostic::DiagnosticDocument;
 use gulliver::model::files;
 use gulliver::model::library::{LibraryRequest, list};
@@ -29,11 +29,10 @@ fn problem(document: DiagnosticDocument) -> Error {
 }
 
 /// Returns Gulliver's own kind for a schema or a model.
-fn gulliver_kind(schema: bool) -> files::Kind {
-    if schema {
-        files::Kind::Schema
-    } else {
-        files::Kind::Model
+fn gulliver_kind(kind: Kind) -> files::Kind {
+    match kind {
+        Kind::Schema => files::Kind::Schema,
+        Kind::Model => files::Kind::Model,
     }
 }
 
@@ -82,8 +81,8 @@ pub struct Listing {
 
 /// One schema or model on the library.
 pub struct Listed {
-    pub kind: Kind,
-    pub id: String,
+    /// Which schema or model it is.
+    pub target: Target,
     /// The ids of the schemas a model is written against. A schema has none.
     pub schemas: Vec<String>,
     /// The files that make it up, in the order Gulliver reads them.
@@ -128,14 +127,12 @@ impl Kernel {
             .ids
             .into_iter()
             .filter_map(|listed| {
-                let kind = match listed.kind {
-                    "schema" => Kind::Schema,
-                    "model" => Kind::Model,
-                    _ => return None,
-                };
+                let kind = listed.kind.parse().ok()?;
                 Some(Listed {
-                    kind,
-                    id: listed.id,
+                    target: Target {
+                        kind,
+                        id: listed.id,
+                    },
                     schemas: listed.schemas,
                     files: listed.files,
                 })
@@ -153,23 +150,22 @@ impl Kernel {
     ///
     /// [`Error::NotFound`] when no file on the library declares the id, and [`Error::Project`]
     /// when Gulliver cannot read the library.
-    fn workspace_with(&mut self, kind: files::Kind, id: &str) -> Result<&mut Workspace, Error> {
+    fn workspace_with(&mut self, target: &Target) -> Result<&mut Workspace, Error> {
         let workspace = self.standing.workspace().map_err(problem)?;
-        if workspace.part_paths(kind, id).is_empty() {
+        let Target { kind, id } = target;
+        if workspace.part_paths(gulliver_kind(*kind), id).is_empty() {
             return Err(Error::NotFound(format!(
-                "there is no {} named `{id}` on the library. `library` lists what is.",
-                kind.word()
+                "there is no {kind} named `{id}` on the library. `library` lists what is."
             )));
         }
         Ok(workspace)
     }
 
-    /// Runs a SELECT over a schema or a model, by id.
-    pub fn select(&mut self, schema: bool, id: &str, sparql: &str) -> Result<Table, Error> {
-        let kind = gulliver_kind(schema);
-        let answer = self.workspace_with(kind, id)?.query_id(
-            kind,
-            id,
+    /// Runs a SELECT over a schema or a model.
+    pub fn select(&mut self, target: &Target, sparql: &str) -> Result<Table, Error> {
+        let answer = self.workspace_with(target)?.query_id(
+            gulliver_kind(target.kind),
+            &target.id,
             &[],
             &QueryRequest {
                 sparql: sparql.to_string(),
@@ -197,23 +193,20 @@ impl Kernel {
         }
     }
 
-    /// A schema or a model, by id, as Gulliver's own `view` gives it: everything it holds and what
-    /// it imports, less what it retracts.
-    pub fn view(&mut self, schema: bool, id: &str) -> Result<Seen, Error> {
-        let workspace = self.workspace_with(gulliver_kind(schema), id)?;
-        let drawn = if schema {
-            workspace.view_schema_id(id, false, RawSelection::default(), None)
-        } else {
-            workspace.view_model_id(
-                id,
-                &[],
-                false,
-                RawSelection {
+    /// A schema or a model as Gulliver's own `view` gives it: everything it holds and what it
+    /// imports, less what it retracts.
+    pub fn view(&mut self, target: &Target) -> Result<Seen, Error> {
+        let workspace = self.workspace_with(target)?;
+        let id = &target.id;
+        let drawn = match target.kind {
+            Kind::Schema => workspace.view_schema_id(id, false, RawSelection::default(), None),
+            Kind::Model => {
+                let every_property = RawSelection {
                     all_properties: true,
                     ..Default::default()
-                },
-                None,
-            )
+                };
+                workspace.view_model_id(id, &[], false, every_property, None)
+            }
         };
         let _ = gulliver::diagnostic::take_warnings();
         let drawn = drawn.map_err(problem)?;
@@ -243,8 +236,8 @@ impl Kernel {
     /// The files that make up a schema or a model, in the order Gulliver numbers them: a query's
     /// `GRAPH ?g` names a part as `gulliver:model/<id>/<number>`, and the number is a place in this
     /// list.
-    pub fn parts(&mut self, schema: bool, id: &str) -> Result<Vec<PathBuf>, Error> {
+    pub fn parts(&mut self, target: &Target) -> Result<Vec<PathBuf>, Error> {
         let workspace = self.standing.workspace().map_err(problem)?;
-        Ok(workspace.part_paths(gulliver_kind(schema), id))
+        Ok(workspace.part_paths(gulliver_kind(target.kind), &target.id))
     }
 }

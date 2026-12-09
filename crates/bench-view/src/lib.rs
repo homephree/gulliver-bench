@@ -15,7 +15,7 @@ pub mod data;
 pub mod draw;
 pub mod place;
 
-pub use compose::Options;
+pub use compose::{Direction, Layout, Options};
 pub use data::{Graph, Link, LinkKind, Mark, Node, Row};
 pub use draw::Tone;
 pub use place::{

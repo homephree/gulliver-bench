@@ -22,6 +22,7 @@
 //! the same structs (`tools/page-types.sh`).
 
 use crate::kernel::Kernel;
+use crate::library::Target;
 use crate::project::{self, Project};
 use crate::{Error, guide, library, thing, views};
 use serde::Serialize;
@@ -59,6 +60,15 @@ impl Ask<'_> {
     /// Returns the argument of this name, when it was given and is text.
     fn text(&self, name: &str) -> Option<&str> {
         self.arguments.get(name).and_then(Value::as_str)
+    }
+
+    /// Reads the argument `target`.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Invalid`] when it is not written as a target.
+    fn target(&self) -> Result<Target, Error> {
+        self.text("target").unwrap_or_default().parse()
     }
 }
 
@@ -262,16 +272,20 @@ impl Command {
 
     /// Runs the command, and gives its answer as JSON.
     fn run(self, desk: &mut Desk, ask: &Ask) -> Result<Value, Error> {
-        let target = ask.text("target").unwrap_or_default();
         match self {
             Command::Project => json(Ok(desk.project.summary(ask.person))),
             Command::Library => json(library::listed(&desk.project, &desk.common)),
-            Command::Contents => json(library::contents(&mut desk.common, target)),
-            Command::Views => json(views::catalogue(target)),
+            Command::Contents => json(library::contents(&mut desk.common, &ask.target()?)),
+            Command::Views => json(Ok(views::catalogue(&ask.target()?))),
             Command::View => json(views::view(&desk.project, &mut desk.common, ask.arguments)),
             Command::Thing => {
                 let id = ask.text("id").unwrap_or_default();
-                json(thing::thing(&desk.project, &mut desk.common, target, id))
+                json(thing::thing(
+                    &desk.project,
+                    &mut desk.common,
+                    &ask.target()?,
+                    id,
+                ))
             }
             Command::Stamp => json(desk.common.refresh().map(|stamp| Stamp { stamp })),
             Command::Guide => match ask.text("topic") {

@@ -1,0 +1,494 @@
+//! The resolve step of a view (DESIGN.md §5.1): a target and a kind of view give view data, which
+//! `bench-view` places and draws. Brought across from Gulliver Expert's `views.rs`, with grouping
+//! by package added (§5.3). The catalogue (§5.2), less the text view, which is B6:
+//!
+//! | view | of | what |
+//! |---|---|---|
+//! | `class-map` | schema | classes with their properties; a reference leaves from its row |
+//! | `inheritance` | schema | `extends` only |
+//! | `around` | schema | one class and what it refers to and is referred to by, to a depth |
+//! | `usage` | schema | each class with how many elements the models hold of it; the unused drawn pale |
+//! | `flow` | model | elements and their links |
+//! | `map` | model | elements in the bands of the project's legend |
+//! | `containment` | model | elements nested by one chosen link |
+//! | `neighbourhood` | model | one element outwards, to a depth |
+//! | `trace` | model | every path from one element to another, or everything downstream of one |
+//! | `overview` | both | everything as tiles, packed |
+//! | `matrix` | both | which of these link to which of those: a grid, not a picture |
+//!
+//! Each view is a module of its own, holding its row of the catalogue (a [`View`], called `VIEW`)
+//! and, beside it, the function that makes it. [`VIEWS`] lists them, and that list is all there is
+//! to say which views exist: `views` answers from it, `view` finds its view in it, and the page
+//! draws its selectors from what `views` answers and holds no list of its own.
+//!
+//! A new view is a module with a `VIEW` and its function, and a line in [`VIEWS`].
+//!
+//! How a picture is made, in [`view`]:
+//!
+//! ```text
+//! the call ──▶ Settings ──▶ the view's function ──▶ grouped ──▶ coloured ──▶ shut ──▶ placed and drawn
+//!              controls.rs   one module a view       reshape.rs   colour.rs    reshape.rs   bench-view
+//! ```
+
+mod around;
+mod catalogue;
+mod class_map;
+mod colour;
+mod containment;
+pub mod controls;
+mod flow;
+mod inheritance;
+mod map;
+mod matrix;
+mod neighbourhood;
+mod overview;
+pub mod reshape;
+#[cfg(test)]
+mod sample;
+mod trace;
+mod usage;
+mod whole;
+
+pub use catalogue::{Catalogue, CatalogueView, catalogue};
+pub use controls::{CatalogueControl, Choice, Control, Start};
+pub use matrix::Grid;
+pub use whole::{Whole, named, whole};
+
+use crate::Error;
+use crate::kernel::Kernel;
+use crate::library::{Kind, Target};
+use crate::project::Project;
+use bench_view::{Direction, Graph, Layout, Options, Shape, Tone};
+use controls::{Colour, Group, Reach, Setting, Settings};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::collections::{BTreeMap, HashMap};
+use ts_rs::TS;
+
+/// One row of the catalogue: a view, what it is of, what can be set about it, and what makes it.
+pub struct View {
+    /// What `view` takes as its `view`.
+    pub name: &'static str,
+    /// What a person reads for it.
+    pub title: &'static str,
+    /// The kinds of target it is a view of.
+    pub of: &'static [Kind],
+    /// What it shows, as a sentence.
+    pub about: &'static str,
+    /// Whether it starts from one chosen thing.
+    pub focus: bool,
+    /// The controls it listens to, each where it starts.
+    pub controls: &'static [Setting],
+    /// What makes it.
+    pub show: Show,
+}
+
+/// What makes a view, and so what kind of answer it is.
+pub enum Show {
+    /// A picture. The function resolves the view: it gives the view data, and may change how the
+    /// picture is placed and drawn. Grouping, colouring, shutting and drawing are the same for
+    /// every picture and follow it.
+    Picture(fn(&mut Scene) -> Result<Graph, Error>),
+    /// A grid of words. The function answers it whole.
+    Grid(fn(&mut Kernel, &Target) -> Result<Grid, Error>),
+}
+
+/// Every view there is, in the order a person is offered them. The first of a kind of target is
+/// the one a target of that kind opens in.
+pub static VIEWS: &[&View] = &[
+    &class_map::VIEW,
+    &inheritance::VIEW,
+    &around::VIEW,
+    &usage::VIEW,
+    &flow::VIEW,
+    &map::VIEW,
+    &containment::VIEW,
+    &neighbourhood::VIEW,
+    &trace::VIEW,
+    &overview::VIEW,
+    &matrix::VIEW,
+];
+
+impl View {
+    /// Whether the view takes any notice of a control.
+    fn listens_to(&self, control: Control) -> bool {
+        self.controls
+            .iter()
+            .any(|setting| setting.control() == control)
+    }
+
+    /// Returns the views there are of one kind of target, in the catalogue's order.
+    fn of_kind(kind: Kind) -> impl Iterator<Item = &'static View> {
+        VIEWS
+            .iter()
+            .copied()
+            .filter(move |view| view.of.contains(&kind))
+    }
+
+    /// Finds a view of one kind of target by its name.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotFound`], which lists the views there are of a target of that kind.
+    fn named(kind: Kind, name: &str) -> Result<&'static View, Error> {
+        View::of_kind(kind)
+            .find(|view| view.name == name)
+            .ok_or_else(|| {
+                let known: Vec<&str> = View::of_kind(kind).map(|view| view.name).collect();
+                Error::NotFound(format!(
+                    "there is no view called `{name}` of a {kind}. The views of one: {}.",
+                    known.join(", ")
+                ))
+            })
+    }
+
+    /// Returns the view a target of one kind opens in: the first of that kind in the catalogue.
+    fn first(kind: Kind) -> Result<&'static View, Error> {
+        View::of_kind(kind)
+            .next()
+            .ok_or_else(|| Error::Internal(format!("there are no views of a {kind}")))
+    }
+}
+
+/// Returns the view that shows one thing of a target of this kind with what is around it.
+pub fn around_a(kind: Kind) -> &'static View {
+    match kind {
+        Kind::Schema => &around::VIEW,
+        Kind::Model => &neighbourhood::VIEW,
+    }
+}
+
+/// What `view` is asked for: a target, a view of it, and whatever the person has set. What they
+/// have not set is where the view starts.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Ask {
+    /// The schema or model to show.
+    pub target: Target,
+    /// Which view, as `views` names them. Without one, the first of the target's kind.
+    pub view: Option<String>,
+    /// The thing a view starts from: its id in full, the last part of its id, or its name.
+    pub focus: Option<String>,
+    /// Trace: where the paths end.
+    pub to: Option<String>,
+    /// How many links out from `focus`.
+    pub depth: Option<Reach>,
+    /// What things are gathered into containers by.
+    pub group: Option<Group>,
+    /// Containment: the name of the link to nest by.
+    pub nest: Option<String>,
+    /// What a thing's colour says of it.
+    pub colour: Option<Colour>,
+    /// The ids of the containers to draw shut, as one box each.
+    #[serde(default)]
+    pub shut: Vec<String>,
+    /// Whether each box lists its properties.
+    pub properties: Option<bool>,
+    /// Whether the links are drawn.
+    pub links: Option<bool>,
+    /// Whether a schema's `extends` are drawn.
+    pub extends: Option<bool>,
+    /// Whether each link says its name.
+    pub names: Option<bool>,
+    /// How the boxes are arranged.
+    pub layout: Option<Layout>,
+    /// Which way the arrangement runs.
+    pub direction: Option<Direction>,
+}
+
+impl Ask {
+    /// Returns the controls the person set, each with what they set it to.
+    fn said(&self) -> Vec<Setting> {
+        let said = [
+            self.group.map(Setting::Group),
+            self.colour.map(Setting::Colour),
+            self.depth.map(|reach| Setting::Depth(reach.0)),
+            self.layout.map(Setting::Layout),
+            self.direction.map(Setting::Direction),
+            self.properties.map(Setting::Properties),
+            self.links.map(Setting::Links),
+            self.extends.map(Setting::Extends),
+            self.names.map(Setting::Names),
+        ];
+        said.into_iter().flatten().collect()
+    }
+
+    /// Returns the view that is asked for: the one named, or the one the target opens in.
+    fn view(&self) -> Result<&'static View, Error> {
+        match &self.view {
+            Some(name) => View::named(self.target.kind, name),
+            None => View::first(self.target.kind),
+        }
+    }
+}
+
+/// A picture as it is being resolved: what a view's function is given to work from, and what it
+/// may change about how its picture is placed, drawn and explained.
+pub struct Scene<'a> {
+    /// The open project.
+    pub project: &'a Project,
+    /// Gulliver, with the library loaded.
+    pub kernel: &'a mut Kernel,
+    /// The view being made.
+    pub view: &'static View,
+    /// What was asked for.
+    pub ask: &'a Ask,
+    /// Every control, settled.
+    pub settings: Settings,
+    /// How the picture is to be placed and drawn. It starts as the settings have it, and a view
+    /// changes what is its own to decide: an inheritance view draws `extends` whatever was set.
+    pub options: Options,
+    /// The choices of the controls that depend on what is in the picture.
+    pub choices: BTreeMap<Control, Vec<Choice>>,
+    /// What the colours mean, where the view gives its things their tones itself (a map, by its
+    /// bands). Left as `None`, the picture is coloured the usual way.
+    pub key: Option<Vec<Key>>,
+    /// Which package each thing is in, kept from [`Scene::everything`] for grouping and colouring.
+    package: HashMap<String, String>,
+}
+
+impl<'a> Scene<'a> {
+    /// Returns everything in the target, each element named by its `name`.
+    ///
+    /// # Errors
+    ///
+    /// As [`whole`]: the target is not on the library, or cannot be read.
+    pub fn everything(&mut self) -> Result<Graph, Error> {
+        self.everything_named_by("name")
+    }
+
+    /// Returns everything in the target, each element named by the property `name`.
+    ///
+    /// # Errors
+    ///
+    /// As [`whole`]: the target is not on the library, or cannot be read.
+    pub fn everything_named_by(&mut self, name: &str) -> Result<Graph, Error> {
+        let whole = whole(self.kernel, &self.ask.target, name)?;
+        self.package = whole.package;
+        Ok(whole.graph)
+    }
+
+    /// Returns the thing the view is to start from, as the person named it. `what` is the word for
+    /// such a thing, `class` or `element`.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Invalid`] when none was given, which says how to give one.
+    pub fn focus(&self, what: &str) -> Result<&'a str, Error> {
+        let focus = self.ask.focus.as_deref().filter(|focus| !focus.is_empty());
+        focus.ok_or_else(|| {
+            Error::Invalid(format!(
+                "{} starts from one {what}. Select one, then choose this view; or give its id as \
+                 `focus`.",
+                self.view.title
+            ))
+        })
+    }
+}
+
+/// What `view` answers: a picture or, for the matrix, a grid. `kind` says which.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+#[ts(export_to = "answers.ts")]
+pub enum Shown {
+    /// A view that is drawn.
+    Picture(Picture),
+    /// A view that is rows and columns of words.
+    Grid(Grid),
+}
+
+/// A view as a picture, laid out and drawn, with what the page needs beside it.
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export_to = "answers.ts")]
+pub struct Picture {
+    /// The target that was asked about.
+    pub target: String,
+    /// The view's name, as `views` gives it.
+    pub view: &'static str,
+    /// What the picture is of, for a person to read.
+    pub title: String,
+    /// The picture. Each shape that stands for a thing carries the thing's id as `data-element`.
+    pub svg: String,
+    /// How wide the picture is, in its own units.
+    pub width: f64,
+    /// How high the picture is, in its own units.
+    pub height: f64,
+    /// How many things are drawn.
+    pub things: usize,
+    /// How many links are drawn.
+    pub links: usize,
+    /// What the colours mean.
+    pub key: Vec<Key>,
+    /// The choices that depend on what is in the picture, by the control they are of.
+    pub choices: BTreeMap<Control, Vec<Choice>>,
+    /// The ids of the containers that can be drawn shut, as `shut` takes them.
+    pub containers: Vec<String>,
+    /// The ids of the boxes that are only groupings (a package, a class, a band), not things to
+    /// select.
+    pub groups: Vec<String>,
+}
+
+/// One colour of a picture, and what it stands for.
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export_to = "answers.ts")]
+pub struct Key {
+    /// What the colour stands for: a package, a class, a band, a file.
+    pub name: String,
+    /// The colour inside a box, as CSS writes it.
+    pub fill: &'static str,
+    /// The colour of a box's edge, as CSS writes it.
+    pub line: &'static str,
+}
+
+impl Key {
+    /// Returns the key's entry for one tone of the theme, and what it stands for.
+    pub fn of(tone: usize, name: String) -> Key {
+        let Tone { fill, line } = Tone::of(tone);
+        Key { name, fill, line }
+    }
+}
+
+/// Answers the `view` command: a picture with what the page needs beside it, or a grid.
+///
+/// # Errors
+///
+/// [`Error::Invalid`] when the arguments are not those of a view, a schema is to be grouped by
+/// class, or a view that starts from one thing is given none; [`Error::NotFound`] when the target,
+/// the view or the thing to start from is not there; [`Error::Project`] when Gulliver cannot read
+/// the target or a map has no legend to go by.
+pub fn view(project: &Project, kernel: &mut Kernel, arguments: &Value) -> Result<Shown, Error> {
+    let given = match arguments {
+        Value::Null => Value::Object(serde_json::Map::new()),
+        given => given.clone(),
+    };
+    let ask: Ask = serde_json::from_value(given).map_err(|problem| {
+        Error::Invalid(format!(
+            "the arguments of view are not as they should be: {problem}"
+        ))
+    })?;
+    let view = ask.view()?;
+    match view.show {
+        Show::Grid(grid) => grid(kernel, &ask.target).map(Shown::Grid),
+        Show::Picture(resolve) => {
+            let settings = Settings::of(view, &ask);
+            let scene = Scene {
+                project,
+                kernel,
+                view,
+                ask: &ask,
+                settings,
+                options: settings.options(),
+                choices: BTreeMap::new(),
+                key: None,
+                package: HashMap::new(),
+            };
+            picture(scene, resolve).map(Shown::Picture)
+        }
+    }
+}
+
+/// Makes a picture: resolves the view, then groups, colours, shuts, places and draws it.
+fn picture(
+    mut scene: Scene,
+    resolve: fn(&mut Scene) -> Result<Graph, Error>,
+) -> Result<Picture, Error> {
+    let (target, settings) = (&scene.ask.target, scene.settings);
+    if target.kind == Kind::Schema && settings.group == Group::Class {
+        return Err(Error::Invalid(
+            "a schema's classes cannot be grouped by class. Group by `package`, or by nothing."
+                .into(),
+        ));
+    }
+    let resolved = resolve(&mut scene)?;
+    // Grouping by class takes the class off each element, so the classes are read first.
+    let classes = reshape::classes(&resolved);
+    let mut graph = match settings.group {
+        Group::Package => reshape::by_package(resolved, &scene.package),
+        Group::Class => reshape::by_class(resolved),
+        Group::Nothing => resolved,
+    };
+    // A thing keeps its colour from one view to the next: a schema's classes are coloured by
+    // package however they are grouped, and a model's elements by class unless grouped by package.
+    let by_package = target.kind == Kind::Schema || settings.group == Group::Package;
+    let key = match (settings.colour, scene.key.take()) {
+        (Colour::File, _) => colour::by_file(scene.project, scene.kernel, target, &mut graph)?,
+        (Colour::Usual, Some(own)) => own,
+        (Colour::Usual, None) if by_package => colour::by_name(&mut graph, &scene.package),
+        (Colour::Usual, None) => colour::by_name(&mut graph, &classes),
+    };
+    let (mut containers, mut groups) = (Vec::new(), Vec::new());
+    graph.walk(&mut |node| {
+        if !node.children.is_empty() {
+            containers.push(node.id.clone());
+        }
+        if node.grouping {
+            groups.push(node.id.clone());
+        }
+    });
+    let shown = reshape::collapsed(graph, &scene.ask.shut);
+    let placed = bench_view::placed(&shown, &scene.options)
+        .map_err(|problem| Error::Internal(problem.to_string()))?;
+    let (things, links) = counted(&placed.shapes);
+    Ok(Picture {
+        target: target.to_string(),
+        view: scene.view.name,
+        title: format!("{} of {}", scene.view.title, target.id),
+        svg: bench_view::draw::svg(&placed),
+        width: placed.width,
+        height: placed.height,
+        things,
+        links,
+        key,
+        choices: scene.choices,
+        containers,
+        groups,
+    })
+}
+
+/// Counts the things and the links among a picture's shapes. A container that is only a grouping
+/// is not a thing.
+fn counted(shapes: &[Shape]) -> (usize, usize) {
+    let (mut things, mut links) = (0, 0);
+    for shape in shapes {
+        match shape {
+            Shape::Box(_) => things += 1,
+            Shape::Link(_) => links += 1,
+            Shape::Container(container) => things += usize::from(!container.grouping),
+        }
+    }
+    (things, links)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashSet;
+
+    #[test]
+    fn every_view_has_a_name_of_its_own_and_sets_a_control_once() {
+        let mut names = HashSet::new();
+        for view in VIEWS {
+            assert!(
+                names.insert(view.name),
+                "two views are called {}",
+                view.name
+            );
+            assert!(!view.of.is_empty(), "{} is a view of nothing", view.name);
+            let mut controls = HashSet::new();
+            for setting in view.controls {
+                assert!(
+                    controls.insert(setting.control() as usize),
+                    "{} lists {:?} twice",
+                    view.name,
+                    setting.control()
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_target_opens_in_the_first_view_of_its_kind() {
+        assert_eq!(View::first(Kind::Schema).unwrap().name, "class-map");
+        assert_eq!(View::first(Kind::Model).unwrap().name, "flow");
+        assert!(View::named(Kind::Schema, "flow").is_err());
+    }
+}

@@ -7,7 +7,7 @@
 
 use crate::Error;
 use crate::kernel::{Kernel, short};
-use crate::library::{self, Kind, Parts};
+use crate::library::{Kind, Parts, Target};
 use crate::project::Project;
 use crate::views::{self, Whole};
 use bench_view::{LinkKind, Node};
@@ -182,15 +182,15 @@ fn rank(property: &str) -> u8 {
 ///
 /// # Errors
 ///
-/// [`Error::Invalid`] when `target` is not written as a target; [`Error::NotFound`] when the target
-/// is not on the library or holds no such thing; [`Error::Project`] when Gulliver cannot read it.
+/// [`Error::NotFound`] when the target is not on the library or holds no such thing;
+/// [`Error::Project`] when Gulliver cannot read it.
 pub fn thing(
     project: &Project,
     kernel: &mut Kernel,
-    target: &str,
+    target: &Target,
     said: &str,
 ) -> Result<ThingDetails, Error> {
-    let (of_schema, id) = library::target(target)?;
+    let of_schema = target.kind == Kind::Schema;
     let whole = views::whole(kernel, target, "name")?;
     // A name too long for its box is still the thing's name.
     let by_name = || {
@@ -211,8 +211,7 @@ pub fn thing(
     // What is said of it, and what is said to it, each with the part that says so.
     let of_it: Vec<(Option<String>, String, String, bool)> = kernel
         .select(
-            of_schema,
-            id,
+            target,
             &format!(
                 "SELECT ?g ?p ?o (isLiteral(?o) AS ?literal) WHERE {{ GRAPH ?g {{ {iri} ?p ?o }} }}"
             ),
@@ -237,8 +236,7 @@ pub fn thing(
         .collect();
     let to_it: HashMap<(String, String), Option<String>> = kernel
         .select(
-            of_schema,
-            id,
+            target,
             &format!("SELECT ?g ?s ?p WHERE {{ GRAPH ?g {{ ?s ?p {iri} }} }}"),
         )?
         .rows
@@ -293,7 +291,7 @@ pub fn thing(
 
     let told = if of_schema {
         class(
-            project, kernel, id, &whole, node, &of_it, &to_it, &mut parts, &link,
+            project, kernel, target, &whole, node, &of_it, &to_it, &mut parts, &link,
         )?
     } else {
         // An element: its literal properties, its name and description first; its links are the
@@ -351,21 +349,21 @@ pub fn thing(
                     .listing()?
                     .entries
                     .into_iter()
-                    .filter(|listed| listed.kind == Kind::Model && listed.id == id)
+                    .filter(|listed| listed.target == *target)
                     .flat_map(|listed| listed.schemas)
                     .collect();
                 let asked = format!(
                     "SELECT ?class WHERE {{ ?class a rdfs:Class . FILTER(?class = {}) }}",
                     written(&class_iri)?
                 );
-                let home = schemas.iter().find(|schema| {
+                let home = schemas.iter().map(|id| Target::schema(id)).find(|schema| {
                     kernel
-                        .select(true, schema, &asked)
+                        .select(schema, &asked)
                         .is_ok_and(|table| !table.rows.is_empty())
                 });
                 Some(ElementClass {
                     name: short(&class_iri).to_string(),
-                    target: home.map(|schema| format!("schema:@{schema}")),
+                    target: home.map(|schema| schema.to_string()),
                     id: class_iri,
                 })
             }
@@ -396,7 +394,7 @@ pub fn thing(
         properties: told.properties,
         out: told.out,
         into: told.into,
-        around: if of_schema { "around" } else { "neighbourhood" },
+        around: views::around_a(target.kind).name,
     })
 }
 
@@ -417,7 +415,7 @@ type Said = (Option<String>, String, String, bool);
 fn class(
     project: &Project,
     kernel: &mut Kernel,
-    id: &str,
+    target: &Target,
     whole: &Whole,
     node: &Node,
     of_it: &[Said],
@@ -433,7 +431,7 @@ fn class(
         .collect();
     // Which file gives each class each property, and what the property is for.
     let mut shapes: HashMap<(String, String), (Option<String>, Option<String>)> = HashMap::new();
-    for row in kernel.select(true, id, SHAPES)?.rows {
+    for row in kernel.select(target, SHAPES)?.rows {
         let mut cells = row.into_iter();
         let (Some(Some(part)), Some(Some(class)), Some(Some(property))) =
             (cells.next(), cells.next(), cells.next())

@@ -24,6 +24,9 @@ export type Catalogue = {
    * The target that was asked about.
    */
   target: string;
+  /**
+   * Whether the target is a schema or a model.
+   */
   kind: Kind;
   /**
    * The views of a target of this kind. The first is the one a target opens in.
@@ -32,13 +35,16 @@ export type Catalogue = {
 };
 
 /**
- * One thing a person can set about a view.
+ * One thing a person can set about a view, as `views` answers it.
  */
 export type CatalogueControl = {
   /**
    * The argument of `view` that it sets.
    */
-  name: string;
+  name: Control;
+  /**
+   * What a person reads beside it.
+   */
   title: string;
   /**
    * What it can be set to. A control that is on or off has none.
@@ -66,6 +72,9 @@ export type CatalogueView = {
    * What `view` takes as its `view`.
    */
   name: string;
+  /**
+   * What a person reads for it.
+   */
   title: string;
   /**
    * What the view shows, as a sentence.
@@ -141,6 +150,23 @@ export type Contents = {
 };
 
 /**
+ * Something a person can set about a view. Its name in lower case is the argument of `view` that
+ * sets it.
+ */
+export type Control =
+  | "group"
+  | "colour"
+  | "nest"
+  | "to"
+  | "depth"
+  | "layout"
+  | "direction"
+  | "properties"
+  | "links"
+  | "extends"
+  | "names";
+
+/**
  * The class of an element.
  */
 export type ElementClass = {
@@ -171,6 +197,9 @@ export type Grid = {
    * The view's name, as `views` gives it.
    */
   view: string;
+  /**
+   * What the grid is of, for a person to read.
+   */
   title: string;
   /**
    * What each row is of, from the top.
@@ -209,7 +238,7 @@ export type Key = {
 };
 
 /**
- * Whether something on the library is a schema or a model.
+ * Whether something on the library is a schema or a model. Written `schema` or `model`.
  */
 export type Kind = "schema" | "model";
 
@@ -316,12 +345,21 @@ export type Picture = {
    * The view's name, as `views` gives it.
    */
   view: string;
+  /**
+   * What the picture is of, for a person to read.
+   */
   title: string;
   /**
    * The picture. Each shape that stands for a thing carries the thing's id as `data-element`.
    */
   svg: string;
+  /**
+   * How wide the picture is, in its own units.
+   */
   width: number;
+  /**
+   * How high the picture is, in its own units.
+   */
   height: number;
   /**
    * How many things are drawn.
@@ -336,15 +374,16 @@ export type Picture = {
    */
   key: Array<Key>;
   /**
-   * The choices that depend on what is in the picture, by the name of the control they are of.
+   * The choices that depend on what is in the picture, by the control they are of.
    */
-  choices: { [key in string]: Array<Choice> };
+  choices: { [key in Control]?: Array<Choice> };
   /**
    * The ids of the containers that can be drawn shut, as `shut` takes them.
    */
   containers: Array<string>;
   /**
-   * The ids of the boxes that are only groupings, not things to select.
+   * The ids of the boxes that are only groupings (a package, a class, a band), not things to
+   * select.
    */
   groups: Array<string>;
 };

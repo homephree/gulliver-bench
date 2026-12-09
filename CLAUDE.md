@@ -15,7 +15,7 @@ Gulliver itself is a sibling checkout at `../gulliver` and is used unchanged.
 
 - `crates/bench-view`: view data to ELK to SVG. Knows no Gulliver.
 - `crates/bench-core`: the project file, Gulliver linked in (`kernel.rs` only), the library by package, the views
-  (`views.rs`, `legend.rs`), what a selected thing says (`thing.rs`), the one table of commands, the guide, the agent's face.
+  (`views/`, `legend.rs`), what a selected thing says (`thing.rs`), the one table of commands, the guide, the agent's face.
 - `crates/gulliver-bench`: the one program: the window, `call`, `render`, `mcp`, `serve`.
 - `web/`: the page. It draws what commands answer; which views and controls there are comes from `views`.
 - `examples/corner-clinic`: the demo and test project, with a legend for its map.
@@ -70,7 +70,14 @@ The repair, in the order proposed to the owner. Each is a step: do not begin one
    picture is listed at the top of `draw.rs`. Left as they were: `place.rs`'s `spread` and `scene` are still long, and
    a point is still a pair of numbers there.
 5. The views as one list, each view's function beside its catalogue row; enums for layout and direction, and
-   `library::Kind` in place of the `schema: bool` flag.
+   `library::Kind` in place of the `schema: bool` flag. **Done.** `views.rs` is now `views/`: one module a view,
+   each holding its row of the catalogue (a `View`, called `VIEW`) and the function that makes it, and `VIEWS` in
+   `views/mod.rs` listing them. A new view is a module and a line in that list. What a person can set is typed in
+   `views/controls.rs`: `Control` names each control, a view lists `Setting`s (each control where it starts), and
+   `Settings::of` settles a call against them. `bench_view::Layout` and `Direction` are enums written as ELK names
+   them; `library::Target` (a `Kind` and an id, read from `schema:@id`) is what the kernel and every command are
+   handed. `views/reshape.rs` holds the ways of making one view's data from another's, `views/colour.rs` the
+   colouring. A value a control cannot take is now refused by serde when the call is read, whatever the view.
 6. `thing.rs` (the last `#[allow]`), and `clap` for `main.rs`. `mcp.rs` wants the same look as `serve.rs`; with it,
    each command's arguments as a struct that deserialises, so the tools' schemas say what each argument is.
 7. Documentation in rustdoc's shape, with `missing_docs` held by the check. Begun in `bench-view/src/data.rs`.
