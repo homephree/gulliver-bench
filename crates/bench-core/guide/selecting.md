@@ -14,8 +14,8 @@ In the picture the thing and its links are lit, and what it is not linked to is 
 
 - **What it is**: its name, its class, its package and its id. An element's class is a link: it opens the class in its
   schema.
-- **Its properties**, each with **where it is said**: whose file it is, and the file. At this step every file is
-  common's. Hold the pointer over it for the whole path.
+- **Its properties**, each with **where it is said**: whose file it is (common's, a shared variant's, or yours), and
+  the file. Hold the pointer over it for the whole path.
 - **Links out** and **Links in**: what it points at, and what points at it. Each is a link; click it to select that
   thing instead.
 
@@ -35,8 +35,8 @@ The × at the top of the pane selects nothing.
 
 ## When the file is not known
 
-Gulliver keeps each file of a model apart, so the bench can say which file says a thing. A model that **takes
-something back** from another is held as one whole, and then the pane says *file not known*.
+Gulliver keeps each file of a model apart, so the bench can say which file says a thing. Where Gulliver cannot say,
+the pane says *file not known*.
 
 ## From the command line
 

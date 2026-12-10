@@ -9,4 +9,4 @@ elements:
   - {id: cost-evening-staff, type: Cost, properties: {name: ["Evening staffing"], amount: ["38000"], description: ["A doctor, a nurse and a receptionist for two evenings a week, for a year."]}}
   - {id: cost-saturday-staff, type: Cost, properties: {name: ["Saturday staffing"], amount: ["31000"]}}
   - {id: ben-fewer-missed, type: Benefit, properties: {name: ["Fewer missed appointments"], amount: ["9000"], description: ["People book a time they can keep."]}}
-  - {id: con-lease, type: Constraint, properties: {name: ["The building's lease allows opening until eight"]}}
+  - {id: con-lease, type: Condition, properties: {name: ["The building's lease allows opening until eight"]}}

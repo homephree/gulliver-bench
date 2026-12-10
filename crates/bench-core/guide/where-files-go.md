@@ -23,7 +23,7 @@ The project's first page shows the same list for the project that is open, and s
 ## What the bench writes
 
 The bench writes in two places only: your own folder under `changes/`, and `variants/`. At this step of the build it
-writes nothing at all. It never edits common's files as you work.
+writes only the first: each change you make is a file there. It never edits common's files as you work.
 
 Outside the project the window keeps one thing: which project was open last, in this computer's settings folder for the
 program.

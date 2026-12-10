@@ -5,6 +5,7 @@
 use crate::Error;
 use crate::kernel::{Kernel, short};
 use crate::project::Project;
+use crate::variant::Variant;
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
@@ -142,6 +143,20 @@ pub struct OfTarget {
     /// A schema or model on the library, with its kind: `schema:@id` or `model:@id`. `library`
     /// lists them.
     pub target: Target,
+    /// Which version to read: `common`, or a variant's name. `variants` lists them. Common if not
+    /// said.
+    #[serde(default)]
+    pub variant: Variant,
+}
+
+/// What a command about the whole library takes.
+#[derive(Debug, Clone, Default, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OfLibrary {
+    /// Which version to read: `common`, or a variant's name. `variants` lists them. Common if not
+    /// said.
+    #[serde(default)]
+    pub variant: Variant,
 }
 
 impl TryFrom<String> for Target {

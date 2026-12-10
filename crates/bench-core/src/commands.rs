@@ -25,25 +25,31 @@
 //! turns it into JSON, which is what every way in speaks, and the page's types are generated from
 //! the same structs (`tools/page-types.sh`).
 
-use crate::kernel::Kernel;
-use crate::library::OfTarget;
+use crate::kernel::{Kernel, Reading};
+use crate::library::{OfLibrary, OfTarget};
 use crate::project::{self, Project};
-use crate::{Error, guide, library, thing, views};
+use crate::variant::{self, Folders, Variant};
+use crate::{Error, change, guide, library, offers, thing, views};
 use schemars::generate::SchemaSettings;
 use schemars::transform::RecursiveTransform;
 use schemars::{JsonSchema, Schema};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::path::Path;
+use std::collections::HashMap;
+use std::collections::hash_map::Entry;
+use std::path::{Path, PathBuf};
 use strum::{Display, EnumString, VariantArray};
 use ts_rs::TS;
 
-/// What the bench thread owns: the open project, and common's library loaded by Gulliver.
+/// What the bench thread owns: the open project, and every library Gulliver has loaded for it:
+/// common's, and one for each variant a person has looked at.
 pub struct Desk {
     /// The open project.
     pub project: Project,
     common: Kernel,
+    /// The variants that are loaded, each by whose reading of it and its name.
+    variants: HashMap<(String, String), Kernel>,
 }
 
 impl Desk {
@@ -54,9 +60,55 @@ impl Desk {
     /// As [`Project::read`], and [`Error::Project`] when Gulliver cannot read the library.
     pub fn open(project_file: &Path) -> Result<Desk, Error> {
         let project = Project::read(project_file)?;
-        let common = Kernel::open(project.library.parent().unwrap_or(&project.directory), &[])?;
-        Ok(Desk { project, common })
+        let common = Kernel::open(&library_directory(&project), Reading::default())?;
+        Ok(Desk {
+            project,
+            common,
+            variants: HashMap::new(),
+        })
     }
+
+    /// Returns the library as one person reads one version of it: common, or a variant, which is
+    /// common with the variant's folders read after it. A variant is loaded when it is first asked
+    /// for, and again when its folders are not the ones it was loaded from.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotFound`] when there is no such variant, and [`Error::Project`] when Gulliver
+    /// cannot read it.
+    pub fn reading(
+        &mut self,
+        person: &str,
+        variant: &Variant,
+    ) -> Result<(&Project, &mut Kernel), Error> {
+        let Variant::Named(name) = variant else {
+            return Ok((&self.project, &mut self.common));
+        };
+        let folders = Folders::of(&self.project, person, name);
+        if !folders.exist() {
+            return Err(Error::NotFound(format!(
+                "there is no variant named `{name}`. `variants` lists them."
+            )));
+        }
+        let (key, reading) = ((person.to_string(), name.clone()), folders.reading());
+        let directory = library_directory(&self.project);
+        let kernel = match self.variants.entry(key) {
+            Entry::Occupied(held) if held.get().reading() == &reading => held.into_mut(),
+            Entry::Occupied(mut held) => {
+                held.insert(Kernel::open(&directory, reading)?);
+                held.into_mut()
+            }
+            Entry::Vacant(space) => space.insert(Kernel::open(&directory, reading)?),
+        };
+        kernel.refresh()?;
+        Ok((&self.project, kernel))
+    }
+}
+
+/// Returns the folder Gulliver's library file lies in, which is where Gulliver is opened.
+fn library_directory(project: &Project) -> PathBuf {
+    let beside = project.library.parent().unwrap_or(&project.directory);
+    beside.to_path_buf()
 }
 
 /// A JSON object: names and their values.
@@ -81,13 +133,13 @@ pub struct Nothing {}
 
 /// A command of the bench. Its name, in a call and in an answer alike, is this in lower case.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS, Display, EnumString, VariantArray)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "kebab-case")]
 #[strum(
-    serialize_all = "lowercase",
+    serialize_all = "kebab-case",
     parse_err_ty = Error,
     parse_err_fn = no_such_command
 )]
-#[ts(export_to = "answers.ts", rename_all = "lowercase")]
+#[ts(export_to = "answers.ts", rename_all = "kebab-case")]
 pub enum Command {
     /// The open project, and whose changes these are.
     Project,
@@ -101,6 +153,18 @@ pub enum Command {
     View,
     /// One class or element, as the properties pane shows it.
     Thing,
+    /// Common and the variants there are.
+    Variants,
+    /// A new variant of the person's own.
+    NewVariant,
+    /// One change to a schema or a model, written into a variant.
+    Change,
+    /// A variant's changes, with what its check finds wrong.
+    Changes,
+    /// Takes back the person's last change to a variant.
+    Undo,
+    /// What can be added or set.
+    Offers,
     /// Whether the library's files have changed.
     Stamp,
     /// The guide's topics, or one of them.
@@ -166,6 +230,29 @@ impl Command {
                 "One class or element: what it is, its properties with the file that says each, and \
                  its links out and in."
             }
+            Command::Variants => {
+                "Common and every variant the person can read: the shared ones and their own, \
+                 with what each is for."
+            }
+            Command::NewVariant => {
+                "Makes a new variant of the person's own, to put changes in. Nobody else sees it \
+                 until it is shared."
+            }
+            Command::Change => {
+                "Makes one change to a schema or a model: one operation, written as the next file \
+                 of the person's own changes to the variant, and checked. Common is never written."
+            }
+            Command::Changes => {
+                "A variant's changes, newest first: who made each, when and what it did, with \
+                 what Gulliver's check finds wrong."
+            }
+            Command::Undo => {
+                "Takes back the person's last change to a variant, by removing its file."
+            }
+            Command::Offers => {
+                "What can be added or set: the classes there are to choose from, the properties \
+                 the selected thing may be given, and what was removed and can be put back."
+            }
             Command::Stamp => {
                 "Looks at the library's files again. Its answer changes when any of them has: how \
                  the window knows to redraw."
@@ -179,9 +266,12 @@ impl Command {
     /// described by the comment on its field.
     pub fn schema(self) -> JsonObject {
         match self {
-            Command::Project | Command::Library | Command::Stamp | Command::Commands => {
-                schema_of::<Nothing>()
-            }
+            Command::Project | Command::Variants | Command::Commands => schema_of::<Nothing>(),
+            Command::Library | Command::Stamp => schema_of::<OfLibrary>(),
+            Command::NewVariant => schema_of::<variant::New>(),
+            Command::Change => schema_of::<change::Ask>(),
+            Command::Offers => schema_of::<offers::Ask>(),
+            Command::Changes | Command::Undo => schema_of::<change::OfVariant>(),
             Command::Contents | Command::Views => schema_of::<OfTarget>(),
             Command::View => schema_of::<views::Ask>(),
             Command::Thing => schema_of::<thing::Ask>(),
@@ -211,33 +301,58 @@ impl Command {
 
     /// Runs the command for one person, and gives its answer as JSON.
     fn run(self, desk: &mut Desk, person: &str, arguments: &Value) -> Result<Value, Error> {
-        let (project, common) = (&desk.project, &mut desk.common);
         match self {
             Command::Project => {
                 let Nothing {} = self.read(arguments)?;
-                json(Ok(project.summary(person)))
+                json(Ok(desk.project.summary(person)))
             }
             Command::Library => {
-                let Nothing {} = self.read(arguments)?;
-                json(library::listed(project, common))
+                let OfLibrary { variant } = self.read(arguments)?;
+                let (project, kernel) = desk.reading(person, &variant)?;
+                json(library::listed(project, kernel))
             }
             Command::Contents => {
-                let OfTarget { target } = self.read(arguments)?;
-                json(library::contents(common, &target))
+                let OfTarget { target, variant } = self.read(arguments)?;
+                let (_, kernel) = desk.reading(person, &variant)?;
+                json(library::contents(kernel, &target))
             }
             Command::Views => {
-                let OfTarget { target } = self.read(arguments)?;
+                let OfTarget { target, .. } = self.read(arguments)?;
                 json(Ok(views::catalogue(&target)))
             }
-            Command::View => json(views::view(project, common, &self.read(arguments)?)),
-            Command::Thing => json(thing::thing(project, common, &self.read(arguments)?)),
-            Command::Stamp => {
+            Command::View => {
+                let ask: views::Ask = self.read(arguments)?;
+                let (project, kernel) = desk.reading(person, &ask.variant)?;
+                json(views::view(project, kernel, &ask))
+            }
+            Command::Thing => {
+                let ask: thing::Ask = self.read(arguments)?;
+                let (project, kernel) = desk.reading(person, &ask.variant)?;
+                json(thing::thing(project, kernel, &ask))
+            }
+            Command::Variants => {
                 let Nothing {} = self.read(arguments)?;
-                json(common.refresh().map(|stamp| Stamp { stamp }))
+                json(Ok(variant::list(&desk.project, person)))
+            }
+            Command::NewVariant => {
+                json(variant::new(&desk.project, person, &self.read(arguments)?))
+            }
+            Command::Change => json(change::change(desk, person, &self.read(arguments)?)),
+            Command::Changes => json(change::changes(desk, person, &self.read(arguments)?)),
+            Command::Undo => json(change::undo(&desk.project, person, &self.read(arguments)?)),
+            Command::Offers => {
+                let ask: offers::Ask = self.read(arguments)?;
+                let (project, kernel) = desk.reading(person, &ask.variant)?;
+                json(offers::offers(project, kernel, &ask))
+            }
+            Command::Stamp => {
+                let OfLibrary { variant } = self.read(arguments)?;
+                let (_, kernel) = desk.reading(person, &variant)?;
+                json(kernel.refresh().map(|stamp| Stamp { stamp }))
             }
             Command::Guide => match self.read(arguments)? {
-                guide::Ask { topic: Some(name) } => json(guide::topic(project, &name)),
-                guide::Ask { topic: None } => json(Ok(guide::topics(project))),
+                guide::Ask { topic: Some(name) } => json(guide::topic(&desk.project, &name)),
+                guide::Ask { topic: None } => json(Ok(guide::topics(&desk.project))),
             },
             Command::Commands => {
                 let Nothing {} = self.read(arguments)?;

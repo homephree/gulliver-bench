@@ -25,11 +25,17 @@ gulliver-bench help                     this, and the list of commands
 | command | answers |
 |---|---|
 | `project` | the open project: its title, what it is about, where its files are, whose changes these are |
-| `library` | every schema and model with its files, the tests, and any file that could not be read |
+| `library` | every schema and model with its files, the tests, and any file that could not be read; may take `variant`, as the next five may |
 | `contents` | one schema's classes or one model's elements, by package; takes `target` |
 | `views` | the views there are of a `target`, and what can be set about each |
 | `view` | one view of a `target`: a picture as SVG, or the matrix as a grid. *Views* says what it takes |
 | `thing` | one class or element: its properties, which file says each, its links out and in; takes `target` and `id` |
+| `variants` | common and every variant you can read, with what each is for |
+| `new-variant` | makes a variant of your own; takes `name` and `about` |
+| `change` | makes one change to a `target`, in a `variant`. *Editing* lists the operations |
+| `changes` | a `variant`'s changes, newest first, with what its check finds wrong |
+| `undo` | takes back your last change to a `variant` |
+| `offers` | what can be added or set: the classes, the properties a thing may have, what was removed |
 | `stamp` | a value that changes when the library's files do |
 | `guide` | this guide: its topics, or one topic with `topic` |
 | `commands` | this table, as data |

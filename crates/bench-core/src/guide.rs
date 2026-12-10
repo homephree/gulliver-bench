@@ -22,6 +22,9 @@ pub const TOPICS: &[(&str, &str)] = topics![
     "views",
     "the-map",
     "selecting",
+    "variants",
+    "editing",
+    "reading-a-check",
     "where-files-go",
     "the-command-line"
 ];

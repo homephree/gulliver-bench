@@ -3,15 +3,26 @@
 //!
 //! A `Kernel` is one loaded library: Gulliver's standing workspace, opened in the directory of the
 //! library file and never in the process's working directory, so several can be open at once and
-//! none depends on where the program was started. `flags` are extra library entries; none means the
-//! library file's own. That is how a variant will be read (DESIGN.md §4.1): a variant is a
-//! different library.
+//! none depends on where the program was started. A [`Reading`] says which library: the library
+//! file's own entries with folders read after them, which is how a variant is read (DESIGN.md
+//! §4.1), or a list of files in place of the library file's entries.
+//!
+//! The types a schema or model file is written in are Gulliver's own, and are passed on from here
+//! under the names the bench uses, so a change the bench writes is a file Gulliver reads.
 
 use crate::Error;
 use crate::library::{Kind, Target};
 use gulliver::diagnostic::DiagnosticDocument;
-use gulliver::model::files;
+use gulliver::model::files::{self, ModelFile, SchemaFile};
 use gulliver::model::library::{LibraryRequest, list};
+pub use gulliver::model::model_source::{
+    ElementSource as ElementPart, LinkSource as LinkPart, ModelSource as ModelPart,
+    UnsetSource as UnsetPart,
+};
+pub use gulliver::model::schema_source::{
+    ClassSource as ClassPart, EnumSource as ListPart, PropertySource as PropertyPart,
+    RelationshipSource as LinkTypePart, SchemaSource as SchemaPart,
+};
 use gulliver::model::standing::Standing;
 use gulliver::model::view::RawSelection;
 use gulliver::model::workspace::{Cell, QueryOutcome, QueryRequest, Workspace};
@@ -89,22 +100,147 @@ pub struct Listed {
     pub files: Vec<PathBuf>,
 }
 
+/// Which library a kernel reads.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Reading {
+    /// Entries read in place of the library file's own. None means the library file's.
+    pub instead: Vec<String>,
+    /// Entries read after those: the folders of a variant, in the order they are read.
+    pub after: Vec<String>,
+}
+
+/// One loaded library.
 pub struct Kernel {
     directory: PathBuf,
-    flags: Vec<String>,
+    reading: Reading,
     standing: Standing,
 }
 
+/// Reads one model file as Gulliver does.
+///
+/// # Errors
+///
+/// [`Error::Project`] when the file cannot be read, and [`Error::Invalid`] when it is written in
+/// Turtle, which the bench does not change.
+pub fn read_model(path: &Path) -> Result<ModelPart, Error> {
+    match files::parse_model_file(path).map_err(problem)? {
+        ModelFile::Yaml(part) => Ok(*part),
+        ModelFile::Turtle { .. } => Err(turtle(path)),
+    }
+}
+
+/// Reads one schema file as Gulliver does.
+///
+/// # Errors
+///
+/// As [`read_model`].
+pub fn read_schema(path: &Path) -> Result<SchemaPart, Error> {
+    match files::parse_schema_file(path).map_err(problem)? {
+        SchemaFile::Yaml(part) => Ok(*part),
+        SchemaFile::Turtle { .. } => Err(turtle(path)),
+    }
+}
+
+/// Makes the error for a file in Turtle where a change would need to add to it.
+fn turtle(path: &Path) -> Error {
+    Error::Invalid(format!(
+        "{} is written in Turtle. The bench changes schemas and models written in YAML.",
+        path.display()
+    ))
+}
+
+/// Makes a part of a model that says nothing yet: the model's id, and the labels it writes with.
+pub fn model_part(id: &str, schemas: Vec<String>, imports: Vec<String>) -> ModelPart {
+    ModelPart {
+        id: id.to_string(),
+        namespace: String::new(),
+        schemas,
+        prefixes: BTreeMap::new(),
+        default: String::new(),
+        imports,
+        import_prefixes: BTreeMap::new(),
+        log: Vec::new(),
+        retract: Vec::new(),
+        unset: Vec::new(),
+        unlink: Vec::new(),
+        restore: Vec::new(),
+        elements: Vec::new(),
+        relationships: Vec::new(),
+        links: Vec::new(),
+    }
+}
+
+/// Makes a part of a schema that says nothing yet: the schema's id, and the labels it writes with.
+pub fn schema_part(id: &str, imports: Vec<String>) -> SchemaPart {
+    SchemaPart {
+        id: id.to_string(),
+        namespace: String::new(),
+        imports,
+        prefixes: BTreeMap::new(),
+        default: String::new(),
+        package: None,
+        classes: Vec::new(),
+        relationships: Vec::new(),
+        enums: Vec::new(),
+        retract: Vec::new(),
+        unset: Vec::new(),
+    }
+}
+
 impl Kernel {
-    /// Loads the library found from `directory` (its `gulliver.yaml`), or the entries `flags` name
-    /// in its place.
-    pub fn open(directory: &Path, flags: &[String]) -> Result<Kernel, Error> {
-        let standing = Standing::open_in(directory, flags).map_err(problem)?;
+    /// Loads the library found from `directory` (its `gulliver.yaml`), as `reading` says.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Project`] when Gulliver cannot read the library.
+    pub fn open(directory: &Path, reading: Reading) -> Result<Kernel, Error> {
+        let mut standing = Standing::open_in(directory, &reading.instead).map_err(problem)?;
+        if !reading.after.is_empty() {
+            standing.add_entries(&reading.after).map_err(problem)?;
+        }
         Ok(Kernel {
             directory: directory.to_path_buf(),
-            flags: flags.to_vec(),
+            reading,
             standing,
         })
+    }
+
+    /// Returns the folder the library file lies in, where Gulliver was opened.
+    pub fn directory(&self) -> &Path {
+        &self.directory
+    }
+
+    /// Returns which library this is.
+    pub fn reading(&self) -> &Reading {
+        &self.reading
+    }
+
+    /// Returns every file the library selects, in the order Gulliver reads them.
+    pub fn files(&self) -> Vec<PathBuf> {
+        self.standing.files()
+    }
+
+    /// Checks a schema or a model as Gulliver's `check` does, and returns what it found wrong, a
+    /// line each. Nothing wrong is an empty list.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotFound`] when the target is not on the library.
+    pub fn check(&mut self, target: &Target) -> Result<Vec<String>, Error> {
+        let workspace = self.workspace_with(target)?;
+        let found = match target.kind {
+            Kind::Schema => workspace.check_schema_id(&target.id).map(drop),
+            Kind::Model => workspace.check_model_id(&target.id, &[]).map(drop),
+        };
+        let _ = gulliver::diagnostic::take_warnings();
+        let lines = |document: DiagnosticDocument| {
+            document
+                .diagnostics
+                .into_iter()
+                .map(|diagnostic| diagnostic.message.trim_end().to_string())
+                .collect()
+        };
+        Ok(found.err().map(lines).unwrap_or_default())
     }
 
     /// Looks at the files again and rebuilds if any changed. The answer counts the rebuilds, so it
@@ -118,9 +254,9 @@ impl Kernel {
     /// could not be read. Gulliver lists viewpoints too; the bench has no use for them.
     pub fn listing(&self) -> Result<Listing, Error> {
         let request = LibraryRequest {
-            flags: self.flags.clone(),
+            flags: self.reading.instead.clone(),
             root_file: None,
-            also: Vec::new(),
+            also: self.reading.after.clone(),
         };
         let listing = list(&request, &self.directory).map_err(problem)?;
         let entries = listing

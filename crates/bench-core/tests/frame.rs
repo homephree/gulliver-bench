@@ -4,60 +4,9 @@
 
 use bench_core::{Bench, Command, Error, guide};
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
 
-const PERSON: &str = "tester";
-
-fn demo() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/corner-clinic")
-}
-
-/// A copy of Corner Clinic that a test may do anything to. It is put two folders below the
-/// repository, as the original is, so that its library still finds PHASe beside the repository.
-fn copy(name: &str) -> PathBuf {
-    fn all(from: &Path, to: &Path) {
-        std::fs::create_dir_all(to).unwrap();
-        for entry in std::fs::read_dir(from).unwrap().flatten() {
-            let (path, target) = (entry.path(), to.join(entry.file_name()));
-            if path.is_dir() {
-                all(&path, &target)
-            } else {
-                std::fs::copy(&path, &target).map(|_| ()).unwrap()
-            }
-        }
-    }
-    let to = Path::new(env!("CARGO_TARGET_TMPDIR"))
-        .parent()
-        .unwrap()
-        .join(format!("corner-clinic-{name}"));
-    let _ = std::fs::remove_dir_all(&to);
-    all(&demo(), &to);
-    to
-}
-
-/// Every file under a folder with what is in it.
-fn files(root: &Path) -> BTreeMap<String, Vec<u8>> {
-    fn walk(root: &Path, at: &Path, out: &mut BTreeMap<String, Vec<u8>>) {
-        for entry in std::fs::read_dir(at).unwrap().flatten() {
-            let path = entry.path();
-            if path.is_dir() {
-                walk(root, &path, out)
-            } else {
-                out.insert(
-                    path.strip_prefix(root)
-                        .unwrap()
-                        .to_string_lossy()
-                        .replace('\\', "/"),
-                    std::fs::read(&path).unwrap(),
-                );
-            }
-        }
-    }
-    let mut out = BTreeMap::new();
-    walk(root, root, &mut out);
-    out
-}
+mod common;
+use common::{PERSON, copy, demo, files};
 
 /// Arguments that make each command do its work, so a test can run the whole table.
 fn example(command: Command) -> Vec<Value> {
@@ -76,7 +25,29 @@ fn example(command: Command) -> Vec<Value> {
             json!({ "target": "schema:@phase", "id": "Service" }),
         ],
         Command::Guide => vec![Value::Null, json!({ "topic": "where-files-go" })],
-        Command::Project | Command::Library | Command::Stamp | Command::Commands => {
+        Command::NewVariant => {
+            vec![json!({ "name": "evening", "about": "Opening in the evening." })]
+        }
+        Command::Change => {
+            let model =
+                |change: Value| json!({ "target": "model:@corner-clinic", "change": change });
+            vec![
+                model(json!({ "do": "add-element", "id": "svc-evening", "class": "Service" })),
+                model(json!({ "do": "remove-element", "id": "staff-nurses" })),
+                json!({ "target": "schema:@phase", "variant": "evening",
+                        "change": { "do": "add-class", "name": "Clinic" } }),
+            ]
+        }
+        Command::Changes | Command::Undo => vec![json!({ "variant": "draft" })],
+        Command::Offers => vec![
+            json!({ "target": "model:@corner-clinic", "id": "svc-day-surgery" }),
+            json!({ "target": "schema:@phase", "id": "Service" }),
+        ],
+        Command::Project
+        | Command::Library
+        | Command::Variants
+        | Command::Stamp
+        | Command::Commands => {
             vec![Value::Null]
         }
     }
@@ -326,10 +297,10 @@ fn a_call_without_what_it_needs_is_told_how() {
         matches!(&not_an_object, Error::Invalid(why) if why.contains("an object of names")),
         "{not_an_object:?}"
     );
-    let stray = wrong(Command::Library, json!({ "variant": "x" }));
+    let stray = wrong(Command::Library, json!({ "colour": "x" }));
     assert!(
         matches!(&stray, Error::Invalid(why)
-            if why.starts_with("library cannot be called that way: unknown field `variant`")),
+            if why.starts_with("library cannot be called that way: unknown field `colour`")),
         "{stray:?}"
     );
 }
@@ -467,6 +438,9 @@ fn the_guide_lists_its_topics_and_a_project_may_add_its_own() {
             "views",
             "the-map",
             "selecting",
+            "variants",
+            "editing",
+            "reading-a-check",
             "where-files-go",
             "the-command-line",
             "our-rules"

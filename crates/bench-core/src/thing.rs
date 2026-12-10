@@ -9,6 +9,7 @@ use crate::Error;
 use crate::kernel::{Kernel, short};
 use crate::library::{Kind, Parts, Target};
 use crate::project::Project;
+use crate::variant::Variant;
 use crate::views::{self, Whole};
 use bench_view::{Link, LinkKind, Node};
 use schemars::JsonSchema;
@@ -23,6 +24,10 @@ pub struct Ask {
     /// The schema or model the thing is in, with its kind: `schema:@id` or `model:@id`. `library`
     /// lists them.
     pub target: Target,
+    /// Which version to read: `common`, or a variant's name. `variants` lists them. Common if not
+    /// said.
+    #[serde(default)]
+    pub variant: Variant,
     /// The thing: its id in full, the last part of its id, or its name. `contents` lists them.
     pub id: String,
 }
@@ -155,20 +160,36 @@ pub struct Source {
     pub owner: Option<Owner>,
 }
 
-/// Whose a file is. Until there are variants, every file is common's.
+/// Whose a file is: which of the three places a variant is read from it lies in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "lowercase")]
 #[ts(export_to = "answers.ts")]
 pub enum Owner {
     /// What everyone works from.
     Common,
+    /// A shared variant: `variants/<name>/`.
+    Variant,
+    /// The person's own changes: `changes/<person>/<name>/`.
+    Mine,
 }
 
 impl Source {
-    /// Returns the source that is one of common's files, or no source when there is no file.
-    fn common(file: Option<String>) -> Source {
+    /// Returns the source that is a file of the project, or no source when there is no file. Whose
+    /// the file is, is told by the folder it lies in.
+    fn of(project: &Project, file: Option<String>) -> Source {
+        let within = |folder: &std::path::Path| {
+            let folder = format!("{}/", project.shown(folder));
+            file.as_ref().is_some_and(|file| file.starts_with(&folder))
+        };
+        let owner = if within(&project.changes) {
+            Owner::Mine
+        } else if within(&project.variants) {
+            Owner::Variant
+        } else {
+            Owner::Common
+        };
         Source {
-            owner: file.as_ref().map(|_| Owner::Common),
+            owner: file.as_ref().map(|_| owner),
             file,
         }
     }
@@ -206,6 +227,9 @@ fn rank(property: &str) -> u8 {
 /// One statement about a thing: a property and its value, with the file that says so.
 struct Statement {
     file: Option<String>,
+    /// The place of the part that says it among the files Gulliver reads: a later part is a
+    /// higher number.
+    order: usize,
     /// The property's id in full.
     property: String,
     value: String,
@@ -246,26 +270,43 @@ impl Sources<'_> {
     /// Reads everything said of a thing, each statement with the file that says it. `iri` is the
     /// thing's id as a query writes it.
     fn said_of(&mut self, iri: &str) -> Result<Vec<Statement>, Error> {
+        // What is said is asked of the whole, where what a later part took away is gone; which
+        // part says it is asked of the parts, which keep everything they wrote.
         let query = format!(
-            "SELECT ?g ?p ?o (isLiteral(?o) AS ?literal) WHERE {{ GRAPH ?g {{ {iri} ?p ?o }} }}"
+            "SELECT ?g ?p ?o (isLiteral(?o) AS ?literal) WHERE {{ {iri} ?p ?o . \
+             OPTIONAL {{ GRAPH ?g {{ {iri} ?p ?o }} }} }}"
         );
         let rows = self.kernel.select(self.target, &query)?.rows;
-        let statement = |row: Vec<Option<String>>| {
+        let mut said: Vec<Statement> = Vec::new();
+        for row in rows {
             let mut cells = row.into_iter();
-            let (part, property, value, literal) = (
-                cells.next()??,
-                cells.next()??,
-                cells.next()??,
-                cells.next()??,
-            );
-            Some(Statement {
-                file: self.file(&part),
+            let part = cells.next().flatten();
+            let (Some(Some(property)), Some(Some(value)), Some(Some(literal))) =
+                (cells.next(), cells.next(), cells.next())
+            else {
+                continue;
+            };
+            let order = part
+                .as_deref()
+                .and_then(|part| part.rsplit('/').next()?.parse().ok());
+            let statement = Statement {
+                file: part.and_then(|part| self.file(&part)),
+                order: order.unwrap_or(0),
                 property,
                 value,
                 literal: literal == "true",
-            })
-        };
-        Ok(rows.into_iter().filter_map(statement).collect())
+            };
+            // A value two parts give is said once, by the later.
+            let same = |held: &&mut Statement| {
+                held.property == statement.property && held.value == statement.value
+            };
+            match said.iter_mut().find(same) {
+                Some(held) if held.order < statement.order => *held = statement,
+                Some(_) => {}
+                None => said.push(statement),
+            }
+        }
+        Ok(said)
     }
 
     /// Reads which file says each link to a thing. `iri` is the thing's id as a query writes it.
@@ -331,6 +372,8 @@ impl Sources<'_> {
 
 /// One thing, with everything read about it that a class and an element both need.
 struct About<'a> {
+    /// The open project, which says whose each file is.
+    project: &'a Project,
     /// Whether it is in a schema or a model.
     kind: Kind,
     /// Everything in its target.
@@ -360,7 +403,7 @@ impl About<'_> {
             id: other.to_string(),
             label: label.unwrap_or_else(|| short(other).to_string()),
             kind,
-            source: Source::common(file),
+            source: Source::of(self.project, file),
         }
     }
 
@@ -378,10 +421,12 @@ impl About<'_> {
         self.to_it.get(&key).cloned().flatten()
     }
 
-    /// Returns the value of the first statement of this property, given by its id in full.
+    /// Returns the value this property was last given, the property named by its id in full.
+    /// Gulliver keeps every description the parts of a schema give a class; the one a person
+    /// means is the one said last.
     fn value_of(&self, property: &str) -> Option<&String> {
-        let found = self.of_it.iter().find(|said| said.property == property);
-        found.map(|said| &said.value)
+        let said = self.of_it.iter().filter(|said| said.property == property);
+        said.max_by_key(|said| said.order).map(|said| &said.value)
     }
 
     /// Returns the links that leave the thing.
@@ -407,7 +452,7 @@ impl About<'_> {
             .map(|said| Property {
                 name: short(&said.property).to_string(),
                 value: said.value.clone(),
-                source: Source::common(said.file.clone()),
+                source: Source::of(self.project, said.file.clone()),
                 ..Property::default()
             })
             .collect();
@@ -524,7 +569,7 @@ impl About<'_> {
             about: shape.about,
             from: inherited.clone(),
             to,
-            source: Source::common(shape.file),
+            source: Source::of(self.project, shape.file),
         }
     }
 }
@@ -555,7 +600,9 @@ fn found<'a>(whole: &'a Whole, said: &str) -> Option<&'a Node> {
 /// [`Error::NotFound`] when the target is not on the library or holds no such thing;
 /// [`Error::Project`] when Gulliver cannot read it.
 pub fn thing(project: &Project, kernel: &mut Kernel, ask: &Ask) -> Result<ThingDetails, Error> {
-    let Ask { target, id: said } = ask;
+    let Ask {
+        target, id: said, ..
+    } = ask;
     let whole = views::whole(kernel, target, "name")?;
     let Some(node) = found(&whole, said) else {
         return Err(Error::NotFound(format!(
@@ -572,6 +619,7 @@ pub fn thing(project: &Project, kernel: &mut Kernel, ask: &Ask) -> Result<ThingD
     let iri = written(&node.id)?;
     let things = whole.graph.things().into_iter();
     let about = About {
+        project,
         kind: target.kind,
         whole: &whole,
         node,

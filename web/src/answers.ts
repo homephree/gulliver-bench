@@ -115,7 +115,21 @@ export type Choice = {
  * A command of the bench. Its name, in a call and in an answer alike, is this in lower case.
  */
 export type Command =
-  "project" | "library" | "contents" | "views" | "view" | "thing" | "stamp" | "guide" | "commands";
+  | "project"
+  | "library"
+  | "contents"
+  | "views"
+  | "view"
+  | "thing"
+  | "variants"
+  | "new-variant"
+  | "change"
+  | "changes"
+  | "undo"
+  | "offers"
+  | "stamp"
+  | "guide"
+  | "commands";
 
 /**
  * One row of the table, as `commands` answers it: a command, what it is for and what it takes.
@@ -329,9 +343,9 @@ export type Linked = {
 };
 
 /**
- * Whose a file is. Until there are variants, every file is common's.
+ * Whose a file is: which of the three places a variant is read from it lies in.
  */
-export type Owner = "common";
+export type Owner = "common" | "variant" | "mine";
 
 /**
  * The things of one package.

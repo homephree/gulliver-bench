@@ -58,6 +58,7 @@ use crate::Error;
 use crate::kernel::Kernel;
 use crate::library::{Kind, Target};
 use crate::project::Project;
+use crate::variant::Variant;
 use bench_view::{Direction, Graph, Layout, Options, Shape, Tone};
 use controls::{Colour, Group, Reach, Setting, Settings};
 use schemars::JsonSchema;
@@ -166,6 +167,10 @@ pub struct Ask {
     /// The schema or model to show, with its kind: `schema:@id` or `model:@id`. `library` lists
     /// them.
     pub target: Target,
+    /// Which version to read: `common`, or a variant's name. `variants` lists them. Common if not
+    /// said.
+    #[serde(default)]
+    pub variant: Variant,
     /// Which view, as `views` names them. Without one, the first: the class map of a schema, the
     /// flow of a model.
     pub view: Option<String>,
