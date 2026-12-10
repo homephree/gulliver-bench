@@ -112,6 +112,18 @@ it are each a `match` on the enum in `commands.rs`, so the compiler says where a
 A new command is: a variant; an arm in `about`, `schema` and `run`, with a struct for what it takes; its example arguments in `tests/frame.rs`; a mention
 in the guide. The page's `call` takes the generated type `Command`, so a name the bench has not is a type error there.
 
+## Versions
+
+The bench follows Semantic Versioning. Its public face is what someone outside the code depends on: the commands with
+their arguments and answers, the command line, `bench.yaml`, and the files the bench writes (change files, `variant.yaml`).
+
+- While it is 0.x: **minor** for a finished build step or anything that breaks that public face; **patch** for a fix or
+  an addition that breaks nothing. 1.0.0 is the owner's to call.
+- The version is stated in `Cargo.toml` (the workspace), `crates/gulliver-bench/tauri.conf.json` and `web/package.json`.
+  `tools/version.sh X.Y.Z` writes all three; `tools/check.sh` fails if they disagree or `CHANGELOG.md` has no entry for it.
+- Every commit that changes the public face or fixes a fault moves the version and adds to `CHANGELOG.md` in the same
+  commit, saying plainly what is breaking. Work in progress inside a step does not: the step's last commit does.
+
 ## Working rules
 
 These come from the owner and hold until they say otherwise.

@@ -1,5 +1,6 @@
 #!/bin/sh
-# Everything that must hold before a step is called done: the page's types are those of the
+# Everything that must hold before a step is called done: the version is stated the same everywhere and
+# is in the change log, the page's types are those of the
 # program's answers, the page builds (which type-checks it against them), the code is formatted
 # (Prettier for the page, rustfmt for the program), the program builds with no warnings and clippy
 # has nothing to say, the documentation is whole (everything public says what it is, and every link
@@ -11,6 +12,9 @@
 set -eu
 cd "$(dirname "$0")/.."
 step() { printf '\n== %s\n' "$1"; }
+
+step "the version, stated once and in the change log"
+tools/version.sh
 
 step "the page's types, written from the program's answers"
 tools/page-types.sh
