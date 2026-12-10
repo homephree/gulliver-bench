@@ -237,6 +237,24 @@ With **Edit** on, the properties pane is where changes are made: change a value,
 allows; to a class, a new one), add a class or an element, link and unlink, remove. Each is one operation and one file (§4.3).
 The picture is laid out again with the old order as a hint, so a change looks like a change and not a reshuffle.
 
+### 5.6 A budget on what is drawn
+
+A picture is drawn for a person to read, and one with a thousand links is not read. So each view counts what it is about to
+place, and over a budget it folds:
+
+- **Folded packages first.** Every container is drawn shut, as one box that says how many it holds, with one link between two
+  packages standing for all the links between what they hold. It is the view choosing where `shut` starts; the person opens a
+  package, or asks for everything, and is given it.
+- **Text when folding is not enough**, or there is nothing to fold: the things by package or class, each with how many links
+  go in and out, so a person picks one and looks around it. It is a third kind of answer, beside the picture and the grid.
+- **The answer says so**, in a line the page shows. The limits are the bench's, in one place, and `views` reports them; the
+  page holds no rule.
+
+The budget is on links before boxes. Measured on a model of 397 elements and 1,023 links (2026-12-09): with no links it is
+placed in a tenth of a second; with them, layered, in one to five seconds, as a picture 59,000 points wide. It is built in B8,
+when Northvale, the first large test project, is brought across. Until then a large model is an edge case, and the views to use
+on one are the overview, the neighbourhood and the trace.
+
 ## 6. Text
 
 ### 6.1 The text story
@@ -397,7 +415,7 @@ Each step ends with something a person can use, and is not begun until the owner
 | **B5 Adopt** | adopting a shared variant into common, under common's tests and the proof | common moved on by a variant | an unmet test stops it; a changed test is shown; the graphs are equal |
 | **B6 Text** | the text story by bands, streamed; editing into Markdown; links checked; "mentioned in" | a variant explained in a document that follows the model | the same model gives the same words; a link to something removed is reported |
 | **B7 Agent** | the MCP face: read all, write mine, the four functions; the digest and skills | Claude Code working on a variant beside the person | a write outside my changes is refused |
-| **B8 Out** | packaging for macOS, Windows and Linux; the guide read through whole; Northvale brought across | something to hand to a colleague | the guide test; the three builds |
+| **B8 Out** | packaging for macOS, Windows and Linux; the guide read through whole; Northvale brought across; the budget on what is drawn (§5.6) | something to hand to a colleague | the guide test; the three builds; a large model opens folded |
 
 ### What B0 built (2026-12-06)
 
