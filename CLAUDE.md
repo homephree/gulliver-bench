@@ -9,13 +9,18 @@ Gulliver itself is a sibling checkout at `../gulliver` and is used unchanged.
   is left out and where it is kept.
 - [docs/PROPOSAL.md](docs/PROPOSAL.md): the owner's proposal, as written. Do not edit it.
 
-## Where the build stands (2026-12-06)
+## Where the build stands (2026-12-10)
 
-**B0, the frame, and B1, looking, are built** (DESIGN.md §12, "What B0 built" and "What B1 built"). B2 to B8 are not begun.
+**B0, the frame, B1, looking, and B2, changing, are built** (DESIGN.md §12, "What B0 built", "What B1 built" and "What B2 built"). B3 to B8 are not begun.
 
 - `crates/bench-view`: view data to ELK to SVG. Knows no Gulliver.
 - `crates/bench-core`: the project file, Gulliver linked in (`kernel.rs` only), the library by package, the views
   (`views/`, `legend.rs`), what a selected thing says (`thing.rs`), the one table of commands, the guide.
+- Changing (B2) in `bench-core`: `variant.rs` (a variant is a reading of the library: common, then `variants/V/`, then
+  `changes/P/V/`), `change.rs` with `change/model.rs` and `change/schema.rs` (one operation becomes one numbered file of
+  Gulliver YAML; first line `# who, when: what`, then `# broke:` lines for what the check newly found), `check.rs`,
+  `offers.rs` (what the page's forms may offer). `Desk` in `commands.rs` keeps one kernel per person and variant.
+  A change made looking at common goes into `draft`. The bench writes only under `changes/<person>/`.
 - `crates/gulliver-bench`: the one program: the window, `call`, `render`, `mcp` (`mcp.rs`), `serve` (`serve.rs`).
 - `web/`: the page. It draws what commands answer; which views and controls there are comes from `views`.
 - `examples/corner-clinic`: the demo and test project, with a legend for its map.

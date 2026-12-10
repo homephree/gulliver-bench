@@ -2,7 +2,7 @@
 //! bench answers with. `tools/page-types.sh` runs this, then formats the file as the rest of the
 //! page's code is formatted.
 
-use bench_core::{commands, guide, library, project, thing, views};
+use bench_core::{change, commands, guide, library, offers, project, thing, variant, views};
 use ts_rs::{Config, ExportError, TS};
 
 /// Where the page's source is, from this crate.
@@ -25,6 +25,11 @@ fn main() -> Result<(), ExportError> {
     // A property and a link each carry where they are said as fields of their own, so the type the
     // two share is asked for by name.
     thing::Source::export_all(&config)?;
+    variant::Variants::export_all(&config)?;
+    change::Changed::export_all(&config)?;
+    change::Changes::export_all(&config)?;
+    change::Undone::export_all(&config)?;
+    offers::Offers::export_all(&config)?;
     commands::Stamp::export_all(&config)?;
     guide::Topics::export_all(&config)?;
     guide::Topic::export_all(&config)?;

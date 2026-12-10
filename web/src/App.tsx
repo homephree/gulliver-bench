@@ -9,21 +9,28 @@ import {
   chooseProject,
   inWindow,
   type Catalogue,
+  type Changed,
   type Contents,
   type Library as Listed,
   type Look,
+  type Offers,
   type ProjectSummary,
   type Shown,
   type Stamp,
   type ThingDetails,
   type Topics,
   type TopicSummary,
+  type Variants as Listing,
+  type VariantSummary,
 } from "./bench";
 import { Canvas } from "./Canvas";
+import { Changes } from "./Changes";
+import type { Change } from "./Edit";
 import { Guide } from "./Guide";
 import { Library } from "./Library";
 import { Properties } from "./Properties";
 import { Toolbar } from "./Toolbar";
+import { Variants } from "./Variants";
 
 const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 
@@ -143,6 +150,14 @@ export function App() {
   const [topics, setTopics] = useState<TopicSummary[]>([]);
   const [guide, setGuide] = useState<{ topic: string | null } | null>(null);
   const [turn, setTurn] = useState(0);
+  // What is on screen: common, or a variant. Every reading command is asked for it.
+  const [variant, setVariant] = useState("common");
+  const [variants, setVariants] = useState<VariantSummary[]>([]);
+  const [edit, setEdit] = useState(false);
+  const [offers, setOffers] = useState<Offers | null>(null);
+  const [listing, setListing] = useState(false);
+  // What the last change did, or why it was not made.
+  const [made, setMade] = useState<{ changed: Changed | null; problem: string } | null>(null);
   const stamp = useRef<unknown>(null);
 
   // Everything the page shows, asked for again: at the start, and whenever the library's files have
@@ -164,26 +179,31 @@ export function App() {
       () => {},
     );
     try {
-      const listed = await call<Listed>("library");
+      call<Listing>("variants").then(
+        (v) => setVariants(v.variants),
+        () => {},
+      );
+      const listed = await call<Listed>("library", { variant });
       setLibrary(listed);
       for (const id of listed.ids)
-        call<Contents>("contents", { target: id.target }).then(
+        call<Contents>("contents", { target: id.target, variant }).then(
           (c) => setContents((now) => ({ ...now, [id.target]: c })),
           (e) => setContents((now) => ({ ...now, [id.target]: String(e) })),
         );
     } catch (e) {
       setProblem(String(e));
     }
-  }, []);
+  }, [variant]);
 
   useEffect(() => {
     read();
   }, [read]);
   useEffect(() => {
     if (!project) return;
+    stamp.current = null;
     const tick = setInterval(async () => {
       try {
-        const now = (await call<Stamp>("stamp")).stamp;
+        const now = (await call<Stamp>("stamp", { variant })).stamp;
         if (stamp.current !== null && stamp.current !== now) read();
         stamp.current = now;
       } catch (e) {
@@ -191,7 +211,7 @@ export function App() {
       }
     }, 3000);
     return () => clearInterval(tick);
-  }, [project?.directory, read]);
+  }, [project?.directory, variant, read]);
 
   // Opening a target: the bench says which views there are of it, and the first is where it starts.
   // What is selected changes with the target, never before it: a thing is asked about only in the
@@ -226,6 +246,7 @@ export function App() {
     let stale = false;
     const takes = {
       target: look.target,
+      variant,
       view: look.view,
       ...look.set,
       ...(view?.focus && look.focus ? { focus: look.focus } : {}),
@@ -242,7 +263,7 @@ export function App() {
     return () => {
       stale = true;
     };
-  }, [asked, turn]);
+  }, [asked, turn, variant]);
 
   // What is selected: the bench says what it is.
   useEffect(() => {
@@ -251,7 +272,7 @@ export function App() {
       return;
     }
     let stale = false;
-    call<ThingDetails>("thing", { target: look.target, id: chosen }).then(
+    call<ThingDetails>("thing", { target: look.target, variant, id: chosen }).then(
       (thing) => {
         if (!stale) setSelected({ thing, problem: "" });
       },
@@ -262,7 +283,49 @@ export function App() {
     return () => {
       stale = true;
     };
-  }, [look?.target, chosen, turn]);
+  }, [look?.target, chosen, turn, variant]);
+
+  // With Edit on, the bench says what can be added and what the selected thing may be given.
+  useEffect(() => {
+    setOffers(null);
+    if (!edit || !look) return;
+    let stale = false;
+    const takes = { target: look.target, variant, ...(chosen ? { id: chosen } : {}) };
+    call<Offers>("offers", takes).then(
+      (offered) => {
+        if (!stale) setOffers(offered);
+      },
+      () => {},
+    );
+    return () => {
+      stale = true;
+    };
+  }, [edit, look?.target, chosen, turn, variant]);
+
+  // One change. The bench says which variant it went into: a change made looking at common goes
+  // into the person's draft, and the page moves there.
+  const change = async (asked: Change) => {
+    if (!look) return;
+    try {
+      const takes = { target: look.target, variant, change: asked };
+      const changed = await call<Changed>("change", takes);
+      setMade({ changed, problem: "" });
+      if (asked.do === "remove-element") setChosen(null);
+      if (changed.variant === variant) read();
+      else setVariant(changed.variant);
+    } catch (e) {
+      setMade({ changed: null, problem: String(e) });
+    }
+  };
+  const newVariant = async (name: string, about: string) => {
+    try {
+      const made = await call<VariantSummary>("new-variant", { name, about });
+      setVariant(made.name);
+      return null;
+    } catch (e) {
+      return String(e);
+    }
+  };
 
   const closeGuide = useCallback(() => setGuide(null), []);
   if (!started) return null;
@@ -295,12 +358,26 @@ export function App() {
         <a id="project" title="This project's first page" onClick={home}>
           {project.title}
         </a>
-        <span
-          className="chip"
-          title="What everyone on the project works from. The bench never edits it; changes are made in variants, which come at a later step."
+        <Variants
+          variants={variants}
+          variant={variant}
+          onVariant={(name) => {
+            setMade(null);
+            setVariant(name);
+          }}
+          onNew={newVariant}
+        />
+        <label id="edit" title="Make changes. They go into a variant; common is not touched.">
+          <input type="checkbox" checked={edit} onChange={(e) => setEdit(e.target.checked)} /> Edit
+        </label>
+        <button
+          id="list-changes"
+          title="This variant's changes, and what the check says of them"
+          disabled={variant === "common"}
+          onClick={() => setListing(true)}
         >
-          {project.variant}
-        </span>
+          Changes
+        </button>
         <span className="who">
           <span
             id="person"
@@ -314,6 +391,8 @@ export function App() {
               onClick={async () => {
                 if (await chooseProject()) {
                   home();
+                  setVariant("common");
+                  setMade(null);
                   setContents({});
                   setCatalogues({});
                   setLibrary(null);
@@ -347,6 +426,31 @@ export function App() {
           {problem}
         </p>
       )}
+      {made && (
+        <div id="made" className={made.problem || made.changed?.broke.length ? "problem" : ""}>
+          <button className="close" title="Close" aria-label="Close" onClick={() => setMade(null)}>
+            ×
+          </button>
+          {made.problem}
+          {made.changed && (
+            <>
+              Changed: {made.changed.what}.
+              {made.changed.moved && (
+                <>
+                  {" "}
+                  It went into your variant <strong>{made.changed.variant}</strong>, which is now on
+                  screen. Common is as it was.
+                </>
+              )}
+              {made.changed.broke.map((failure, i) => (
+                <div key={i}>
+                  The check now says: <strong>{failure.target}</strong> {failure.message}
+                </div>
+              ))}
+            </>
+          )}
+        </div>
+      )}
       {look && catalogues[look.target] ? (
         <main id="look">
           <Toolbar
@@ -355,6 +459,7 @@ export function App() {
             picture={drawn?.shown?.kind === "picture" ? drawn.shown : null}
             from={from}
             onLook={looked}
+            onAdd={edit ? () => setChosen(null) : null}
             onGuide={(topic) => setGuide({ topic })}
           />
           <Canvas
@@ -369,6 +474,12 @@ export function App() {
           <Properties
             selected={selected.thing}
             problem={selected.problem}
+            kind={listed && typeof listed === "object" ? listed.kind : null}
+            things={
+              listed && typeof listed === "object" ? listed.packages.flatMap((p) => p.things) : []
+            }
+            offers={edit ? offers : null}
+            onChange={change}
             onChoose={setChosen}
             onOpen={open}
             onAround={around}
@@ -382,6 +493,15 @@ export function App() {
           library={library}
           topics={topics}
           onTopic={(topic) => setGuide({ topic })}
+        />
+      )}
+      {listing && (
+        <Changes
+          variant={variant}
+          turn={turn}
+          onUndone={read}
+          onGuide={(topic) => setGuide({ topic })}
+          onClose={() => setListing(false)}
         />
       )}
       {guide && (

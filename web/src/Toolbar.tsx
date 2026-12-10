@@ -10,6 +10,7 @@ export function Toolbar({
   picture,
   from,
   onLook,
+  onAdd,
   onGuide,
 }: {
   catalogue: Catalogue;
@@ -18,6 +19,8 @@ export function Toolbar({
   /// The name of the thing a view that starts from one is starting from.
   from: string | null;
   onLook: (next: Look) => void;
+  /// With Edit on, the way to what can be added.
+  onAdd: (() => void) | null;
   onGuide: (topic: string) => void;
 }) {
   const view: CatalogueView | undefined = catalogue.views.find((v) => v.name === look.view);
@@ -79,6 +82,15 @@ export function Toolbar({
         );
       })}
       <span className="buttons">
+        {onAdd && (
+          <button
+            id="add"
+            title="Add something new: the forms are in the properties pane"
+            onClick={onAdd}
+          >
+            Add…
+          </button>
+        )}
         {containers.length > 0 && (
           <>
             <button

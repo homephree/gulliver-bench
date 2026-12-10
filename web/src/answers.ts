@@ -98,6 +98,85 @@ export type CatalogueView = {
 };
 
 /**
+ * One change of a variant, as `changes` lists it.
+ */
+export type ChangeSummary = {
+  /**
+   * The file, as the project shows it.
+   */
+  file: string;
+  /**
+   * Who made it, when the file says.
+   */
+  who: string | null;
+  /**
+   * When it was made, when the file says.
+   */
+  when: string | null;
+  /**
+   * What it did, in words. A file written by hand may not say, and its name is given.
+   */
+  what: string;
+  /**
+   * Whether it is one of the person's own changes, which they can undo, and not yet shared.
+   */
+  mine: boolean;
+  /**
+   * What the check found wrong when this change was made, and still finds wrong.
+   */
+  broke: Array<string>;
+};
+
+/**
+ * What `change` answers.
+ */
+export type Changed = {
+  /**
+   * The variant the change went into.
+   */
+  variant: string;
+  /**
+   * Whether that is not the variant that was asked for: the person was looking at common, and
+   * the change went into their own variant `draft`.
+   */
+  moved: boolean;
+  /**
+   * The file the change was written as, as the project shows it.
+   */
+  file: string;
+  /**
+   * What the change did, in words.
+   */
+  what: string;
+  /**
+   * What Gulliver's check now finds wrong that it did not before this change.
+   */
+  broke: Array<Failure>;
+  /**
+   * Everything the check now finds wrong.
+   */
+  failures: Array<Failure>;
+};
+
+/**
+ * What `changes` answers: a variant's changes, newest first, with what its check finds wrong.
+ */
+export type Changes = {
+  /**
+   * The variant.
+   */
+  variant: string;
+  /**
+   * Its changes, newest first: the person's own, then those already shared.
+   */
+  changes: Array<ChangeSummary>;
+  /**
+   * Everything Gulliver's check finds wrong in what the variant changes.
+   */
+  failures: Array<Failure>;
+};
+
+/**
  * One value a control can be set to.
  */
 export type Choice = {
@@ -209,6 +288,20 @@ export type ElementClass = {
    * has it.
    */
   target: string | null;
+};
+
+/**
+ * One thing Gulliver's check finds wrong.
+ */
+export type Failure = {
+  /**
+   * The schema or model that was checked, as a target.
+   */
+  target: string;
+  /**
+   * What is wrong, in Gulliver's words.
+   */
+  message: string;
 };
 
 /**
@@ -340,6 +433,74 @@ export type Linked = {
    * Whose the file is. Absent when there is no file.
    */
   where: Owner | null;
+};
+
+/**
+ * A class that can be chosen.
+ */
+export type OfferedClass = {
+  /**
+   * The class's name, as a change writes it.
+   */
+  name: string;
+  /**
+   * The package it is in.
+   */
+  package: string;
+};
+
+/**
+ * A property the selected thing may be given, or has.
+ */
+export type OfferedProperty = {
+  /**
+   * The property's name.
+   */
+  name: string;
+  /**
+   * What it holds: a kind of value, or a class's name.
+   */
+  holds: string;
+  /**
+   * Whether it holds a class, and so is a link to another element.
+   */
+  link: boolean;
+  /**
+   * Whether it may have more than one value.
+   */
+  many: boolean;
+  /**
+   * What it is for, as the schema says.
+   */
+  about: string | null;
+};
+
+/**
+ * What `offers` answers.
+ */
+export type Offers = {
+  /**
+   * For a model, the classes a new element can be of. For a schema, its classes: what a new
+   * class can be a kind of, and what a property can hold.
+   */
+  classes: Array<OfferedClass>;
+  /**
+   * For a schema, the packages a new class can sit in.
+   */
+  packages: Array<string>;
+  /**
+   * For a schema, the kinds of value a property can hold, before the classes.
+   */
+  values: Array<string>;
+  /**
+   * The properties of the selected thing: for an element, those its class allows; for a class,
+   * its own and those it inherits.
+   */
+  properties: Array<OfferedProperty>;
+  /**
+   * For a model, the ids of the elements that were removed and can be put back.
+   */
+  removed: Array<string>;
 };
 
 /**
@@ -697,4 +858,62 @@ export type Topics = {
    * The topics, in reading order.
    */
   topics: Array<TopicSummary>;
+};
+
+/**
+ * What `undo` answers.
+ */
+export type Undone = {
+  /**
+   * The variant.
+   */
+  variant: string;
+  /**
+   * The file that was removed, as the project showed it.
+   */
+  file: string;
+  /**
+   * What that change had done, in words.
+   */
+  what: string;
+};
+
+/**
+ * One row of what `variants` answers: common, or a variant.
+ */
+export type VariantSummary = {
+  /**
+   * Its name: `common`, or the name of the variant's folder.
+   */
+  name: string;
+  /**
+   * What it is for, in a line.
+   */
+  about: string;
+  /**
+   * Whether it is shared: everyone on the project reads it.
+   */
+  shared: boolean;
+  /**
+   * Whether the person asking has changes of their own in it.
+   */
+  mine: boolean;
+  /**
+   * How many changes of their own they have in it.
+   */
+  changes: number;
+};
+
+/**
+ * What `variants` answers: common first, then every variant the person can read.
+ */
+export type Variants = {
+  /**
+   * Common, the shared variants, and the person's own.
+   */
+  variants: Array<VariantSummary>;
+  /**
+   * The variant a first change goes into when the person is looking at common.
+   */
+  draft: string;
 };

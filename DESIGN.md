@@ -482,6 +482,54 @@ Left for later: the texts that mention a thing (B6); laying a picture out again 
 Gulliver's viewpoints, which this design does not ask for and the bench does not offer; PDF. A view or a selection asks Gulliver
 afresh each time: tens of milliseconds on Corner Clinic, not yet measured on anything large.
 
+### What B2 built (2026-12-10)
+
+Changing: a model and a schema changed without touching common.
+
+- **A variant is a reading of Gulliver's library**: common's library, then `variants/<variant>/` if it is shared, then
+  `changes/<person>/<variant>/`. Gulliver reads a variant exactly as it reads common; the bench holds no merged copy.
+  `library`, `contents`, `view`, `thing`, `offers` and `stamp` each take `variant`.
+- **Six commands**: `variants`, `new-variant`, `change`, `changes`, `undo` and `offers`. Commands are now named in kebab-case.
+- **A change is one small file**, `changes/<person>/<variant>/NNNN-<operation>-<thing>.model.yaml` or `.schema.yaml`: Gulliver's
+  own YAML, a part of the model or schema it changes. Its first line is a comment saying who, when and what. A file written
+  or mended by hand is followed like any other.
+- **Thirteen operations.** On a model: `add-element`, `set-property`, `take-value`, `link`, `unlink`, `remove-element`,
+  `put-back`. On a schema: `add-class`, `add-property`, `allow`, `add-link-type`, `add-allowed-value`, `describe`. The same
+  operation on the same library writes the same file but for the minute in its comment.
+- **The default variant**: a change made while looking at common goes into the person's `draft`, made on the spot, and the
+  answer says so; the page moves there.
+- **Undo** removes the person's last change file. **Changes** lists a variant's files, newest first.
+- **Checked every time**: after a change Gulliver checks what it touches, the target and, for a schema, the models written
+  with it. A failure does not stop the work. What a change broke is written into its file as `# broke:` comment lines, so
+  the list can show a failure beside the change it came with for as long as it still fails. A change Gulliver cannot read at
+  all is not kept: the file is removed and the refusal says what Gulliver said.
+- **Where a thing is said** is now common, a shared variant, or mine, by the folder the file is in. `thing` reads what is said
+  from the resolved whole, so what a later file took away is gone.
+- **The page** has the variant selector and *New variant* in the bar, an *Edit* tick, and *Changes*. With Edit on the
+  properties pane takes changes: a value typed over, a × beside a value or a link, forms to set a property, link, remove, put
+  back, add an element or class or link type, describe. What the forms offer is the answer to `offers`; the page holds no rule
+  about what a schema allows.
+- **The guide** has three more topics, eleven in all: *Variants and your changes*, *Editing*, *Reading a check*.
+- **Corner Clinic** was brought up to PHASe 0.9: `con-lease` is a Condition, since Constraint is gone.
+
+Limits, known and left:
+
+- Gulliver unions a class's descriptions across parts and cannot replace one. `describe` adds one, and the bench shows the
+  one said last. A real replace needs Gulliver.
+- `put-back` brings back an element and the links between it and the model's own elements as they stood before it was
+  removed. Links from other models' elements are refused.
+- Nothing takes a class, a property or a link type away from a schema yet.
+- `render` draws common only; the other four ways in take a variant.
+- `mcp` offers every command, `change` included: an agent's changes go into the folder of the person it runs as.
+- Sharing, comparing, compacting and adopting are B3 to B5. Common's tests in `tests/` are not run until B5.
+
+Checked by 107 tests (44 at B1) and `tools/check.sh`: each operation gives the same file every time; common's files are
+compared byte for byte before and after; each operation does what it says; undo; a failure shown beside its change; an
+unreadable change not kept; refusals; a new variant; a file written by hand. The page was driven by script in a
+browser under `serve` and in the real window (WebKit), each on a copy of Corner Clinic: a change from common into draft, set,
+link, type over, unlink, remove, put back, the list, undo, a class, a property, a description, a refusal, a new variant. The
+new commands were called over MCP and from the command line. Nobody has yet looked at it by eye in the window.
+
 ## 13. Decisions
 
 Taken by the owner on 2026-12-06, in answer to the first draft of this design.

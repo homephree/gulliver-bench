@@ -593,3 +593,135 @@ main tr.absent th code {
   font-size: 10.5px;
   background: var(--ground);
 }
+
+/* B2: variants, Edit and the list of changes. */
+#variants {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+}
+#variants select {
+  background: #2c3646;
+  color: #fff;
+  border: 1px solid #5a6472;
+  border-radius: 4px;
+  padding: 2px 6px;
+}
+#new-variant {
+  position: absolute;
+  top: 30px;
+  left: 0;
+  z-index: 5;
+  display: grid;
+  gap: 8px;
+  width: 300px;
+  padding: 12px;
+  background: #fff;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+}
+#new-variant label {
+  display: grid;
+  gap: 2px;
+  font-size: 12px;
+}
+#bar #new-variant button {
+  color: var(--ink);
+}
+#bar #edit {
+  color: #d8dde4;
+}
+#bar button:disabled {
+  opacity: 0.45;
+}
+#made {
+  grid-column: 2;
+  margin: 8px 14px 0;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #f2f7f2;
+  align-self: start;
+}
+#made .close,
+#changes .close {
+  float: right;
+  border: 0;
+  font-size: 18px;
+  line-height: 1;
+  padding: 0 6px;
+}
+#changes {
+  position: fixed;
+  inset: 0;
+  background: rgba(29, 36, 48, 0.35);
+  display: grid;
+  place-items: center;
+}
+#changes .sheet {
+  background: #fff;
+  border-radius: 8px;
+  width: min(720px, 92vw);
+  max-height: 84vh;
+  overflow: auto;
+  padding: 8px 24px 24px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+}
+#changes .head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+#changes .head span {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+#changes ol {
+  padding-left: 0;
+  list-style: none;
+}
+#changes li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+#properties .edit {
+  display: grid;
+  gap: 6px;
+  margin: 14px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--ground);
+}
+#properties .edit h3 {
+  margin: 0;
+}
+#properties .edit label {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  align-items: center;
+  font-size: 13px;
+}
+#properties .edit label.tick {
+  display: block;
+}
+#properties .edit input:not([type]),
+#properties .edit select,
+#properties .edit textarea,
+#properties input.value {
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  box-sizing: border-box;
+}
+#properties .take {
+  border: 0;
+  padding: 0 5px;
+  margin-left: 4px;
+  color: var(--bad);
+  background: transparent;
+}

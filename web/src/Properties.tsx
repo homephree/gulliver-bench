@@ -2,7 +2,8 @@
 // that says each, and its links out and in, each a click away. All of it is the bench's answer to
 // `thing`; this draws it.
 
-import type { Linked, Source, ThingDetails } from "./bench";
+import type { Kind, Linked, Offers, Source, Thing, ThingDetails } from "./bench";
+import { AddToModel, AddToSchema, EditClass, EditElement, Take, Value, type Change } from "./Edit";
 
 // Where something is said, under what is said: whose it is, and the file. The whole path is a hover
 // away.
@@ -27,10 +28,13 @@ function Links({
   title,
   links,
   onChoose,
+  onTake,
 }: {
   title: string;
   links: Linked[];
   onChoose: (id: string) => void;
+  /// With Edit on, for the links that can be taken away: takes one.
+  onTake?: (link: Linked) => void;
 }) {
   return (
     <>
@@ -48,6 +52,7 @@ function Links({
                 <td>
                   <a onClick={() => onChoose(l.id)}>{l.label}</a>
                   {l.kind && <span className="soft small"> {l.kind}</span>}
+                  {onTake && <Take what="Take this link away" onTake={() => onTake(l)} />}
                   <Where said={l} />
                 </td>
               </tr>
@@ -62,6 +67,10 @@ function Links({
 export function Properties({
   selected,
   problem,
+  kind,
+  things,
+  offers,
+  onChange,
   onChoose,
   onOpen,
   onAround,
@@ -70,6 +79,13 @@ export function Properties({
 }: {
   selected: ThingDetails | null;
   problem: string;
+  /// Whether the open target is a schema or a model.
+  kind: Kind | null;
+  /// The open target's things, to link to.
+  things: Thing[];
+  /// What can be added or set: there when Edit is on.
+  offers: Offers | null;
+  onChange: (change: Change) => void;
   onChoose: (id: string) => void;
   /// A thing of another target: an element's class, in its schema.
   onOpen: (target: string, id: string) => void;
@@ -77,6 +93,11 @@ export function Properties({
   onClose: () => void;
   onGuide: (topic: string) => void;
 }) {
+  const element = selected?.kind === "element" && offers ? selected : null;
+  // A change names a thing by the last part of its id, as its file does.
+  const short = (id: string) => things.find((thing) => thing.id === id)?.short ?? id;
+  const set = (name: string, values: string[]) =>
+    element && onChange({ do: "set-property", id: element.short, property: name, values });
   return (
     <aside id="properties" aria-label="Properties">
       <div className="head">
@@ -107,6 +128,12 @@ export function Properties({
         <p className="soft">
           Nothing is selected. Click a box in the picture, or a thing in the list on the left.
         </p>
+      )}
+      {!selected && offers && kind === "model" && (
+        <AddToModel offers={offers} onChange={onChange} />
+      )}
+      {!selected && offers && kind === "schema" && (
+        <AddToSchema offers={offers} onChange={onChange} />
       )}
       {selected && (
         <>
@@ -170,7 +197,37 @@ export function Properties({
                       )}
                     </td>
                     <td>
-                      {p.to ? <a onClick={() => onChoose(p.to!.id)}>{p.to.label}</a> : p.value}
+                      {p.to ? (
+                        <a onClick={() => onChoose(p.to!.id)}>{p.to.label}</a>
+                      ) : element ? (
+                        <Value
+                          key={p.value}
+                          value={p.value}
+                          onSet={(value) =>
+                            set(
+                              p.name,
+                              element.properties
+                                .filter((other) => other.name === p.name)
+                                .map((other) => (other === p ? value : other.value)),
+                            )
+                          }
+                        />
+                      ) : (
+                        p.value
+                      )}
+                      {element && !p.to && (
+                        <Take
+                          what="Take this value away"
+                          onTake={() =>
+                            onChange({
+                              do: "take-value",
+                              id: element.short,
+                              property: p.name,
+                              value: p.value,
+                            })
+                          }
+                        />
+                      )}
                       {p.note && <span className="soft small"> {p.note}</span>}
                       <Where said={p} />
                     </td>
@@ -179,8 +236,35 @@ export function Properties({
               </tbody>
             </table>
           )}
-          <Links title="Links out" links={selected.out} onChoose={onChoose} />
+          <Links
+            title="Links out"
+            links={selected.out}
+            onChoose={onChoose}
+            onTake={
+              element
+                ? (link) =>
+                    onChange({
+                      do: "unlink",
+                      source: element.short,
+                      property: link.name,
+                      target: short(link.id),
+                    })
+                : undefined
+            }
+          />
           <Links title="Links in" links={selected.in} onChoose={onChoose} />
+          {element && offers && (
+            <EditElement
+              key={element.id}
+              selected={element}
+              offers={offers}
+              things={things}
+              onChange={onChange}
+            />
+          )}
+          {selected.kind === "class" && offers && (
+            <EditClass key={selected.id} selected={selected} offers={offers} onChange={onChange} />
+          )}
         </>
       )}
     </aside>
