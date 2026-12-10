@@ -8,6 +8,7 @@ export function Changes({
   variant,
   turn,
   onUndone,
+  onGo,
   onGuide,
   onClose,
 }: {
@@ -15,6 +16,8 @@ export function Changes({
   /// Counts the times the library has been read again, so the list is too.
   turn: number;
   onUndone: () => void;
+  /// Goes to a thing a failure of the check names.
+  onGo: (target: string, id: string) => void;
   onGuide: (topic: string) => void;
   onClose: () => void;
 }) {
@@ -88,6 +91,16 @@ export function Changes({
               listed.failures.map((failure, i) => (
                 <p key={i} className="problem small">
                   <strong>{failure.target}</strong> {failure.message}
+                  {failure.things.map((thing) => (
+                    <a
+                      key={thing.id}
+                      className="go-to"
+                      title="Go to it"
+                      onClick={() => onGo(failure.target, thing.id)}
+                    >
+                      {thing.name} →
+                    </a>
+                  ))}
                 </p>
               ))
             )}

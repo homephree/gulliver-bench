@@ -7,12 +7,15 @@ pub mod change;
 pub mod check;
 pub mod commands;
 mod error;
+pub mod find;
 pub mod guide;
 mod kernel;
 pub mod legend;
 pub mod library;
+pub mod marks;
 pub mod offers;
 pub mod project;
+pub mod setup;
 pub mod thing;
 pub mod variant;
 pub mod views;
@@ -20,7 +23,7 @@ pub mod views;
 pub use commands::Command;
 pub use error::Error;
 use serde_json::Value;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 
 /// One call waiting for its answer.
@@ -31,7 +34,7 @@ struct Job {
     answer: mpsc::Sender<Result<Value, Error>>,
 }
 
-/// An open project. One thread owns it and every workspace Gulliver has loaded for it; a call is a
+/// The bench, on an open project or on none yet. One thread owns the project and every workspace Gulliver has loaded for it; a call is a
 /// message to that thread. So a `Bench` can be held by a window, a server or a test and called from
 /// any thread.
 pub struct Bench {
@@ -47,22 +50,35 @@ impl Bench {
     /// or the library it names cannot be read, and [`Error::Internal`] when the bench's own thread
     /// cannot be started.
     pub fn open(project_file: &Path) -> Result<Bench, Error> {
+        Bench::start(Some(project_file.to_path_buf()))
+    }
+
+    /// Starts a bench with no project open. `survey`, `new-project`, `open` and `commands` can be
+    /// called; every other command says that no project is open, until one is.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Internal`] when the bench's own thread cannot be started.
+    pub fn empty() -> Result<Bench, Error> {
+        Bench::start(None)
+    }
+
+    /// Starts the bench's thread, on a project or on none.
+    fn start(project_file: Option<PathBuf>) -> Result<Bench, Error> {
         let (jobs, waiting) = mpsc::channel::<Job>();
         let (opened, said) = mpsc::channel();
-        let path = project_file.to_path_buf();
         std::thread::Builder::new()
             .name("bench".into())
             .spawn(move || {
-                let mut desk = match commands::Desk::open(&path) {
-                    Ok(desk) => {
-                        let _ = opened.send(Ok(()));
-                        desk
-                    }
-                    Err(problem) => {
+                let mut desk = match project_file.map(|file| commands::Desk::open(&file)) {
+                    Some(Err(problem)) => {
                         let _ = opened.send(Err(problem));
                         return;
                     }
+                    Some(Ok(desk)) => Some(desk),
+                    None => None,
                 };
+                let _ = opened.send(Ok(()));
                 for job in waiting {
                     let _ = job.answer.send(commands::call(
                         &mut desk,

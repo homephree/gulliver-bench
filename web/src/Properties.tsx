@@ -2,7 +2,15 @@
 // that says each, and its links out and in, each a click away. All of it is the bench's answer to
 // `thing`; this draws it.
 
-import type { Kind, Linked, Offers, Source, Thing, ThingDetails } from "./bench";
+import {
+  call,
+  type Kind,
+  type Linked,
+  type Offers,
+  type Source,
+  type Thing,
+  type ThingDetails,
+} from "./bench";
 import { AddToModel, AddToSchema, EditClass, EditElement, Take, Value, type Change } from "./Edit";
 
 // Where something is said, under what is said: whose it is, and the file. The whole path is a hover
@@ -19,7 +27,14 @@ function Where({ said }: { said: Source }) {
     );
   return (
     <div className="where soft small" title={`${said.where}: ${said.file}`}>
-      <span className={`chip ${said.where}`}>{said.where}</span> {said.file.split("/").pop()}
+      <span className={`chip ${said.where}`}>{said.where}</span> {said.file.split("/").pop()}{" "}
+      <a
+        className="show-file"
+        title="Show this file in the computer's file manager"
+        onClick={() => call("reveal", { file: said.file }).catch(() => {})}
+      >
+        Show file
+      </a>
     </div>
   );
 }

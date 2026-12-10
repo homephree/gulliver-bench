@@ -1,14 +1,25 @@
 ---
 title: Views
-about: Looking at a schema or a model as a picture: which views there are, grouping by package, and moving around.
+about: Looking at a schema or a model as text, as a table or as a picture: which views there are, grouping by package, and moving around.
 ---
 
 # Views
 
-Choose a schema or a model in the list on the left and the bench draws it. The bar above the picture says which
-**view** it is and lets you choose another.
+Choose a schema or a model in the list on the left and the bench shows it, to begin with as **text**. The bar above
+says which **view** it is and lets you choose another. The bench keeps the view you choose: see *Finding your way*.
+
+## Text and table
+
+| view | shows |
+|---|---|
+| Text | every thing, package by package, with what it says and what it links to. A name that is a link selects that thing |
+| Table | a model: a table for each class, a row for each element, a column for each property and each link. A schema: a table for each class, a row for each property |
+
+Both are of a schema and of a model. Choosing a name or a row selects the thing, as clicking a box does.
 
 ## The views of a schema
+
+The pictures:
 
 | view | shows |
 |---|---|
@@ -20,6 +31,8 @@ Choose a schema or a model in the list on the left and the bench draws it. The b
 | Matrix | which class refers to which, as a grid |
 
 ## The views of a model
+
+The pictures:
 
 | view | shows |
 |---|---|
@@ -67,8 +80,9 @@ where you put it.
 
 ## From the command line
 
-`views` lists the views of a target with everything that can be set. `view` draws one, and answers with the picture
-as SVG. `gulliver-bench render` writes the SVG out:
+`views` lists the views of a target with everything that can be set, and the form each takes: a picture, a grid,
+words or tables. `view` answers one; a picture comes as SVG. `gulliver-bench render` writes the SVG out, and with no
+view named draws the first that is a picture:
 
 ```
 gulliver-bench call views '{"target": "model:@corner-clinic"}'

@@ -25,6 +25,28 @@ const PROPERTIES: &str = "SELECT ?class ?p ?range ?dt ?max \
 /// The package of each class a model's elements are of.
 const PACKAGES: &str = "SELECT ?class ?package WHERE { ?class gul:package ?package }";
 
+/// How much of a model's words is kept: a box has room for so much, and a page of text for all.
+#[derive(Debug, Clone, Copy)]
+pub struct Fit {
+    /// The most characters of an element's name.
+    name: usize,
+    /// The most characters of a property's values.
+    value: usize,
+}
+
+impl Fit {
+    /// What fits a box of a picture.
+    pub const BOX: Fit = Fit {
+        name: 44,
+        value: 48,
+    };
+    /// Every word, however many.
+    pub const ALL: Fit = Fit {
+        name: usize::MAX,
+        value: usize::MAX,
+    };
+}
+
 /// Cuts text to at most `most` characters, with a mark where it was cut.
 fn clip(text: &str, most: usize) -> String {
     if text.chars().count() > most {
@@ -117,7 +139,7 @@ fn schema(kernel: &mut Kernel, target: &Target) -> Result<Whole, Error> {
 
 /// A model: its elements, named by `name` where they have that property, their other literal
 /// properties as rows, and their links. An element's package is its class's.
-fn model(kernel: &mut Kernel, target: &Target, name: &str) -> Result<Whole, Error> {
+fn model(kernel: &mut Kernel, target: &Target, name: &str, fit: Fit) -> Result<Whole, Error> {
     let seen = kernel.view(target)?;
     let of_class: HashMap<String, String> = kernel
         .select(target, PACKAGES)?
@@ -133,7 +155,7 @@ fn model(kernel: &mut Kernel, target: &Target, name: &str) -> Result<Whole, Erro
         }
         let full = thing.details.get(name).and_then(|values| values.first());
         let label = full
-            .map(|name| clip(name, 44))
+            .map(|name| clip(name, fit.name))
             .unwrap_or_else(|| short(&thing.id).to_string());
         if let Some(full) = full.filter(|full| **full != label) {
             names.insert(thing.id.clone(), full.clone());
@@ -144,7 +166,7 @@ fn model(kernel: &mut Kernel, target: &Target, name: &str) -> Result<Whole, Erro
             .filter(|(key, _)| key.as_str() != name)
             .map(|(key, values)| Row {
                 name: key.clone(),
-                value: clip(&values.join("; "), 48),
+                value: clip(&values.join("; "), fit.value),
                 to: None,
                 many: false,
             })
@@ -188,9 +210,18 @@ fn model(kernel: &mut Kernel, target: &Target, name: &str) -> Result<Whole, Erro
 /// [`Error::NotFound`] when the target is not on the library, and [`Error::Project`] when Gulliver
 /// cannot read it.
 pub fn whole(kernel: &mut Kernel, target: &Target, name: &str) -> Result<Whole, Error> {
+    fitted(kernel, target, name, Fit::BOX)
+}
+
+/// Reads everything in a target, keeping as much of a model's words as `fit` says.
+///
+/// # Errors
+///
+/// As [`whole()`].
+pub fn fitted(kernel: &mut Kernel, target: &Target, name: &str, fit: Fit) -> Result<Whole, Error> {
     match target.kind {
         Kind::Schema => schema(kernel, target),
-        Kind::Model => model(kernel, target, name),
+        Kind::Model => model(kernel, target, name, fit),
     }
 }
 

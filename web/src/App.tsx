@@ -6,8 +6,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   call,
-  chooseProject,
-  inWindow,
   type Catalogue,
   type Changed,
   type Contents,
@@ -27,39 +25,47 @@ import { Canvas } from "./Canvas";
 import { Changes } from "./Changes";
 import type { Change } from "./Edit";
 import { Guide } from "./Guide";
-import { Library } from "./Library";
+import { Find } from "./Find";
+import { Library, type Folds } from "./Library";
 import { Properties } from "./Properties";
+import { useRemembered } from "./remembered";
+import { Start } from "./Start";
 import { Toolbar } from "./Toolbar";
 import { Variants } from "./Variants";
+import type { Marks } from "./Words";
 
 const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 
-function Open({ problem, onOpened }: { problem: string; onOpened: () => void }) {
+// The edge between two panes: dragging it makes one wider and the other narrower.
+function Splitter({ id, onDrag }: { id: string; onDrag: (by: number) => void }) {
+  const held = useRef(false);
   return (
-    <main id="open">
-      <h1>Gulliver Bench</h1>
-      <p>
-        Open a project to begin. A project is a folder with a project file, <code>bench.yaml</code>,
-        in it.
-      </p>
-      {inWindow() ? (
-        <button
-          className="go"
-          onClick={async () => {
-            if (await chooseProject()) onOpened();
-          }}
-        >
-          Open a project…
-        </button>
-      ) : (
-        <p className="soft">
-          Start the bench on a project: <code>gulliver-bench serve path/to/bench.yaml</code>
-        </p>
-      )}
-      {problem && <p className="problem">{problem}</p>}
-    </main>
+    <div
+      id={id}
+      className="splitter"
+      role="separator"
+      aria-orientation="vertical"
+      title="Drag to make this pane wider or narrower"
+      onPointerDown={(e) => {
+        held.current = true;
+        // The pointer is kept, so the drag goes on when it leaves this thin edge.
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+      }}
+      onPointerMove={(e) => held.current && onDrag(e.movementX)}
+      onPointerUp={() => (held.current = false)}
+      onPointerCancel={() => (held.current = false)}
+    />
   );
 }
+
+// Somewhere a person has been: a schema or model, and what was selected in it.
+interface Place {
+  target: string | null;
+  chosen: string | null;
+}
+const same = (a: Place, b: Place) => a.target === b.target && a.chosen === b.chosen;
+const within = (least: number, value: number, most: number) =>
+  Math.min(most, Math.max(least, value));
 
 function First({
   project,
@@ -126,10 +132,50 @@ function First({
   );
 }
 
+// The page: the start page until a project is open, then the project. Opening another project
+// begins the project's part afresh, so nothing of the last one is left on screen.
 export function App() {
   const [project, setProject] = useState<ProjectSummary | null>(null);
   const [problem, setProblem] = useState("");
   const [started, setStarted] = useState(false);
+  // The start page, asked for while a project is open: to open another, or make one.
+  const [starting, setStarting] = useState(false);
+  const read = useCallback(async () => {
+    try {
+      setProject(await call<ProjectSummary>("project"));
+      setProblem("");
+    } catch (e) {
+      setProject(null);
+      setProblem(String(e).includes("no project is open") ? "" : String(e));
+    }
+    setStarted(true);
+    setStarting(false);
+  }, []);
+  useEffect(() => {
+    read();
+  }, [read]);
+  if (!started) return null;
+  if (!project || starting)
+    return (
+      <Start
+        problem={problem}
+        onOpened={read}
+        onClose={project ? () => setStarting(false) : undefined}
+      />
+    );
+  return (
+    <Workspace
+      key={`${project.file}|${project.person}`}
+      project={project}
+      onStart={() => setStarting(true)}
+    />
+  );
+}
+
+function Workspace({ project, onStart }: { project: ProjectSummary; onStart: () => void }) {
+  // What is kept of how this person left this project.
+  const scope = `${project.file}|${project.person}`;
+  const [problem, setProblem] = useState("");
   const [library, setLibrary] = useState<Listed | null>(null);
   const [contents, setContents] = useState<Record<string, Contents | string>>({});
   const [catalogues, setCatalogues] = useState<Record<string, Catalogue>>({});
@@ -151,7 +197,7 @@ export function App() {
   const [guide, setGuide] = useState<{ topic: string | null } | null>(null);
   const [turn, setTurn] = useState(0);
   // What is on screen: common, or a variant. Every reading command is asked for it.
-  const [variant, setVariant] = useState("common");
+  const [variant, setVariant] = useRemembered(scope, "variant", "common");
   const [variants, setVariants] = useState<VariantSummary[]>([]);
   const [edit, setEdit] = useState(false);
   const [offers, setOffers] = useState<Offers | null>(null);
@@ -159,20 +205,24 @@ export function App() {
   // What the last change did, or why it was not made.
   const [made, setMade] = useState<{ changed: Changed | null; problem: string } | null>(null);
   const stamp = useRef<unknown>(null);
+  // Kept from one time to the next: what is folded in the library, how wide the panes are, the
+  // view the person chose (the last, and the last of a schema and of a model), and what they were
+  // looking at.
+  const [folds, setFolds] = useRemembered<Folds>(scope, "folds", {});
+  const [widths, setWidths] = useRemembered(scope, "widths", { library: 290, properties: 340 });
+  const [liked, setLiked] = useRemembered(scope, "view", { last: "", schema: "", model: "" });
+  const [last, setLast] = useRemembered<string | null>(scope, "target", null);
+  const restored = useRef(false);
+  // Where the person has been, and where among it they are now.
+  const [trail, setTrail] = useState<{ places: Place[]; at: number }>({
+    places: [{ target: null, chosen: null }],
+    at: 0,
+  });
 
   // Everything the page shows, asked for again: at the start, and whenever the library's files have
   // changed.
   const read = useCallback(async () => {
-    try {
-      setProject(await call<ProjectSummary>("project"));
-      setProblem("");
-    } catch (e) {
-      setProject(null);
-      setProblem(String(e) === "no project is open" ? "" : String(e));
-      setStarted(true);
-      return;
-    }
-    setStarted(true);
+    setProblem("");
     setTurn((now) => now + 1);
     call<Topics>("guide").then(
       (g) => setTopics(g.topics),
@@ -180,7 +230,11 @@ export function App() {
     );
     try {
       call<Listing>("variants").then(
-        (v) => setVariants(v.variants),
+        (v) => {
+          setVariants(v.variants);
+          // A variant that was on screen last time and is gone now: back to common.
+          if (!v.variants.some((known) => known.name === variant)) setVariant("common");
+        },
         () => {},
       );
       const listed = await call<Listed>("library", { variant });
@@ -199,7 +253,6 @@ export function App() {
     read();
   }, [read]);
   useEffect(() => {
-    if (!project) return;
     stamp.current = null;
     const tick = setInterval(async () => {
       try {
@@ -211,28 +264,82 @@ export function App() {
       }
     }, 3000);
     return () => clearInterval(tick);
-  }, [project?.directory, variant, read]);
+  }, [variant, read]);
 
-  // Opening a target: the bench says which views there are of it, and the first is where it starts.
-  // What is selected changes with the target, never before it: a thing is asked about only in the
-  // target it is in.
+  // Opening a target: the bench says which views there are of it. It starts in the view the person
+  // chose last, where the target has that view and the view has what it needs; else in the view
+  // they chose last for a target of its kind; else in the first. What is selected changes with the
+  // target, never before it: a thing is asked about only in the target it is in.
   const open = useCallback(
     async (target: string, select: string | null = null) => {
       try {
         const catalogue = catalogues[target] ?? (await call<Catalogue>("views", { target }));
         setCatalogues((now) => ({ ...now, [target]: catalogue }));
+        const fits = (name: string) =>
+          catalogue.views.some((v) => v.name === name && (!v.focus || select));
+        const view = [liked.last, liked[catalogue.kind]].find(fits) ?? catalogue.views[0].name;
         setLook((now) =>
-          now?.target === target
-            ? now
-            : { target, view: catalogue.views[0].name, set: {}, focus: null, shut: [] },
+          now?.target === target ? now : { target, view, set: {}, focus: select, shut: [] },
         );
         setChosen(select);
       } catch (e) {
         setProblem(String(e));
       }
     },
-    [catalogues],
+    [catalogues, liked],
   );
+
+  // What was on screen last time is opened again, once the library is known to still have it.
+  useEffect(() => {
+    if (!library || restored.current) return;
+    restored.current = true;
+    if (last && library.ids.some((id) => id.target === last)) open(last);
+  }, [library]);
+  useEffect(() => {
+    if (restored.current) setLast(look?.target ?? null);
+  }, [look?.target]);
+
+  // The widths of the panes are the page's to set, and the style sheet's to use.
+  useEffect(() => {
+    const style = document.documentElement.style;
+    style.setProperty("--library", `${widths.library}px`);
+    style.setProperty("--properties", `${widths.properties}px`);
+  }, [widths]);
+
+  // Each new place is added to the trail after where the person now is; going back and forward
+  // moves along it, and adds nothing.
+  const here: Place = { target: look?.target ?? null, chosen };
+  useEffect(() => {
+    setTrail((now) =>
+      same(now.places[now.at], here)
+        ? now
+        : { places: [...now.places.slice(0, now.at + 1), here], at: now.at + 1 },
+    );
+  }, [here.target, here.chosen]);
+  const step = useCallback(
+    (by: number) => {
+      const to = trail.places[trail.at + by];
+      if (!to) return;
+      setTrail({ ...trail, at: trail.at + by });
+      if (to.target) open(to.target, to.chosen);
+      else {
+        setLook(null);
+        setChosen(null);
+      }
+    },
+    [trail, open],
+  );
+  useEffect(() => {
+    const keyed = (e: KeyboardEvent) => {
+      const back = (e.metaKey && e.key === "[") || (e.altKey && e.key === "ArrowLeft");
+      const forward = (e.metaKey && e.key === "]") || (e.altKey && e.key === "ArrowRight");
+      if (!back && !forward) return;
+      e.preventDefault();
+      step(back ? -1 : 1);
+    };
+    window.addEventListener("keydown", keyed);
+    return () => window.removeEventListener("keydown", keyed);
+  }, [step]);
 
   // The picture: asked for whenever what is looked at changes, or the library's files have. Only
   // what the person has set is sent; the bench knows where each view starts.
@@ -328,8 +435,6 @@ export function App() {
   };
 
   const closeGuide = useCallback(() => setGuide(null), []);
-  if (!started) return null;
-  if (!project) return <Open problem={problem} onOpened={read} />;
   const home = () => {
     setLook(null);
     setChosen(null);
@@ -344,9 +449,32 @@ export function App() {
     look &&
     selected.thing &&
     setLook({ ...look, view: selected.thing.around, set: {}, shut: [], focus: selected.thing.id });
-  // A view that starts from one thing starts from what is selected, when nothing was said.
-  const looked = (next: Look) => setLook(next.focus || !chosen ? next : { ...next, focus: chosen });
+  // A view that starts from one thing starts from what is selected, when nothing was said. The
+  // view a person chooses is kept, to be where the next schema or model opens.
+  const looked = (next: Look) => {
+    const kind = catalogues[next.target]?.kind;
+    if (kind && next.view !== look?.view)
+      setLiked({ ...liked, last: next.view, [kind]: next.view });
+    setLook(next.focus || !chosen ? next : { ...next, focus: chosen });
+  };
   const listed = look && contents[look.target];
+  // What the variant on screen added or changed in what is looked at, as the bench marked it.
+  const marks: Marks = {};
+  if (listed && typeof listed === "object")
+    for (const thing of listed.packages.flatMap((p) => p.things))
+      if (thing.mark) marks[thing.id] = thing.mark;
+  const go = (target: string, id: string) => {
+    setListing(false);
+    open(target, id);
+  };
+  const widen = (pane: "library" | "properties", by: number) =>
+    setWidths((now) => ({
+      ...now,
+      [pane]:
+        pane === "library"
+          ? within(180, now.library + by, 640)
+          : within(240, now.properties + by, 760),
+    }));
   const from =
     look?.focus && listed && typeof listed === "object"
       ? (listed.packages.flatMap((p) => p.things).find((t) => t.id === look.focus)?.name ??
@@ -358,6 +486,24 @@ export function App() {
         <a id="project" title="This project's first page" onClick={home}>
           {project.title}
         </a>
+        <span id="trail">
+          <button
+            title="Back to what you were looking at (⌘[)"
+            aria-label="Back"
+            disabled={trail.at === 0}
+            onClick={() => step(-1)}
+          >
+            ◀
+          </button>
+          <button
+            title="Forward again (⌘])"
+            aria-label="Forward"
+            disabled={trail.at >= trail.places.length - 1}
+            onClick={() => step(1)}
+          >
+            ▶
+          </button>
+        </span>
         <Variants
           variants={variants}
           variant={variant}
@@ -378,6 +524,7 @@ export function App() {
         >
           Changes
         </button>
+        <Find variant={variant} onGo={go} />
         <span className="who">
           <span
             id="person"
@@ -385,24 +532,9 @@ export function App() {
           >
             {project.person}
           </span>
-          {inWindow() && (
-            <button
-              title="Open another project"
-              onClick={async () => {
-                if (await chooseProject()) {
-                  home();
-                  setVariant("common");
-                  setMade(null);
-                  setContents({});
-                  setCatalogues({});
-                  setLibrary(null);
-                  read();
-                }
-              }}
-            >
-              Open…
-            </button>
-          )}
+          <button id="start" title="Open another project, or make a new one" onClick={onStart}>
+            Open…
+          </button>
           <button
             className="help"
             title="How to: the guide"
@@ -418,9 +550,12 @@ export function App() {
         contents={contents}
         shown={look?.target ?? null}
         chosen={chosen}
+        folds={folds}
+        onFold={(key, open) => setFolds((now) => ({ ...now, [key]: open }))}
         onShow={(target) => open(target)}
         onChoose={open}
       />
+      <Splitter id="split-library" onDrag={(by) => widen("library", by)} />
       {problem && (
         <p id="trouble" className="problem">
           {problem}
@@ -445,6 +580,16 @@ export function App() {
               {made.changed.broke.map((failure, i) => (
                 <div key={i}>
                   The check now says: <strong>{failure.target}</strong> {failure.message}
+                  {failure.things.map((thing) => (
+                    <a
+                      key={thing.id}
+                      className="go-to"
+                      title="Go to it"
+                      onClick={() => go(failure.target, thing.id)}
+                    >
+                      {thing.name} →
+                    </a>
+                  ))}
                 </div>
               ))}
             </>
@@ -467,6 +612,7 @@ export function App() {
             problem={drawn?.problem ?? ""}
             waiting={!drawn || drawn.of !== asked}
             chosen={chosen}
+            marks={marks}
             fresh={drawn?.of ?? ""}
             onChoose={setChosen}
             onToggle={toggle}
@@ -486,6 +632,7 @@ export function App() {
             onClose={() => setChosen(null)}
             onGuide={(topic) => setGuide({ topic })}
           />
+          <Splitter id="split-properties" onDrag={(by) => widen("properties", -by)} />
         </main>
       ) : (
         <First
@@ -500,6 +647,7 @@ export function App() {
           variant={variant}
           turn={turn}
           onUndone={read}
+          onGo={go}
           onGuide={(topic) => setGuide({ topic })}
           onClose={() => setListing(false)}
         />

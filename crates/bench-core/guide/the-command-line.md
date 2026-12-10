@@ -25,11 +25,16 @@ gulliver-bench help                     this, and the list of commands
 | command | answers |
 |---|---|
 | `project` | the open project: its title, what it is about, where its files are, whose changes these are |
-| `library` | every schema and model with its files, the tests, and any file that could not be read; may take `variant`, as the next five may |
+| `open` | opens another project; takes `project`, a project file or its folder. Needs no project open |
+| `survey` | what a `folder` holds that a project could be made of. It writes nothing, and needs no project open |
+| `new-project` | makes a `folder` into a project and opens it; takes `title`, `about` and `library`. *Opening a project* says how |
+| `library` | every schema and model with its files, the tests, and any file that could not be read; may take `variant`, as `contents`, `views`, `view`, `thing`, `find` and `offers` may |
 | `contents` | one schema's classes or one model's elements, by package; takes `target` |
 | `views` | the views there are of a `target`, and what can be set about each |
-| `view` | one view of a `target`: a picture as SVG, or the matrix as a grid. *Views* says what it takes |
+| `view` | one view of a `target`: words, tables, a picture as SVG, or the matrix as a grid. *Views* says what it takes |
 | `thing` | one class or element: its properties, which file says each, its links out and in; takes `target` and `id` |
+| `find` | things anywhere on the library whose name or id holds `text` |
+| `reveal` | shows a `file` of the project in the computer's file manager |
 | `variants` | common and every variant you can read, with what each is for |
 | `new-variant` | makes a variant of your own; takes `name` and `about` |
 | `change` | makes one change to a `target`, in a `variant`. *Editing* lists the operations |

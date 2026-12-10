@@ -88,9 +88,9 @@ export type CatalogueView = {
    */
   focus: boolean;
   /**
-   * Whether it is a grid of words, not a picture.
+   * The form its answer takes, which is the `kind` of what `view` answers.
    */
-  grid: boolean;
+  form: Form;
   /**
    * What a person can set about it.
    */
@@ -195,11 +195,16 @@ export type Choice = {
  */
 export type Command =
   | "project"
+  | "open"
+  | "survey"
+  | "new-project"
   | "library"
   | "contents"
   | "views"
   | "view"
   | "thing"
+  | "find"
+  | "reveal"
   | "variants"
   | "new-variant"
   | "change"
@@ -272,6 +277,28 @@ export type Control =
   | "names";
 
 /**
+ * One schema or model a survey found.
+ */
+export type Declared = {
+  /**
+   * Whether it is a schema or a model.
+   */
+  kind: Kind;
+  /**
+   * Its id.
+   */
+  id: string;
+  /**
+   * How many files make it up.
+   */
+  files: number;
+  /**
+   * The ids of the schemas a model is written against.
+   */
+  schemas: Array<string>;
+};
+
+/**
  * The class of an element.
  */
 export type ElementClass = {
@@ -291,6 +318,24 @@ export type ElementClass = {
 };
 
 /**
+ * One library entry a survey proposes.
+ */
+export type Entry = {
+  /**
+   * The entry, as the library file writes it: a glob, from the folder.
+   */
+  entry: string;
+  /**
+   * Whether it selects schemas or models.
+   */
+  kind: Kind;
+  /**
+   * How many files it selects.
+   */
+  files: number;
+};
+
+/**
  * One thing Gulliver's check finds wrong.
  */
 export type Failure = {
@@ -302,6 +347,34 @@ export type Failure = {
    * What is wrong, in Gulliver's words.
    */
   message: string;
+  /**
+   * The things of that schema or model the words name, to go to. Gulliver's check gives words
+   * and no place, so these are the ids found written in them, and there may be none.
+   */
+  things: Array<Mentioned>;
+};
+
+/**
+ * The form a view's answer takes.
+ */
+export type Form = "picture" | "grid" | "words" | "tables";
+
+/**
+ * What `find` answers.
+ */
+export type Found = {
+  /**
+   * What was looked for.
+   */
+  text: string;
+  /**
+   * The things found: those whose name begins with the text first, then in the library's order.
+   */
+  hits: Array<Hit>;
+  /**
+   * Whether there were more than are listed.
+   */
+  more: boolean;
 };
 
 /**
@@ -336,6 +409,28 @@ export type Grid = {
    * What a cell says, as a sentence.
    */
   what: string;
+};
+
+/**
+ * One thing found.
+ */
+export type Hit = {
+  /**
+   * The schema or model it is in, as a command takes it.
+   */
+  target: string;
+  /**
+   * Whether that is a schema or a model.
+   */
+  kind: Kind;
+  /**
+   * The package it is in.
+   */
+  package: string;
+  /**
+   * The thing.
+   */
+  thing: Thing;
 };
 
 /**
@@ -433,6 +528,39 @@ export type Linked = {
    * Whose the file is. Absent when there is no file.
    */
   where: Owner | null;
+};
+
+/**
+ * What `new-project` answers.
+ */
+export type Made = {
+  /**
+   * The files and folders that were written, in full. Nothing that was there was changed.
+   */
+  wrote: Array<string>;
+  /**
+   * The new project, which is now the open one.
+   */
+  project: ProjectSummary;
+};
+
+/**
+ * What a variant did to a thing.
+ */
+export type Mark = "added" | "changed";
+
+/**
+ * A thing that a failure's words name.
+ */
+export type Mentioned = {
+  /**
+   * Its id in full: what selecting it gives to `thing`.
+   */
+  id: string;
+  /**
+   * The last part of its id.
+   */
+  name: string;
 };
 
 /**
@@ -616,6 +744,10 @@ export type ProjectSummary = {
    */
   directory: string;
   /**
+   * The project file, in full: what `open` takes to open this project again.
+   */
+  file: string;
+  /**
    * Who is asking: the person whose changes these are.
    */
   person: string;
@@ -683,9 +815,23 @@ export type RefersTo = {
 };
 
 /**
- * What `view` answers: a picture or, for the matrix, a grid. `kind` says which.
+ * What `reveal` answers.
  */
-export type Shown = ({ kind: "picture" } & Picture) | ({ kind: "grid" } & Grid);
+export type Revealed = {
+  /**
+   * The file that was shown, in full.
+   */
+  file: string;
+};
+
+/**
+ * What `view` answers: a picture, a grid, words or tables. `kind` says which.
+ */
+export type Shown =
+  | ({ kind: "picture" } & Picture)
+  | ({ kind: "grid" } & Grid)
+  | ({ kind: "words" } & Text)
+  | ({ kind: "tables" } & Tables);
 
 /**
  * Where something is said: the file that says it, and whose that file is.
@@ -717,6 +863,210 @@ export type Stamp = {
 export type Start = boolean | string;
 
 /**
+ * What `survey` answers: what a folder holds that a project could be made of.
+ */
+export type Survey = {
+  /**
+   * The folder, in full.
+   */
+  folder: string;
+  /**
+   * Whether the folder is there. `new-project` makes one that is not.
+   */
+  there: boolean;
+  /**
+   * The project file, when the folder is a project already. `open` opens it.
+   */
+  project: string | null;
+  /**
+   * Gulliver's library file, when the folder has one. A new project uses it as it stands.
+   */
+  library: string | null;
+  /**
+   * The library entries that would select the schemas and models found: one for each folder
+   * that holds any, as `new-project` takes them.
+   */
+  entries: Array<Entry>;
+  /**
+   * The schemas and models those entries select together.
+   */
+  ids: Array<Declared>;
+  /**
+   * The schemas the models found are written against that none of the files found is: the
+   * library needs an entry for wherever each is kept.
+   */
+  wanted: Array<string>;
+  /**
+   * One line for each file found that Gulliver could not read.
+   */
+  skipped: Array<string>;
+};
+
+/**
+ * One table: the elements of a class, or the properties of a class.
+ */
+export type TableOf = {
+  /**
+   * The class the table is of, by name.
+   */
+  name: string;
+  /**
+   * The class's id, where the class is a thing of this target and can be selected.
+   */
+  id: string | null;
+  /**
+   * What each column after the first is of.
+   */
+  columns: Array<string>;
+  /**
+   * The rows, in name order.
+   */
+  rows: Array<TableRow>;
+};
+
+/**
+ * One row of a table.
+ */
+export type TableRow = {
+  /**
+   * The id of the thing to select for this row: the element, or the class a property is of.
+   */
+  id: string;
+  /**
+   * The first cell: the element's name, or the property's.
+   */
+  name: string;
+  /**
+   * A cell for each of the table's columns. Empty where the row says nothing.
+   */
+  cells: Array<string>;
+};
+
+/**
+ * A view as tables.
+ */
+export type Tables = {
+  /**
+   * The target that was asked about.
+   */
+  target: string;
+  /**
+   * The view's name, as `views` gives it.
+   */
+  view: string;
+  /**
+   * What the tables are of, for a person to read.
+   */
+  title: string;
+  /**
+   * What a row is, as a word: `element` or `property`.
+   */
+  row: string;
+  /**
+   * The tables, in the order of their names.
+   */
+  tables: Array<TableOf>;
+};
+
+/**
+ * A view as words.
+ */
+export type Text = {
+  /**
+   * The target that was asked about.
+   */
+  target: string;
+  /**
+   * The view's name, as `views` gives it.
+   */
+  view: string;
+  /**
+   * What the text is of, for a person to read.
+   */
+  title: string;
+  /**
+   * The packages in name order, then what has no package.
+   */
+  packages: Array<TextPackage>;
+};
+
+/**
+ * One property of a thing.
+ */
+export type TextLine = {
+  /**
+   * The property's name.
+   */
+  name: string;
+  /**
+   * An element's value of it, or what a class's property holds.
+   */
+  value: string;
+  /**
+   * The id of the class a class's property refers to, when it refers to one.
+   */
+  to: string | null;
+};
+
+/**
+ * One link that leaves a thing.
+ */
+export type TextLink = {
+  /**
+   * The link's name. `extends` where one class is a kind of another.
+   */
+  name: string;
+  /**
+   * The id of the thing it reaches.
+   */
+  to: string;
+  /**
+   * The name of the thing it reaches.
+   */
+  to_name: string;
+};
+
+/**
+ * The things of one package, as words.
+ */
+export type TextPackage = {
+  /**
+   * The package's name. For the things that have none, `No package`.
+   */
+  name: string;
+  /**
+   * Its things, in name order.
+   */
+  things: Array<TextThing>;
+};
+
+/**
+ * One class or element, as words.
+ */
+export type TextThing = {
+  /**
+   * Its id in full: what selecting it gives to `thing`.
+   */
+  id: string;
+  /**
+   * Its name.
+   */
+  name: string;
+  /**
+   * An element's class. A class has none.
+   */
+  class: string | null;
+  /**
+   * What it says: an element's properties with their values, a class's with what each holds.
+   */
+  says: Array<TextLine>;
+  /**
+   * The links that leave it, apart from those a line of `says` already stands for.
+   */
+  links: Array<TextLink>;
+};
+
+/**
  * One class or element, as a list names it.
  */
 export type Thing = {
@@ -736,6 +1086,11 @@ export type Thing = {
    * An element's class, by the last part of the class's id. For a class, the word `class`.
    */
   class: string;
+  /**
+   * What the variant being read did to it: added it, or changed what it says or links to.
+   * Nothing, in common and for a thing the variant leaves as common has it.
+   */
+  mark: Mark | null;
 };
 
 /**

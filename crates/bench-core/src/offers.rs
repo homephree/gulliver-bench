@@ -6,6 +6,7 @@
 use crate::Error;
 use crate::kernel::{self, Kernel};
 use crate::library::{self, Kind, Target};
+use crate::marks::Marks;
 use crate::project::Project;
 use crate::thing::{self, ThingDetails, ThingKind};
 use crate::variant::Variant;
@@ -80,7 +81,7 @@ pub struct Offers {
 fn classes(kernel: &mut Kernel, schemas: &[Target]) -> Result<Vec<OfferedClass>, Error> {
     let mut all = Vec::new();
     for schema in schemas {
-        for package in library::contents(kernel, schema)?.packages {
+        for package in library::contents(kernel, schema, &Marks::default())?.packages {
             let offered = |class: library::Thing| OfferedClass {
                 name: class.short,
                 package: package.name.clone(),

@@ -32,10 +32,25 @@ pub struct CatalogueView {
     pub about: &'static str,
     /// Whether it starts from one chosen thing, given to `view` as `focus`.
     pub focus: bool,
-    /// Whether it is a grid of words, not a picture.
-    pub grid: bool,
+    /// The form its answer takes, which is the `kind` of what `view` answers.
+    pub form: Form,
     /// What a person can set about it.
     pub controls: Vec<CatalogueControl>,
+}
+
+/// The form a view's answer takes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export_to = "answers.ts", rename_all = "lowercase")]
+pub enum Form {
+    /// Drawn: SVG, laid out.
+    Picture,
+    /// Rows and columns of words, which link to which.
+    Grid,
+    /// Words, thing by thing.
+    Words,
+    /// Tables of things.
+    Tables,
 }
 
 /// Lists the views there are of one target: each view with its controls, each control with its
@@ -46,7 +61,7 @@ pub fn catalogue(target: &Target) -> Catalogue {
         title: view.title,
         about: view.about,
         focus: view.focus,
-        grid: matches!(view.show, super::Show::Grid(_)),
+        form: view.show.form(),
         controls: view
             .controls
             .iter()

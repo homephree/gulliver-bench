@@ -4,6 +4,7 @@
 
 use crate::Error;
 use crate::kernel::{Kernel, short};
+use crate::marks::{Mark, Marks};
 use crate::project::Project;
 use crate::variant::Variant;
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
@@ -302,16 +303,20 @@ pub struct Thing {
     pub name: String,
     /// An element's class, by the last part of the class's id. For a class, the word `class`.
     pub class: String,
+    /// What the variant being read did to it: added it, or changed what it says or links to.
+    /// Nothing, in common and for a thing the variant leaves as common has it.
+    pub mark: Option<Mark>,
 }
 
 /// Lists one schema's classes, or one model's elements, grouped by package: packages in name
-/// order, the things in each in name order, and what has no package last.
+/// order, the things in each in name order, and what has no package last. `marks` says what the
+/// variant being read did to each.
 ///
 /// # Errors
 ///
 /// [`Error::NotFound`] when the target is not on the library, and [`Error::Project`] when Gulliver
 /// cannot read it.
-pub fn contents(kernel: &mut Kernel, target: &Target) -> Result<Contents, Error> {
+pub fn contents(kernel: &mut Kernel, target: &Target, marks: &Marks) -> Result<Contents, Error> {
     let query = match target.kind {
         Kind::Schema => CLASSES,
         Kind::Model => ELEMENTS,
@@ -335,6 +340,7 @@ pub fn contents(kernel: &mut Kernel, target: &Target) -> Result<Contents, Error>
             short: short(thing).to_string(),
             name: name.unwrap_or(short(thing)).to_string(),
             class: class.to_string(),
+            mark: marks.of(thing),
         });
     }
     let count = packages.values().map(Vec::len).sum();

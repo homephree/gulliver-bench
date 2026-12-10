@@ -2,6 +2,7 @@
 //! a project holds is in the directory it lies in. Reading it writes nothing.
 
 use crate::Error;
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use ts_rs::TS;
@@ -10,7 +11,7 @@ use ts_rs::TS;
 pub const PROJECT_FILE: &str = "bench.yaml";
 /// What Gulliver calls its library file. The bench reads the library through Gulliver, which finds
 /// it by this name.
-const LIBRARY_FILE: &str = "gulliver.yaml";
+pub const LIBRARY_FILE: &str = "gulliver.yaml";
 
 fn library() -> String {
     LIBRARY_FILE.into()
@@ -78,6 +79,8 @@ pub struct ProjectSummary {
     pub about: String,
     /// The folder the project file lies in, in full.
     pub directory: String,
+    /// The project file, in full: what `open` takes to open this project again.
+    pub file: String,
     /// Who is asking: the person whose changes these are.
     pub person: String,
     /// The variant being looked at. Until there are variants, always `common`.
@@ -228,6 +231,7 @@ impl Project {
             title: self.title.clone(),
             about: self.about.clone(),
             directory: self.directory.display().to_string(),
+            file: self.file.display().to_string(),
             person: person.to_string(),
             variant: "common",
             places,
@@ -243,6 +247,46 @@ impl Project {
             there: path.exists(),
         }
     }
+}
+
+/// What `reveal` takes.
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Reveal {
+    /// The file, as the project shows it: from the project's folder. `thing` gives the file that
+    /// says each property, and `changes` the file of each change.
+    pub file: String,
+}
+
+/// What `reveal` answers.
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export_to = "answers.ts")]
+pub struct Revealed {
+    /// The file that was shown, in full.
+    pub file: String,
+}
+
+/// Shows a file of the project in the computer's own file manager, on the machine the bench runs
+/// on.
+///
+/// # Errors
+///
+/// [`Error::NotFound`] when there is no such file, and [`Error::Internal`] when the file manager
+/// could not be asked.
+pub fn reveal(project: &Project, ask: &Reveal) -> Result<Revealed, Error> {
+    let file = project.directory.join(&ask.file);
+    let file = file.canonicalize().map_err(|problem| {
+        Error::NotFound(format!(
+            "there is no file `{}` to show: {problem}",
+            ask.file
+        ))
+    })?;
+    opener::reveal(&file).map_err(|problem| {
+        Error::Internal(format!("{} could not be shown: {problem}", file.display()))
+    })?;
+    Ok(Revealed {
+        file: file.display().to_string(),
+    })
 }
 
 /// A person's name is a folder's name, so it is kept to what every file system takes.

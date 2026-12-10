@@ -192,6 +192,8 @@ fn every_view_of_a_model_is_drawn() {
             .map(|(name, _)| name.as_str())
             .collect::<Vec<_>>(),
         [
+            "text",
+            "table",
             "flow",
             "map",
             "containment",
@@ -202,8 +204,14 @@ fn every_view_of_a_model_is_drawn() {
         ]
     );
     for (name, answer) in &drawn {
-        if name == "matrix" {
-            assert_eq!(answer["kind"], "grid");
+        let words = match name.as_str() {
+            "text" => Some("words"),
+            "table" => Some("tables"),
+            "matrix" => Some("grid"),
+            _ => None,
+        };
+        if let Some(kind) = words {
+            assert_eq!(answer["kind"], kind);
             continue;
         }
         assert_eq!(
@@ -273,6 +281,8 @@ fn every_view_of_a_schema_is_drawn() {
             .map(|(name, _)| name.as_str())
             .collect::<Vec<_>>(),
         [
+            "text",
+            "table",
             "class-map",
             "inheritance",
             "around",
@@ -281,7 +291,10 @@ fn every_view_of_a_schema_is_drawn() {
             "matrix"
         ]
     );
-    for (name, answer) in drawn.iter().filter(|(name, _)| name != "matrix") {
+    let pictures = drawn
+        .iter()
+        .filter(|(_, answer)| answer["kind"] == "picture");
+    for (name, answer) in pictures {
         assert_eq!(answer["view"].as_str(), Some(name.as_str()));
         sound(answer);
     }
@@ -416,7 +429,7 @@ fn by_package_every_thing_is_drawn_inside_its_package() {
         )
         .is_empty()
     );
-    let by_class = json!({ "target": SCHEMA, "group": "class" });
+    let by_class = json!({ "target": SCHEMA, "view": "class-map", "group": "class" });
     let refused = bench.call(PERSON, Command::View, &by_class).unwrap_err();
     assert!(
         matches!(&refused, Error::Invalid(why) if why.contains("cannot be grouped by class")),
@@ -941,7 +954,9 @@ fn the_page_holds_no_list_of_views_or_of_what_can_be_set() {
     let catalogue = bench()
         .call(PERSON, Command::Views, &json!({ "target": MODEL }))
         .unwrap();
-    let controls = catalogue["views"][0]["controls"].as_array().unwrap();
+    let views = catalogue["views"].as_array().unwrap();
+    let flow = views.iter().find(|view| view["name"] == "flow").unwrap();
+    let controls = flow["controls"].as_array().unwrap();
     for control in controls {
         if matches!(control["name"].as_str(), Some("layout" | "direction")) {
             let choices = control["choices"].as_array().unwrap();
@@ -952,7 +967,12 @@ fn the_page_holds_no_list_of_views_or_of_what_can_be_set() {
             );
         }
     }
-    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    // `text` and `table` are views, and everyday words of any page too (`type="text"`): finding
+    // them there proves nothing. What the page acts on is the form of an answer, `words` or
+    // `tables`, which the catalogue gives.
+    let everyday = ["text", "table"];
+    let names = names.iter().map(String::as_str);
+    let names: Vec<&str> = names.filter(|name| !everyday.contains(name)).collect();
     assert!(
         names.contains(&"neighbourhood")
             && names.contains(&"rectpacking")

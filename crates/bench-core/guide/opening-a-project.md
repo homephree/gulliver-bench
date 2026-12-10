@@ -1,6 +1,6 @@
 ---
 title: Opening a project
-about: The project file, what it says, and the ways to open one.
+about: The project file, what it says, the ways to open one, and making a new one.
 ---
 
 # Opening a project
@@ -23,8 +23,32 @@ project file. The library file must be called `gulliver.yaml`, because that is h
 ## Ways to open one
 
 - **In the window**: *Open a project* and choose a `bench.yaml`. The bench remembers it and opens it next time.
+- **In a browser**, under `gulliver-bench serve`: give the path of the project file or its folder.
 - **From the command line**: `gulliver-bench path/to/bench.yaml`. A folder that holds a `bench.yaml` works too.
 - With nothing named, the bench opens the project the current folder is in, then the one it had open last.
+
+## Making a new project
+
+On the opening page, or from **Open…** in the bar, choose **New project**.
+
+- **From a folder you have.** Give the folder. The bench looks through it and lists the schemas and models it finds,
+  folder by folder, as the entries of a library; untick what does not belong. If the models are written against a
+  schema that is not in the folder, the bench says which, and you add where it is kept: a path from the folder, such as
+  `../phase/schemas/core/*.schema.yaml`.
+- **New.** Give a folder that is not there yet and the bench makes it. Add the places its schemas and models will be
+  read from.
+
+Then **Make the project**. The bench writes `bench.yaml`, and `gulliver.yaml` with the library you chose, and opens
+the project. A folder that already has a `gulliver.yaml` keeps it as it stands. Nothing that is there is changed, and
+if the project cannot be opened the two files are taken away again.
+
+From the command line the same three steps are `survey`, `new-project` and `open`. They need no project to be open:
+
+```
+gulliver-bench call survey '{"folder": "/Users/me/clinic"}'
+gulliver-bench call new-project '{"folder": "/Users/me/clinic", "library": ["models/*.model.yaml"]}'
+gulliver-bench call open '{"project": "/Users/me/clinic"}'
+```
 
 ## Who you are
 

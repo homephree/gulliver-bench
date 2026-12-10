@@ -349,7 +349,7 @@ fn render_writes_the_picture_that_view_answers_with() {
     // A grid has no picture, and a render with no target is told how.
     let (ok, _, problem) = run(&["model:@corner-clinic", "matrix"]);
     assert!(
-        !ok && problem.contains("is a grid, not a picture"),
+        !ok && problem.contains("is words, not a picture"),
         "{problem}"
     );
     let (ok, _, problem) = run(&[]);

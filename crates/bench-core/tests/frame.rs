@@ -4,13 +4,20 @@
 
 use bench_core::{Bench, Command, Error, guide};
 use serde_json::{Value, json};
+use std::path::Path;
 
 mod common;
 use common::{PERSON, copy, demo, files};
 
-/// Arguments that make each command do its work, so a test can run the whole table.
-fn example(command: Command) -> Vec<Value> {
+/// Arguments that make each command do its work on the project in `folder`, so a test can run the
+/// whole table. Two commands are left to tests of their own (`tests/using.rs`): `new-project`,
+/// which leaves the bench on another project, and `reveal`, which opens the file manager.
+fn example(command: Command, folder: &Path) -> Vec<Value> {
     match command {
+        Command::Open => vec![json!({ "project": folder })],
+        Command::Survey => vec![json!({ "folder": folder })],
+        Command::NewProject | Command::Reveal => vec![],
+        Command::Find => vec![json!({ "text": "surgery" })],
         Command::Contents | Command::Views => vec![
             json!({ "target": "model:@corner-clinic" }),
             json!({ "target": "schema:@phase" }),
@@ -59,7 +66,7 @@ fn the_bench_writes_in_two_places_only() {
     let before = files(&project);
     let bench = Bench::open(&project).unwrap();
     for &command in Command::ALL {
-        for arguments in example(command) {
+        for arguments in example(command, &project) {
             bench
                 .call(PERSON, command, &arguments)
                 .unwrap_or_else(|problem| panic!("{command}: {problem}"));
@@ -438,6 +445,7 @@ fn the_guide_lists_its_topics_and_a_project_may_add_its_own() {
             "views",
             "the-map",
             "selecting",
+            "finding-your-way",
             "variants",
             "editing",
             "reading-a-check",

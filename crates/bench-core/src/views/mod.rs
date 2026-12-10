@@ -1,9 +1,11 @@
 //! The resolve step of a view (DESIGN.md §5.1): a target and a kind of view give view data, which
 //! `bench-view` places and draws. Brought across from Gulliver Expert's `views.rs`, with grouping
-//! by package added (§5.3). The catalogue (§5.2), less the text view, which is B6:
+//! by package added (§5.3). The catalogue (§5.2):
 //!
 //! | view | of | what |
 //! |---|---|---|
+//! | `text` | both | every thing with what it says and its links, as words: where a target opens |
+//! | `table` | both | a model's elements, a table for each class; a schema's properties, a table for each class |
 //! | `class-map` | schema | classes with their properties; a reference leaves from its row |
 //! | `inheritance` | schema | `extends` only |
 //! | `around` | schema | one class and what it refers to and is referred to by, to a depth |
@@ -45,14 +47,18 @@ mod overview;
 pub mod reshape;
 #[cfg(test)]
 mod sample;
+mod table;
+mod text;
 mod trace;
 mod usage;
 mod whole;
 
-pub use catalogue::{Catalogue, CatalogueView, catalogue};
+pub use catalogue::{Catalogue, CatalogueView, Form, catalogue};
 pub use controls::{CatalogueControl, Choice, Control, Start};
 pub use matrix::Grid;
-pub use whole::{Whole, named, whole};
+pub use table::Tables;
+pub use text::Text;
+pub use whole::{Fit, Whole, fitted, named, whole};
 
 use crate::Error;
 use crate::kernel::Kernel;
@@ -92,11 +98,29 @@ pub enum Show {
     Picture(fn(&mut Scene) -> Result<Graph, Error>),
     /// A grid of words. The function answers it whole.
     Grid(fn(&mut Kernel, &Target) -> Result<Grid, Error>),
+    /// Words, thing by thing. The function answers it whole.
+    Text(fn(&mut Kernel, &Target) -> Result<Text, Error>),
+    /// Tables of things. The function answers it whole.
+    Tables(fn(&mut Kernel, &Target) -> Result<Tables, Error>),
+}
+
+impl Show {
+    /// Returns the form the view's answer takes.
+    pub fn form(&self) -> Form {
+        match self {
+            Show::Picture(_) => Form::Picture,
+            Show::Grid(_) => Form::Grid,
+            Show::Text(_) => Form::Words,
+            Show::Tables(_) => Form::Tables,
+        }
+    }
 }
 
 /// Every view there is, in the order a person is offered them. The first of a kind of target is
 /// the one a target of that kind opens in.
 pub static VIEWS: &[&View] = &[
+    &text::VIEW,
+    &table::VIEW,
     &class_map::VIEW,
     &inheritance::VIEW,
     &around::VIEW,
@@ -171,8 +195,7 @@ pub struct Ask {
     /// said.
     #[serde(default)]
     pub variant: Variant,
-    /// Which view, as `views` names them. Without one, the first: the class map of a schema, the
-    /// flow of a model.
+    /// Which view, as `views` names them. Without one, the first: the text.
     pub view: Option<String>,
     /// The thing the view starts from, for a view that starts from one: its id in full, the last
     /// part of its id, or its name.
@@ -298,7 +321,7 @@ impl<'a> Scene<'a> {
     }
 }
 
-/// What `view` answers: a picture or, for the matrix, a grid. `kind` says which.
+/// What `view` answers: a picture, a grid, words or tables. `kind` says which.
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 #[ts(export_to = "answers.ts")]
@@ -307,6 +330,10 @@ pub enum Shown {
     Picture(Picture),
     /// A view that is rows and columns of words.
     Grid(Grid),
+    /// A view that is words, thing by thing.
+    Words(Text),
+    /// A view that is tables of things.
+    Tables(Tables),
 }
 
 /// A view as a picture, laid out and drawn, with what the page needs beside it.
@@ -360,7 +387,8 @@ impl Key {
     }
 }
 
-/// Answers the `view` command: a picture with what the page needs beside it, or a grid.
+/// Answers the `view` command: a picture with what the page needs beside it, or a grid, words or
+/// tables.
 ///
 /// # Errors
 ///
@@ -372,6 +400,8 @@ pub fn view(project: &Project, kernel: &mut Kernel, ask: &Ask) -> Result<Shown, 
     let view = ask.view()?;
     match view.show {
         Show::Grid(grid) => grid(kernel, &ask.target).map(Shown::Grid),
+        Show::Text(text) => text(kernel, &ask.target).map(Shown::Words),
+        Show::Tables(tables) => tables(kernel, &ask.target).map(Shown::Tables),
         Show::Picture(resolve) => {
             let settings = Settings::of(view, ask);
             let scene = Scene {
@@ -491,8 +521,8 @@ mod tests {
 
     #[test]
     fn a_target_opens_in_the_first_view_of_its_kind() {
-        assert_eq!(View::first(Kind::Schema).unwrap().name, "class-map");
-        assert_eq!(View::first(Kind::Model).unwrap().name, "flow");
+        assert_eq!(View::first(Kind::Schema).unwrap().name, "text");
+        assert_eq!(View::first(Kind::Model).unwrap().name, "text");
         assert!(View::named(Kind::Schema, "flow").is_err());
     }
 }

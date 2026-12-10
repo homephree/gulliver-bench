@@ -2,7 +2,9 @@
 //! bench answers with. `tools/page-types.sh` runs this, then formats the file as the rest of the
 //! page's code is formatted.
 
-use bench_core::{change, commands, guide, library, offers, project, thing, variant, views};
+use bench_core::{
+    change, commands, find, guide, library, offers, project, setup, thing, variant, views,
+};
 use ts_rs::{Config, ExportError, TS};
 
 /// Where the page's source is, from this crate.
@@ -17,6 +19,8 @@ fn main() -> Result<(), ExportError> {
     // What each command answers, in the table's order. Each brings the types it is made of, and
     // every one of them names `answers.ts` as its file.
     project::ProjectSummary::export_all(&config)?;
+    setup::Survey::export_all(&config)?;
+    setup::Made::export_all(&config)?;
     library::Library::export_all(&config)?;
     library::Contents::export_all(&config)?;
     views::Catalogue::export_all(&config)?;
@@ -25,6 +29,8 @@ fn main() -> Result<(), ExportError> {
     // A property and a link each carry where they are said as fields of their own, so the type the
     // two share is asked for by name.
     thing::Source::export_all(&config)?;
+    find::Found::export_all(&config)?;
+    project::Revealed::export_all(&config)?;
     variant::Variants::export_all(&config)?;
     change::Changed::export_all(&config)?;
     change::Changes::export_all(&config)?;

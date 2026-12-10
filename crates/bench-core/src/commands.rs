@@ -27,9 +27,10 @@
 
 use crate::kernel::{Kernel, Reading};
 use crate::library::{OfLibrary, OfTarget};
+use crate::marks::{Marks, Said};
 use crate::project::{self, Project};
 use crate::variant::{self, Folders, Variant};
-use crate::{Error, change, guide, library, offers, thing, views};
+use crate::{Error, change, find, guide, library, offers, setup, thing, views};
 use schemars::generate::SchemaSettings;
 use schemars::transform::RecursiveTransform;
 use schemars::{JsonSchema, Schema};
@@ -105,6 +106,48 @@ impl Desk {
     }
 }
 
+impl Desk {
+    /// Finds what a variant did to each thing of a target, by reading the target in common and
+    /// in the variant. Common has no marks.
+    ///
+    /// # Errors
+    ///
+    /// As [`Desk::reading`], and [`Error::NotFound`] when the variant has no such target.
+    pub fn marks(
+        &mut self,
+        person: &str,
+        variant: &Variant,
+        target: &library::Target,
+    ) -> Result<Marks, Error> {
+        if variant == &Variant::Common {
+            return Ok(Marks::default());
+        }
+        // A target the variant adds is not in common, and all of it is then new.
+        let common = Said::of(&mut self.common, target).unwrap_or_default();
+        let (_, kernel) = self.reading(person, variant)?;
+        Ok(Marks::between(&common, &Said::of(kernel, target)?))
+    }
+}
+
+/// What `open` takes.
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Open {
+    /// The project file, or the folder it is in, in full.
+    pub project: String,
+}
+
+/// Returns the open project, for a command that is about one.
+fn opened(held: &mut Option<Desk>) -> Result<&mut Desk, Error> {
+    held.as_mut().ok_or_else(|| {
+        Error::NotFound(
+            "no project is open. `open` opens one, `new-project` makes one, and the program \
+             opens the one it is started on."
+                .into(),
+        )
+    })
+}
+
 /// Returns the folder Gulliver's library file lies in, which is where Gulliver is opened.
 fn library_directory(project: &Project) -> PathBuf {
     let beside = project.library.parent().unwrap_or(&project.directory);
@@ -143,6 +186,12 @@ pub struct Nothing {}
 pub enum Command {
     /// The open project, and whose changes these are.
     Project,
+    /// Opens another project.
+    Open,
+    /// What a folder holds that a project could be made of.
+    Survey,
+    /// Makes a folder into a project, and opens it.
+    NewProject,
     /// What is on the library.
     Library,
     /// One schema's classes, or one model's elements, by package.
@@ -153,6 +202,10 @@ pub enum Command {
     View,
     /// One class or element, as the properties pane shows it.
     Thing,
+    /// Things anywhere on the library, by name or id.
+    Find,
+    /// Shows a file of the project in the computer's file manager.
+    Reveal,
     /// Common and the variants there are.
     Variants,
     /// A new variant of the person's own.
@@ -211,6 +264,19 @@ impl Command {
                 "The open project: its title, what it is about, where its files are, and whose \
                  changes these are."
             }
+            Command::Open => {
+                "Opens another project in place of the open one: a project file, or the folder \
+                 it is in."
+            }
+            Command::Survey => {
+                "Looks at a folder to see what a project could be made of: the schemas and \
+                 models in it, the library entries that would select them, and what they need \
+                 that is not there. It writes nothing."
+            }
+            Command::NewProject => {
+                "Makes a folder into a project and opens it: writes its project file, and its \
+                 library file where it has none. Nothing that is there already is changed."
+            }
             Command::Library => {
                 "What is on the library: every schema and model with the files that make it up, \
                  common's tests, and any file that could not be read."
@@ -229,6 +295,13 @@ impl Command {
             Command::Thing => {
                 "One class or element: what it is, its properties with the file that says each, and \
                  its links out and in."
+            }
+            Command::Find => {
+                "Finds classes and elements anywhere on the library by part of a name or an id."
+            }
+            Command::Reveal => {
+                "Shows a file of the project in the computer's own file manager, on the machine \
+                 the bench is running on."
             }
             Command::Variants => {
                 "Common and every variant the person can read: the shared ones and their own, \
@@ -268,6 +341,11 @@ impl Command {
         match self {
             Command::Project | Command::Variants | Command::Commands => schema_of::<Nothing>(),
             Command::Library | Command::Stamp => schema_of::<OfLibrary>(),
+            Command::Open => schema_of::<Open>(),
+            Command::Survey => schema_of::<setup::Look>(),
+            Command::NewProject => schema_of::<setup::New>(),
+            Command::Find => schema_of::<find::Ask>(),
+            Command::Reveal => schema_of::<project::Reveal>(),
             Command::NewVariant => schema_of::<variant::New>(),
             Command::Change => schema_of::<change::Ask>(),
             Command::Offers => schema_of::<offers::Ask>(),
@@ -299,61 +377,108 @@ impl Command {
         properties.into_iter().flatten().map(argument).collect()
     }
 
-    /// Runs the command for one person, and gives its answer as JSON.
-    fn run(self, desk: &mut Desk, person: &str, arguments: &Value) -> Result<Value, Error> {
+    /// Whether the command is about the open project, and so cannot be run with none open.
+    pub fn needs_project(self) -> bool {
+        !matches!(
+            self,
+            Command::Open | Command::Survey | Command::NewProject | Command::Commands
+        )
+    }
+
+    /// Runs the command for one person, and gives its answer as JSON. `held` is the open project,
+    /// if there is one; `open` and `new-project` put another in its place.
+    fn run(self, held: &mut Option<Desk>, person: &str, arguments: &Value) -> Result<Value, Error> {
         match self {
             Command::Project => {
                 let Nothing {} = self.read(arguments)?;
-                json(Ok(desk.project.summary(person)))
+                json(Ok(opened(held)?.project.summary(person)))
+            }
+            Command::Open => {
+                let Open { project } = self.read(arguments)?;
+                let desk = Desk::open(Path::new(project.trim()))?;
+                let summary = desk.project.summary(person);
+                *held = Some(desk);
+                json(Ok(summary))
+            }
+            Command::Survey => json(setup::survey(&self.read(arguments)?)),
+            Command::NewProject => {
+                let (desk, made) = setup::new_project(person, &self.read(arguments)?)?;
+                *held = Some(desk);
+                json(Ok(made))
             }
             Command::Library => {
                 let OfLibrary { variant } = self.read(arguments)?;
-                let (project, kernel) = desk.reading(person, &variant)?;
+                let (project, kernel) = opened(held)?.reading(person, &variant)?;
                 json(library::listed(project, kernel))
             }
             Command::Contents => {
                 let OfTarget { target, variant } = self.read(arguments)?;
+                let desk = opened(held)?;
+                let marks = desk.marks(person, &variant, &target)?;
                 let (_, kernel) = desk.reading(person, &variant)?;
-                json(library::contents(kernel, &target))
+                json(library::contents(kernel, &target, &marks))
             }
             Command::Views => {
                 let OfTarget { target, .. } = self.read(arguments)?;
+                opened(held)?;
                 json(Ok(views::catalogue(&target)))
             }
             Command::View => {
                 let ask: views::Ask = self.read(arguments)?;
-                let (project, kernel) = desk.reading(person, &ask.variant)?;
+                let (project, kernel) = opened(held)?.reading(person, &ask.variant)?;
                 json(views::view(project, kernel, &ask))
             }
             Command::Thing => {
                 let ask: thing::Ask = self.read(arguments)?;
-                let (project, kernel) = desk.reading(person, &ask.variant)?;
+                let (project, kernel) = opened(held)?.reading(person, &ask.variant)?;
                 json(thing::thing(project, kernel, &ask))
+            }
+            Command::Find => {
+                let ask: find::Ask = self.read(arguments)?;
+                let (_, kernel) = opened(held)?.reading(person, &ask.variant)?;
+                json(find::find(kernel, &ask))
+            }
+            Command::Reveal => {
+                let ask: project::Reveal = self.read(arguments)?;
+                json(project::reveal(&opened(held)?.project, &ask))
             }
             Command::Variants => {
                 let Nothing {} = self.read(arguments)?;
-                json(Ok(variant::list(&desk.project, person)))
+                json(Ok(variant::list(&opened(held)?.project, person)))
             }
             Command::NewVariant => {
-                json(variant::new(&desk.project, person, &self.read(arguments)?))
+                let ask: variant::New = self.read(arguments)?;
+                json(variant::new(&opened(held)?.project, person, &ask))
             }
-            Command::Change => json(change::change(desk, person, &self.read(arguments)?)),
-            Command::Changes => json(change::changes(desk, person, &self.read(arguments)?)),
-            Command::Undo => json(change::undo(&desk.project, person, &self.read(arguments)?)),
+            Command::Change => {
+                let ask: change::Ask = self.read(arguments)?;
+                json(change::change(opened(held)?, person, &ask))
+            }
+            Command::Changes => {
+                let ask: change::OfVariant = self.read(arguments)?;
+                json(change::changes(opened(held)?, person, &ask))
+            }
+            Command::Undo => {
+                let ask: change::OfVariant = self.read(arguments)?;
+                json(change::undo(&opened(held)?.project, person, &ask))
+            }
             Command::Offers => {
                 let ask: offers::Ask = self.read(arguments)?;
-                let (project, kernel) = desk.reading(person, &ask.variant)?;
+                let (project, kernel) = opened(held)?.reading(person, &ask.variant)?;
                 json(offers::offers(project, kernel, &ask))
             }
             Command::Stamp => {
                 let OfLibrary { variant } = self.read(arguments)?;
-                let (_, kernel) = desk.reading(person, &variant)?;
+                let (_, kernel) = opened(held)?.reading(person, &variant)?;
                 json(kernel.refresh().map(|stamp| Stamp { stamp }))
             }
-            Command::Guide => match self.read(arguments)? {
-                guide::Ask { topic: Some(name) } => json(guide::topic(&desk.project, &name)),
-                guide::Ask { topic: None } => json(Ok(guide::topics(&desk.project))),
-            },
+            Command::Guide => {
+                let project = &opened(held)?.project;
+                match self.read(arguments)? {
+                    guide::Ask { topic: Some(name) } => json(guide::topic(project, &name)),
+                    guide::Ask { topic: None } => json(Ok(guide::topics(project))),
+                }
+            }
             Command::Commands => {
                 let Nothing {} = self.read(arguments)?;
                 json(Ok(table()))
@@ -468,14 +593,16 @@ pub fn listed() -> String {
         .collect()
 }
 
-/// Runs one command for one person, and gives its answer as JSON.
+/// Runs one command for one person, and gives its answer as JSON. `desk` is the open project, if
+/// there is one.
 ///
 /// # Errors
 ///
+/// [`Error::NotFound`] when the command is about the open project and none is open;
 /// [`Error::Invalid`] when `person` cannot be a person's name or the arguments are not what the
 /// command takes; and whatever the command itself fails with.
 pub fn call(
-    desk: &mut Desk,
+    desk: &mut Option<Desk>,
     person: &str,
     command: Command,
     arguments: &Value,

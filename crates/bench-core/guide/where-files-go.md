@@ -25,7 +25,10 @@ The project's first page shows the same list for the project that is open, and s
 The bench writes in two places only: your own folder under `changes/`, and `variants/`. At this step of the build it
 writes only the first: each change you make is a file there. It never edits common's files as you work.
 
-Outside the project the window keeps one thing: which project was open last, in this computer's settings folder for the
-program.
+Making a new project is the one other time it writes: `new-project` writes `bench.yaml`, and `gulliver.yaml` where the
+folder has none, and only where neither is there yet.
+
+Outside the project the window keeps two things, in this computer's settings for the program: which project was open
+last, and how you left the page (what is folded, the widths of the panes, your view). See *Finding your way*.
 
 The bench runs no version control. If the project is kept in a repository, that is done outside the bench.

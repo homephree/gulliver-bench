@@ -83,6 +83,7 @@ pub struct SeenLink {
 }
 
 /// What is on the library, as Gulliver lists it.
+#[derive(Default)]
 pub struct Listing {
     /// Every schema and model, in Gulliver's order.
     pub entries: Vec<Listed>,
@@ -187,6 +188,45 @@ pub fn schema_part(id: &str, imports: Vec<String>) -> SchemaPart {
     }
 }
 
+/// Lists what a set of library entries selects, without a library file: every schema and model
+/// with its files, and the files that could not be read. Relative entries are from `directory`.
+///
+/// # Errors
+///
+/// [`Error::Project`] when Gulliver cannot read what the entries select.
+pub fn selected(directory: &Path, entries: &[String]) -> Result<Listing, Error> {
+    let request = LibraryRequest {
+        flags: entries.to_vec(),
+        root_file: None,
+        also: Vec::new(),
+    };
+    listing_of(&request, directory)
+}
+
+/// Lists what a request selects, as the bench reads a listing.
+fn listing_of(request: &LibraryRequest, directory: &Path) -> Result<Listing, Error> {
+    let listing = list(request, directory).map_err(problem)?;
+    let entries = listing
+        .ids
+        .into_iter()
+        .filter_map(|listed| {
+            let kind = listed.kind.parse().ok()?;
+            Some(Listed {
+                target: Target {
+                    kind,
+                    id: listed.id,
+                },
+                schemas: listed.schemas,
+                files: listed.files,
+            })
+        })
+        .collect();
+    Ok(Listing {
+        entries,
+        skipped: listing.skipped,
+    })
+}
+
 impl Kernel {
     /// Loads the library found from `directory` (its `gulliver.yaml`), as `reading` says.
     ///
@@ -258,26 +298,7 @@ impl Kernel {
             root_file: None,
             also: self.reading.after.clone(),
         };
-        let listing = list(&request, &self.directory).map_err(problem)?;
-        let entries = listing
-            .ids
-            .into_iter()
-            .filter_map(|listed| {
-                let kind = listed.kind.parse().ok()?;
-                Some(Listed {
-                    target: Target {
-                        kind,
-                        id: listed.id,
-                    },
-                    schemas: listed.schemas,
-                    files: listed.files,
-                })
-            })
-            .collect();
-        Ok(Listing {
-            entries,
-            skipped: listing.skipped,
-        })
+        listing_of(&request, &self.directory)
     }
 
     /// Returns Gulliver's workspace, once it is known to hold the schema or model asked about.

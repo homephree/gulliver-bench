@@ -1,9 +1,10 @@
 // The picture (DESIGN.md §5.1, §5.4). It arrives from the bench as SVG, already laid out; this pane
 // puts it on the page, moves and scales it, marks what is selected, and says what was clicked. A
-// matrix arrives as a grid of words.
+// matrix arrives as a grid of words, and the text and the table as words too (Words.tsx).
 
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
-import type { Grid, Shown } from "./bench";
+import { savePicture, type Grid, type Shown } from "./bench";
+import { Tables, Words, type Marks } from "./Words";
 
 // How much more a pinch scales the picture than the fingers move: 1 is as far as they move. And the
 // most one turn of a mouse wheel may count for, so that a notch is a step and not a leap.
@@ -49,6 +50,7 @@ export function Canvas({
   problem,
   waiting,
   chosen,
+  marks,
   fresh,
   onChoose,
   onToggle,
@@ -58,6 +60,8 @@ export function Canvas({
   /// Another picture has been asked for and has not come yet; the one shown stays until it does.
   waiting: boolean;
   chosen: string | null;
+  /// What the variant on screen added or changed, by the thing's id.
+  marks: Marks;
   /// Changes when what is shown is a different picture, so it is fitted to the pane; the same one
   /// redrawn stays put.
   fresh: string;
@@ -119,6 +123,22 @@ export function Canvas({
       g.classList.toggle("dim", there && id !== chosen && !near.has(id));
     });
   }, [chosen, picture?.svg]);
+
+  // What the variant added or changed is drawn with a heavier edge.
+  useLayoutEffect(() => {
+    stage.current?.querySelectorAll<SVGGElement>("g.box, g.container.thing").forEach((g) => {
+      const mark = marks[g.dataset.element!];
+      g.classList.toggle("added", mark === "added");
+      g.classList.toggle("changed", mark === "changed");
+    });
+  }, [marks, picture?.svg]);
+
+  // Words scroll to what is selected, so that going to a thing shows it.
+  useEffect(() => {
+    if (!chosen || picture) return;
+    const at = pane.current?.querySelector(`[data-thing="${CSS.escape(chosen)}"], tr.on`);
+    at?.scrollIntoView({ block: "nearest" });
+  }, [chosen, shown]);
 
   // Sliding two fingers moves the picture, and so does dragging the ground; a pinch scales it about
   // the pointer. A mouse wheel moves it up and down, and scales it while Ctrl or ⌘ is held.
@@ -229,6 +249,13 @@ export function Canvas({
           <span className="soft small">
             {picture.things} things, {picture.links} links
           </span>
+          <button
+            id="save-picture"
+            title="Save this picture as an SVG file"
+            onClick={() => savePicture(`${picture.title}.svg`, picture.svg)}
+          >
+            Save picture
+          </button>
           <button title="Fit the picture to the pane" onClick={fit}>
             Fit
           </button>
@@ -237,6 +264,16 @@ export function Canvas({
       {shown?.kind === "grid" && (
         <div id="grid">
           <Matrix grid={shown} />
+        </div>
+      )}
+      {shown?.kind === "words" && (
+        <div id="grid">
+          <Words text={shown} chosen={chosen} marks={marks} onChoose={onChoose} />
+        </div>
+      )}
+      {shown?.kind === "tables" && (
+        <div id="grid">
+          <Tables tables={shown} chosen={chosen} marks={marks} onChoose={onChoose} />
         </div>
       )}
       {problem && <p className="problem">{problem}</p>}

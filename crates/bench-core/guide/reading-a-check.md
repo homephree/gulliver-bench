@@ -15,6 +15,10 @@ and, for a schema, every model written with it.
 - **Changes** lists the variant's changes, and shows beside each one what it broke that is still wrong.
 - Under the list is everything the check finds wrong in what the variant changes, whichever change it came from.
 
+Where a failure's words name a thing, its name is shown beside them as a link: choose it and the bench goes to that
+thing. Gulliver's check gives words and no place, so the bench finds the thing by its id in the words, and a failure
+that names none has no link.
+
 A failure does not stop the work. You may go on, and mend it with another change or by undoing the one that caused it.
 
 ## What a failure looks like

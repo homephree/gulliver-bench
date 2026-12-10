@@ -17,7 +17,6 @@ use clap::{Args, CommandFactory, FromArgMatches, Parser, Subcommand};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
-use std::sync::{Arc, Mutex};
 use tauri::Manager;
 use tauri_plugin_dialog::DialogExt;
 
@@ -149,20 +148,17 @@ impl Common {
     }
 
     /// Opens the project a form without a window is asked for: the one named as its first word,
-    /// else by `--project`, else the one this folder is in.
+    /// else by `--project`, else the one this folder is in. With none of those the bench starts
+    /// with no project open, and a command that is about one says so.
     fn bench(&self, first_word: Option<PathBuf>) -> Result<Bench, Box<dyn std::error::Error>> {
         if first_word.is_some() && self.named.is_some() {
             return Err("name the project once: as the first word, or with --project.".into());
         }
         let named = first_word.or_else(|| self.named.clone());
-        let Some(file) = named.or_else(around) else {
-            return Err(
-                "no project was named, and this folder is not in one. Name one with \
-                        --project."
-                    .into(),
-            );
-        };
-        Ok(Bench::open(&file)?)
+        Ok(match named.or_else(around) {
+            Some(file) => Bench::open(&file)?,
+            None => Bench::empty()?,
+        })
     }
 }
 
@@ -198,13 +194,16 @@ fn render(common: &Common, target: &Target, words: Vec<Word>, out: Option<&Path>
     if let Some(view) = view {
         arguments["view"] = Value::from(view);
     }
-    let bench = common.bench(None)?;
-    let answer = bench.call(&common.person()?, Command::View, &arguments)?;
+    let (bench, person) = (common.bench(None)?, common.person()?);
+    if arguments.get("view").is_none() {
+        arguments["view"] = first_picture(&bench, &person, target)?;
+    }
+    let answer = bench.call(&person, Command::View, &arguments)?;
     let Some(svg) = answer["svg"].as_str() else {
         let title = answer["title"].as_str().unwrap_or("this view");
         let wrong = format!(
-            "{title} is a grid, not a picture, and has no SVG. `gulliver-bench call view` answers \
-             it as rows and columns."
+            "{title} is words, not a picture, and has no SVG. `gulliver-bench call view` answers \
+             it."
         );
         return Err(wrong.into());
     };
@@ -216,30 +215,35 @@ fn render(common: &Common, target: &Target, words: Vec<Word>, out: Option<&Path>
     Ok(())
 }
 
-/// What the window holds: the open project, if there is one, and who is at it.
+/// Finds the view `render` draws when none is named: the first of the target's views that is a
+/// picture, as `views` lists them.
+fn first_picture(bench: &Bench, person: &str, target: &Target) -> Result<Value, Error> {
+    let asked = serde_json::json!({ "target": target.to_string() });
+    let catalogue = bench.call(person, Command::Views, &asked)?;
+    let views = catalogue["views"].as_array().into_iter().flatten();
+    let mut pictures = views.filter(|view| view["form"] == "picture");
+    Ok(pictures
+        .next()
+        .map_or(Value::Null, |view| view["name"].clone()))
+}
+
+/// What the window holds: the bench, on a project or on none yet, and who is at it.
 struct Window {
-    bench: Mutex<Option<Arc<Bench>>>,
+    bench: Bench,
     person: String,
 }
 
 /// Any command of the bench, for the person at the window. The page names it as text.
 #[tauri::command(async)]
 fn call_command(
+    app: tauri::AppHandle,
     window: tauri::State<Window>,
     name: String,
     arguments: Value,
 ) -> Result<Value, String> {
-    let bench = window
-        .bench
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .clone();
-    let Some(bench) = bench else {
-        return Err("no project is open".into());
-    };
     let command: Command = name.parse().map_err(|error: Error| error.to_string())?;
     let started = std::time::Instant::now();
-    let answer = bench.call(&window.person, command, &arguments);
+    let answer = window.bench.call(&window.person, command, &arguments);
     // What the window asked for, on standard error: a way to see it working from where it was
     // started. The page asks for the stamp every few seconds, which would fill the log.
     if command != Command::Stamp {
@@ -253,6 +257,9 @@ fn call_command(
             started.elapsed()
         );
     }
+    if let Ok(answer) = &answer {
+        remember(&app, command, answer);
+    }
     answer.map_err(|error| error.to_string())
 }
 
@@ -264,38 +271,69 @@ fn remembered(app: &tauri::AppHandle) -> Option<PathBuf> {
         .map(|folder| folder.join("last-project"))
 }
 
-/// Opens a project in the window, and remembers it for the next time the window is started.
-fn open(app: &tauri::AppHandle, file: &Path) -> Result<(), String> {
-    let bench = Bench::open(file).map_err(|error| error.to_string())?;
-    *app.state::<Window>()
-        .bench
-        .lock()
-        .unwrap_or_else(|e| e.into_inner()) = Some(Arc::new(bench));
-    if let (Some(note), Ok(whole)) = (remembered(app), file.canonicalize()) {
+/// Remembers the project a command has just opened, for the next time the window is started.
+/// `open` answers the project, and `new-project` answers it as `project`.
+fn remember(app: &tauri::AppHandle, command: Command, answer: &Value) {
+    let project = match command {
+        Command::Open => answer,
+        Command::NewProject => &answer["project"],
+        _ => return,
+    };
+    if let (Some(note), Some(file)) = (remembered(app), project["file"].as_str()) {
         let _ = note.parent().map(std::fs::create_dir_all);
-        let _ = std::fs::write(note, whole.display().to_string());
+        let _ = std::fs::write(note, file);
     }
-    Ok(())
 }
 
-/// Asks the person for a project file and opens it. `false` if they chose none.
+/// What the person is asked to choose from the computer's files.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Choose {
+    /// A project file, to open.
+    Project,
+    /// A folder, to make a project of.
+    Folder,
+}
+
+/// Asks the person for a project file or a folder, and gives its path in full. Nothing if they
+/// chose none. The page then asks the bench to open it or to look at it.
 #[tauri::command]
-async fn choose_project(app: tauri::AppHandle) -> Result<bool, String> {
-    let Some(picked) = app
-        .dialog()
-        .file()
-        .set_title("Open a project file")
-        .add_filter("Project file (bench.yaml)", &["yaml", "yml"])
-        .blocking_pick_file()
-    else {
+async fn choose(app: tauri::AppHandle, what: Choose) -> Result<Option<String>, String> {
+    let dialog = app.dialog().file();
+    let picked = match what {
+        Choose::Project => dialog
+            .set_title("Open a project file")
+            .add_filter("Project file (bench.yaml)", &["yaml", "yml"])
+            .blocking_pick_file(),
+        Choose::Folder => dialog
+            .set_title("Choose a folder to make a project of")
+            .blocking_pick_folder(),
+    };
+    let Some(picked) = picked else {
+        return Ok(None);
+    };
+    let path = picked.into_path().map_err(|e| e.to_string())?;
+    Ok(Some(path.display().to_string()))
+}
+
+/// Asks the person where to keep a picture, and writes it there. `false` if they chose nowhere.
+#[tauri::command]
+async fn save_picture(app: tauri::AppHandle, name: String, svg: String) -> Result<bool, String> {
+    let dialog = app.dialog().file().set_title("Save the picture");
+    let asked = dialog
+        .set_file_name(name)
+        .add_filter("SVG picture", &["svg"]);
+    let Some(picked) = asked.blocking_save_file() else {
         return Ok(false);
     };
     let file = picked.into_path().map_err(|e| e.to_string())?;
-    open(&app, &file).map(|()| true)
+    std::fs::write(&file, svg)
+        .map(|()| true)
+        .map_err(|e| format!("{} could not be written: {e}", file.display()))
 }
 
 /// Opens the window, on the project asked for; else the project this folder is in; else the one
-/// open last time.
+/// open last time; else on none, and the page offers to open or make one.
 fn window(common: &Common, asked: Option<PathBuf>) -> Outcome {
     let asked = asked.or_else(|| common.named.clone());
     if let Some(file) = asked.as_ref().filter(|file| !file.exists()) {
@@ -309,10 +347,6 @@ fn window(common: &Common, asked: Option<PathBuf>) -> Outcome {
     let person = common.person()?;
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .manage(Window {
-            bench: Mutex::new(None),
-            person,
-        })
         .setup(move |app| {
             let last = || {
                 remembered(app.handle())
@@ -320,14 +354,20 @@ fn window(common: &Common, asked: Option<PathBuf>) -> Outcome {
                     .map(|text| PathBuf::from(text.trim()))
                     .filter(|file| file.is_file())
             };
-            if let Some(file) = asked.clone().or_else(around).or_else(last)
-                && let Err(problem) = open(app.handle(), &file)
-            {
-                eprintln!("{problem}");
-            }
+            let found = asked.clone().or_else(around).or_else(last);
+            let opened = found.map(|file| Bench::open(&file));
+            let bench = match opened {
+                Some(Ok(bench)) => bench,
+                Some(Err(problem)) => {
+                    eprintln!("{problem}");
+                    Bench::empty()?
+                }
+                None => Bench::empty()?,
+            };
+            app.manage(Window { bench, person });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![call_command, choose_project])
+        .invoke_handler(tauri::generate_handler![call_command, choose, save_picture])
         .run(tauri::generate_context!())
         .map_err(|e| format!("the window could not be opened: {e}"))?;
     Ok(())

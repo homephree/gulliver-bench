@@ -31,9 +31,23 @@ async function refusal(response: Response): Promise<string> {
   }
 }
 
-/// Asks the person for a project file and opens it. False if they chose none.
-export async function chooseProject(): Promise<boolean> {
-  return tauri().core.invoke("choose_project");
+/// Asks the person to choose a project file, or a folder, from the computer's files, and gives its
+/// path. Nothing if they chose none. Only in the program's own window.
+export async function choose(what: "project" | "folder"): Promise<string | null> {
+  return tauri().core.invoke("choose", { what });
+}
+
+/// Saves a picture as a file: where the person says in the window, and as a download in a browser.
+export async function savePicture(name: string, svg: string): Promise<void> {
+  if (tauri()) {
+    await tauri().core.invoke("save_picture", { name, svg });
+    return;
+  }
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(link.href);
 }
 
 // The shapes of what the bench answers. They are in answers.ts, which tools/page-types.sh writes

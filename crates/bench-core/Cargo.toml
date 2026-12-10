@@ -17,6 +17,8 @@ serde.workspace = true
 serde_json.workspace = true
 serde-saphyr = "1.1.0"
 jiff = "1"
+walkdir = "2"
+opener = { version = "0.8", features = ["reveal"] }
 ts-rs = "12"
 thiserror.workspace = true
 strum = { version = "0.28", features = ["derive"] }
