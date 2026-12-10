@@ -32,6 +32,7 @@ tools/check.sh                                              # the page and its t
 tools/page-types.sh                                         # after changing what a command answers: writes web/src/answers.ts from the Rust structs
 cargo fmt --all && (cd web && npm run format)               # format the code: rustfmt for the program, Prettier for the page
 tools/build-web.sh && cargo build -j 4                      # after changing web/, build the page before the program
+tools/install.sh                                            # build the page, then install gulliver-bench into ~/.cargo/bin
 target/debug/gulliver-bench examples/corner-clinic          # the window
 target/debug/gulliver-bench serve examples/corner-clinic    # the same page at http://127.0.0.1:8796, for looking at it in a browser
 target/debug/gulliver-bench call library --project examples/corner-clinic
