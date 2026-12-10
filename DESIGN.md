@@ -530,6 +530,33 @@ browser under `serve` and in the real window (WebKit), each on a copy of Corner 
 link, type over, unlink, remove, put back, the list, undo, a class, a property, a description, a refusal, a new variant. The
 new commands were called over MCP and from the command line. Nobody has yet looked at it by eye in the window.
 
+### Proposed before B3: B2a Use (asked 2026-12-10, not yet begun)
+
+The owner used B2 and asked for what makes the bench easier to use before it goes on to sharing. Nothing here is built.
+It would be version 0.4.0, and B3 would follow as 0.5.0.
+
+Asked for by the owner:
+
+| | what | how |
+|---|---|---|
+| 1 | **New project** | a command, `new-project`, and a form on the opening page. *From a folder*: the bench reads the folder, lists the schemas and models it finds and the libraries they name, the person ticks what belongs, and the bench writes `bench.yaml`. *New*: a name, a folder, and the libraries to read from. This is the one time the bench writes outside the two places, and only a file that is not there yet. |
+| 2 | **The page remembers how I left it** | what is folded in the library, the widths of the panes, the last project, variant, package and view. Kept by the window on this machine, for each person and project, not in the project: it is not a change and nobody else should get it. |
+| 3 | **A text view and a table view; text is the default** | *Text*: the things of the package as an outline, each with its properties and its links, no picture; a link selects. *Table*: one table for each class, a row for each element, a column for each property. Both are views in the catalogue, made in Rust like the others, and both select. |
+| 4 | **The view stays when the package changes** | choosing another package or entry keeps the view I chose, where that view exists for it; otherwise the default, and my choice comes back when it can. |
+| 5 | **Models before schemas, and both fold** | the library lists models first; each group, and each package in it, folds, and the fold is remembered (2). |
+
+Proposed with them, for the owner to take or leave:
+
+| | what | why |
+|---|---|---|
+| 6 | **Find** | a box that finds anything in the library by name or id and goes to it. The first thing missed in a model of any size. |
+| 7 | **Back and forward** | walking by links loses the place; two buttons and the usual keys bring it back. |
+| 8 | **Files changed outside are seen** | an editor or Claude Code changes a file beside the bench; the bench notices and reads again, instead of showing what was. Needed before B7, useful now. |
+| 9 | **A check that takes you there** | each line of a check names a thing; choosing the line selects it. |
+| 10 | **What I changed, marked** | a mark in the library and on the picture against anything my variant changed. A small forerunner of the comparison in B3. |
+| 11 | **Save the picture; show the file** | the view as SVG from the window (the command line can already); the file behind a thing shown in the folder. |
+| 12 | **Describe replaces** | setting a description replaces the old one; today it adds a second (a limit recorded under B2). |
+
 ## 13. Decisions
 
 Taken by the owner on 2026-12-06, in answer to the first draft of this design.
@@ -570,3 +597,21 @@ Nothing here is lost; each is in a repository that stays as it is.
 | Grids: ledger, comparison, roadmap, table | gulliver-explorer, `explorer-view` | when a view needs one |
 | Serving, sign-in, roles, single sign-on | gulliver-explorer, `explorer-server` | the later phase |
 | Git | nowhere | the later phase, or never |
+
+## 15. Backlog
+
+Asked for and not placed in a step. Each is kept here until the owner places it.
+
+### For the bench
+
+| asked | what | when it might come |
+|---|---|---|
+| 2026-12-10 | **A project made by prompting**: point the bench at a folder of things (documents, sheets, models) and say what is wanted; the agent proposes the project file and its library, and the person agrees. | after B7, as a function of the agent; `new-project` (B2a) is what it would call |
+
+### For Gulliver
+
+Gulliver is used unchanged and is not changed from here; these wait to be carried to its own repository.
+
+| asked | what |
+|---|---|
+| 2026-12-10 | **A library entry that names a repository**: in the library file, an entry gives a GitHub address and a version (a tag, a branch or a commit), like a line in a manifest. Gulliver fetches it into a local copy and reads from there, so PHASe at a stated version needs no hand-made checkout beside the project. Not to be done yet. |
