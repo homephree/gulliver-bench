@@ -355,3 +355,33 @@ fn render_writes_the_picture_that_view_answers_with() {
     let (ok, _, problem) = run(&[]);
     assert!(!ok && problem.contains("<TARGET>"), "{problem}");
 }
+
+#[test]
+fn with_no_project_named_the_program_still_looks_at_a_folder_and_says_what_needs_one() {
+    // Started where no folder above holds a project file, and with none named.
+    let nowhere = std::env::temp_dir();
+    let run = |words: &[&str]| {
+        let out = Command::new(PROGRAM)
+            .current_dir(&nowhere)
+            .args(words)
+            .output()
+            .unwrap();
+        let said = [out.stdout, out.stderr].concat();
+        (
+            out.status.success(),
+            String::from_utf8_lossy(&said).to_string(),
+        )
+    };
+    let folder = json!({ "folder": demo() }).to_string();
+    let (ok, survey) = run(&["call", "survey", &folder]);
+    assert!(ok, "{survey}");
+    let survey: Value = serde_json::from_str(&survey).unwrap();
+    assert!(survey["project"].as_str().unwrap().ends_with("bench.yaml"));
+    assert_eq!(survey["entries"][0]["entry"], "models/*.model.yaml");
+    // A command about the open project says there is none, and how to have one.
+    let (ok, refused) = run(&["call", "library"]);
+    assert!(!ok && refused.contains("no project is open"), "{refused}");
+    // A command that is about no project answers as ever.
+    let (ok, table) = run(&["call", "commands"]);
+    assert!(ok && table.contains("new-project"));
+}

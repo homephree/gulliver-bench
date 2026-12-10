@@ -410,6 +410,7 @@ Each step ends with something a person can use, and is not begun until the owner
 | **B0 Frame** | the workspace (`bench-core`, the program), the project file, Corner Clinic, the check script | the window opens Corner Clinic and lists its library by package | the two-places test; one command reached from window, `call` and `mcp` |
 | **B1 Look** | `bench-view` brought across; the catalogue's views, grouping by package, selecting, the properties pane with links | any schema or model looked at and walked through | a picture test for each view; the page holds no rules |
 | **B2 Change** | my changes, the default variant, new variant, the variant selector, Edit, the operations, undo, checks | a model and a schema changed without touching common | each operation gives the same file every time; common unchanged |
+| **B2a Use** | text and table views; a new project of a folder; find; back and forward; what a variant changed, marked; a check that goes to its thing; what the page remembers | the bench easy to find one's way in | a project made of a folder; a view kept from one target to the next |
 | **B3 Share and compare** | sharing as a fold, changing a shared variant, the comparison in its three forms | two people (two names on one machine) working on one variant | a fold that would overrule is caught; the difference on the picture |
 | **B4 Compact** | compacting to one file for each id and package, with the proof | a long variant made short | the two graphs are equal; a broken compaction writes nothing |
 | **B5 Adopt** | adopting a shared variant into common, under common's tests and the proof | common moved on by a variant | an unmet test stops it; a changed test is shown; the graphs are equal |
@@ -530,32 +531,53 @@ browser under `serve` and in the real window (WebKit), each on a copy of Corner 
 link, type over, unlink, remove, put back, the list, undo, a class, a property, a description, a refusal, a new variant. The
 new commands were called over MCP and from the command line. Nobody has yet looked at it by eye in the window.
 
-### Proposed before B3: B2a Use (asked 2026-12-10, not yet begun)
+### What B2a built (2026-12-10)
 
-The owner used B2 and asked for what makes the bench easier to use before it goes on to sharing. Nothing here is built.
-It would be version 0.4.0, and B3 would follow as 0.5.0.
+The owner used B2 and asked for what makes the bench easier to use before it goes on to sharing: five things of their
+own, and seven proposed with them, all agreed. Version 0.4.0.
 
-Asked for by the owner:
+- **Text and table** are two more views, of a schema and of a model, and a target opens as text. *Text*: every thing,
+  package by package, with what it says and what it links to. *Table*: a model's elements, a table for each class, a
+  column for each property and each link; a schema's properties, a table for each class. Both are made in Rust
+  (`views/text.rs`, `views/table.rs`) and both select. `views` says the **form** each view's answer takes (`picture`,
+  `grid`, `words`, `tables`), which is what the page acts on. This text is not yet §6.1's story by bands, which is B6.
+- **A new project** (§3): `survey` looks at a folder and answers the library entries that would select what it holds,
+  the ids they give, and the schemas its models want that are not there; `new-project` writes `bench.yaml`, and
+  `gulliver.yaml` where there is none, and opens the project; `open` opens another. The bench can run with **no project
+  open**: those three and `commands` answer, and every other command says that none is. If the new project cannot be
+  opened, what was written is taken away again.
+- **Find**: `find` answers every class and element whose name or id holds a text, across the library.
+- **What a variant changed is marked**: `contents` gives each thing a `mark`, `added` or `changed`, found by reading
+  the thing in common and in the variant (`marks.rs`). The list, the picture, the text and the table show it.
+- **A check that takes you there**: a failure lists the things its words name. Gulliver's check gives words and no
+  place, so the bench finds them by id in the words.
+- **The page remembers**, in the window's own storage, for a project and a person: what is folded, the widths of the
+  panes, the variant, the target, and the view. The view a person chose last is where the next target opens, where it
+  has that view; else the one they chose last for a target of its kind; else the text.
+- **Back and forward** along where the person has been; **models before schemas** in the list, every group folding;
+  **Save picture**; **Show file** (`reveal`).
+- **The guide** has one more topic, twelve in all: *Finding your way*.
 
-| | what | how |
-|---|---|---|
-| 1 | **New project** | a command, `new-project`, and a form on the opening page. *From a folder*: the bench reads the folder, lists the schemas and models it finds and the libraries they name, the person ticks what belongs, and the bench writes `bench.yaml`. *New*: a name, a folder, and the libraries to read from. This is the one time the bench writes outside the two places, and only a file that is not there yet. |
-| 2 | **The page remembers how I left it** | what is folded in the library, the widths of the panes, the last project, variant, package and view. Kept by the window on this machine, for each person and project, not in the project: it is not a change and nobody else should get it. |
-| 3 | **A text view and a table view; text is the default** | *Text*: the things of the package as an outline, each with its properties and its links, no picture; a link selects. *Table*: one table for each class, a row for each element, a column for each property. Both are views in the catalogue, made in Rust like the others, and both select. |
-| 4 | **The view stays when the package changes** | choosing another package or entry keeps the view I chose, where that view exists for it; otherwise the default, and my choice comes back when it can. |
-| 5 | **Models before schemas, and both fold** | the library lists models first; each group, and each package in it, folds, and the fold is remembered (2). |
+What was asked and is not as asked:
 
-Proposed with them, for the owner to take or leave:
+- **Describe replaces** was already so, as far as the bench can make it: the bench shows the description said last.
+  Gulliver still holds both. A real replace is in the backlog for Gulliver (§15).
+- **Files changed outside** were already seen, by the stamp the page asks for every few seconds. It was tested here
+  with a file added and corrected by hand, and written into the guide. A variant made outside the page (by an agent)
+  is not listed in the selector until the page next reads the library.
 
-| | what | why |
-|---|---|---|
-| 6 | **Find** | a box that finds anything in the library by name or id and goes to it. The first thing missed in a model of any size. |
-| 7 | **Back and forward** | walking by links loses the place; two buttons and the usual keys bring it back. |
-| 8 | **Files changed outside are seen** | an editor or Claude Code changes a file beside the bench; the bench notices and reads again, instead of showing what was. Needed before B7, useful now. |
-| 9 | **A check that takes you there** | each line of a check names a thing; choosing the line selects it. |
-| 10 | **What I changed, marked** | a mark in the library and on the picture against anything my variant changed. A small forerunner of the comparison in B3. |
-| 11 | **Save the picture; show the file** | the view as SVG from the window (the command line can already); the file behind a thing shown in the folder. |
-| 12 | **Describe replaces** | setting a description replaces the old one; today it adds a second (a limit recorded under B2). |
+Limits, known and left:
+
+- A mark says a thing is not as common has it, not what differs, and what a variant removed is not marked. Both wait
+  for the comparison (B3).
+- A new project of an empty folder has nothing in it, and the bench has no operation yet that begins a model or a
+  schema: a first file is written by hand or by an agent.
+- `survey` reads YAML and JSON, six folders deep, and passes over hidden folders, `target`, `node_modules`, and a
+  project's own `changes/` and `variants/`.
+- `survey`, `open` and `reveal` reach anywhere on the machine the bench runs on. That is right for a person at their
+  own computer, and is to be narrowed for the agent in B7.
+- The native dialogs (choosing a file or folder, where to save a picture) and `reveal` were not exercised by a test:
+  each opens a window of the computer's own.
 
 ## 13. Decisions
 
@@ -615,3 +637,5 @@ Gulliver is used unchanged and is not changed from here; these wait to be carrie
 | asked | what |
 |---|---|
 | 2026-12-10 | **A library entry that names a repository**: in the library file, an entry gives a GitHub address and a version (a tag, a branch or a commit), like a line in a manifest. Gulliver fetches it into a local copy and reads from there, so PHASe at a stated version needs no hand-made checkout beside the project. Not to be done yet. |
+| 2026-12-10 | **Replacing a class's description**: a later part's description of a class takes the place of an earlier one, or a part can take one away. Today Gulliver keeps every one, and the bench shows the last. |
+| 2026-12-10 | **A check that says where**: a diagnostic that names the thing it is about, as data. Today it is in the words only, and the bench reads the id out of them. |

@@ -11,7 +11,7 @@ Gulliver itself is a sibling checkout at `../gulliver` and is used unchanged.
 
 ## Where the build stands (2026-12-10)
 
-**B0, the frame, B1, looking, and B2, changing, are built** (DESIGN.md §12, "What B0 built", "What B1 built" and "What B2 built"). B3 to B8 are not begun.
+**B0, the frame, B1, looking, B2, changing, and B2a, using it, are built** (DESIGN.md §12, "What B0 built" to "What B2a built"). B3 to B8 are not begun.
 
 - `crates/bench-view`: view data to ELK to SVG. Knows no Gulliver.
 - `crates/bench-core`: the project file, Gulliver linked in (`kernel.rs` only), the library by package, the views
@@ -21,6 +21,11 @@ Gulliver itself is a sibling checkout at `../gulliver` and is used unchanged.
   Gulliver YAML; first line `# who, when: what`, then `# broke:` lines for what the check newly found), `check.rs`,
   `offers.rs` (what the page's forms may offer). `Desk` in `commands.rs` keeps one kernel per person and variant.
   A change made looking at common goes into `draft`. The bench writes only under `changes/<person>/`.
+- Using it (B2a) in `bench-core`: `views/text.rs` and `views/table.rs` (a target opens as text; `views` gives each view's
+  `form`), `find.rs`, `marks.rs` (what a variant added or changed, by reading a thing in common and in the variant),
+  `setup.rs` (`survey` and `new-project`). `Bench::empty()` is a bench with no project open; `Command::needs_project`
+  says which commands then answer. In the page: `Start.tsx`, `Find.tsx`, `Words.tsx`, and `remembered.ts`, which keeps
+  how a person left the page in the window's own storage, never in the project.
 - `crates/gulliver-bench`: the one program: the window, `call`, `render`, `mcp` (`mcp.rs`), `serve` (`serve.rs`).
 - `web/`: the page. It draws what commands answer; which views and controls there are comes from `views`.
 - `examples/corner-clinic`: the demo and test project, with a legend for its map.
@@ -134,7 +139,7 @@ These come from the owner and hold until they say otherwise.
 - **Start clean.** Code comes from `../gulliver-expert` and `../gulliver-explorer` only at the step that needs it, as DESIGN.md
   §11 says. Do not change those two repositories.
 - **The bench writes in two places only**: `changes/<person>/`, and `variants/` on share or compact. Common's own files only on
-  Adopt. What everyone works from is called **common**, never main.
+  Adopt. `new-project` is the one other time: it writes `bench.yaml` and `gulliver.yaml`, only where they are not there. What everyone works from is called **common**, never main.
 - **No git functions in the program** in this phase.
 - **Nothing licensed goes in this repository.** Do not use the example schema in PHASe. Do not write into `../phase`. Corner
   Clinic, the demo and test project, is a small model in all of PHASe's core.

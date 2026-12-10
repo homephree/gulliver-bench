@@ -126,7 +126,10 @@ fn entries(folder: &Path) -> Vec<Entry> {
             .files;
         *files += 1;
     }
-    found.into_values().collect()
+    // Schemas are read before the models written against them.
+    let mut entries: Vec<Entry> = found.into_values().collect();
+    entries.sort_by_key(|entry| entry.kind != Kind::Schema);
+    entries
 }
 
 /// Looks at a folder: whether it is a project already, and what schemas and models it holds.

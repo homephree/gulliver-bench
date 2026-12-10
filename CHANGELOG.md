@@ -3,6 +3,26 @@
 The bench is versioned by [Semantic Versioning](https://semver.org). What counts as its public face, and when each
 number moves, is in CLAUDE.md under "Versions". Newest first.
 
+## 0.4.0 (2026-12-10)
+
+B2a, using it: what the owner asked for after working with B2.
+
+- Added: the views `text` and `table`, of a schema and of a model. A target now opens as text.
+- Added: the commands `find`, `survey`, `new-project`, `open` and `reveal`. The program starts with no project open
+  when none is named, and `survey`, `new-project`, `open` and `commands` answer then.
+- Added: `contents` marks each thing a variant added or changed; a failure of the check lists the things its words
+  name; `project` gives the project file in full.
+- Added, in the page: a start page that opens a project or makes one of a folder; Find; back and forward; marks in the
+  list, the picture, the text and the table; a check line that goes to its thing; Save picture; Show file; panes that
+  can be made wider. The page keeps what is folded, the widths, the variant, the target and the view.
+- Changed, and breaking: `view` with no `view` named answers the text, not a picture (`kind` is `words`). `render`
+  with no view named still draws a picture.
+- Changed, and breaking: in what `views` answers, a view's `grid: true|false` is now `form`: `picture`, `grid`, `words`
+  or `tables`.
+- Changed: the library lists models before schemas.
+- Changed: `new-project` writes `bench.yaml`, and `gulliver.yaml` where a folder has none. It is the one time the bench
+  writes outside `changes/` and `variants/`, and it changes no file that is there.
+
 ## 0.3.0 (2026-12-10)
 
 B2, changing.
