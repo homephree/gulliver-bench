@@ -3,7 +3,22 @@
 // answer to `compare`; the picture's marks come with the picture.
 
 import { useEffect, useState } from "react";
-import { call, type Compared, type Failure, type ThingCompared } from "./bench";
+import { call, type Compared, type Detail, type Failure, type ThingCompared } from "./bench";
+
+// Each way in which a thing differs: what it said before, struck out, and what it says now.
+export function Details({ details }: { details: Detail[] }) {
+  return (
+    <>
+      {details.map((detail) => (
+        <div key={`${detail.what} ${detail.name}`} className="detail small">
+          <span className="soft">{detail.name}</span>{" "}
+          {detail.before.length > 0 && <del>{detail.before.join(", ")}</del>}{" "}
+          {detail.after.length > 0 && <ins>{detail.after.join(", ")}</ins>}
+        </div>
+      ))}
+    </>
+  );
+}
 
 function Thing({ thing, onGo }: { thing: ThingCompared; onGo: () => void }) {
   return (
@@ -13,13 +28,7 @@ function Thing({ thing, onGo }: { thing: ThingCompared; onGo: () => void }) {
         {thing.name || thing.id}
       </a>
       {thing.class && <span className="soft small"> {thing.class}</span>}
-      {thing.details.map((detail) => (
-        <div key={`${detail.what} ${detail.name}`} className="detail small">
-          <span className="soft">{detail.name}</span>{" "}
-          {detail.before.length > 0 && <del>{detail.before.join(", ")}</del>}{" "}
-          {detail.after.length > 0 && <ins>{detail.after.join(", ")}</ins>}
-        </div>
-      ))}
+      <Details details={thing.details} />
     </li>
   );
 }

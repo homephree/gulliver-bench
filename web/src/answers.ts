@@ -118,6 +118,28 @@ export type CatalogueView = {
 };
 
 /**
+ * One cell of a grid.
+ */
+export type Cell = {
+  /**
+   * What the cell says. Empty where there is nothing to say.
+   */
+  says: string;
+  /**
+   * What became of what it says, from the version the grid is set beside. A cell stands for
+   * no one thing, so this is found by setting the two grids side by side: `added` where only
+   * this version says anything, `removed` where only the other does, `changed` where they
+   * say different things.
+   */
+  change: Change | null;
+  /**
+   * What it said in the version the grid is set beside, for a cell that changed or was
+   * removed, when the comparison is shown in full.
+   */
+  was: string | null;
+};
+
+/**
  * What became of a thing or a link from one version to another. It is the one word for it,
  * in what is drawn and in what a command answers.
  */
@@ -506,14 +528,13 @@ export type Grid = {
   /**
    * A row of cells for each of `rows`, with a cell for each of `columns`.
    */
-  cells: Array<Array<string>>;
+  cells: Array<Array<Cell>>;
   /**
    * What a cell says, as a sentence.
    */
   what: string;
   /**
-   * Which version this is of, and what it is set beside. The cells of a grid are not marked:
-   * what differs is listed here, and its marking says `listed`.
+   * Which version this is of, and what it is set beside.
    */
   versions: Versions;
 };
@@ -654,7 +675,7 @@ export type Made = {
 /**
  * How much of the difference between two versions a view shows.
  */
-export type Marking = "listed" | "signs" | "full";
+export type Marking = "signs" | "full";
 
 /**
  * A thing that a failure's words name.
@@ -1453,12 +1474,37 @@ export type ThingDetails = {
    * The name of the view that shows it with what is around it.
    */
   around: string;
+  /**
+   * Which version this is of, and what became of the thing since the version it is set
+   * beside.
+   */
+  versions: ThingVersions;
 };
 
 /**
  * Whether a thing is a class of a schema or an element of a model.
  */
 export type ThingKind = "class" | "element";
+
+/**
+ * Which version a thing was read in, and what became of it since another.
+ */
+export type ThingVersions = {
+  /**
+   * The version that was read: `common`, or a variant's name.
+   */
+  variant: string;
+  /**
+   * The version it is set beside. Only a thing read in common, with nothing asked for, is
+   * set beside nothing.
+   */
+  against: string | null;
+  /**
+   * What became of the thing from that version to the one read, with each way in which it
+   * differs: what `compare` says of it. Nothing for a thing that is the same in both.
+   */
+  change: ThingCompared | null;
+};
 
 /**
  * What `guide` answers for one topic: the topic with its text.

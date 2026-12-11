@@ -23,7 +23,11 @@ Links are marked the same way. The key beside the picture says what the colours 
 
 In the **text**, a thing says *added*, *changed* or *removed* beside its name. One that changed shows the lines that
 are new in green and, struck through in red, the lines that are gone. In the **table**, a row says the same, and a
-cell that changed shows what it was, struck through, before what it is. The matrix is not marked.
+cell that changed shows what it was, struck through, before what it is. In the **matrix**, a cell that differs is
+coloured the same way and shows what it said before; a cell stands for links between two classes, so it changes
+when any of them does.
+
+The **properties pane** says what became of the thing that is selected, under its name, with what changed in it.
 
 ## Only what changed
 
@@ -61,6 +65,12 @@ gulliver-bench render model:@corner-clinic flow '{"variant": "longer-hours", "ag
 Every answer of `view` says which versions it is of, in `versions`: the `variant` it shows, and `against`, the
 version it is set beside, with the same list of `changes` that `compare` gives for the target. Its `marking` says
 how much of that the view itself shows: `full`, with what was removed drawn or listed in and what a changed thing
-was; `signs`, only that a thing was added or changed, which is how a variant looks when nothing is asked; `listed`,
-nothing, as in the matrix. Each thing in a text or a table says what became of it in `change`: `added`, `changed` or
+was; `signs`, only that a thing was added or changed, which is how a variant looks when nothing is asked. Each thing
+in a text or a table, and each cell of the matrix, says what became of it in `change`: `added`, `changed` or
 `removed`. So anything that calls the bench can know what a picture marks without reading the picture.
+
+`thing` takes `against` too, and says in `versions` what became of the one thing it describes:
+
+```
+gulliver-bench call thing '{"target": "model:@corner-clinic", "variant": "longer-hours", "id": "svc-day-surgery"}'
+```

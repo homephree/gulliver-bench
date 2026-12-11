@@ -49,6 +49,7 @@ impl Model<'_> {
         let ask = thing::Ask {
             target: self.target.clone(),
             variant: Variant::Common,
+            against: None,
             id: said.to_string(),
         };
         let details = thing::thing(self.project, self.kernel, &ask)?;
@@ -167,6 +168,7 @@ impl Model<'_> {
         let ask = thing::Ask {
             target: self.target.clone(),
             variant: Variant::Common,
+            against: None,
             id: id.to_string(),
         };
         let stood = thing::thing(self.project, &mut before, &ask)?;

@@ -14,9 +14,6 @@ use ts_rs::TS;
 #[serde(rename_all = "lowercase")]
 #[ts(export_to = "answers.ts", rename_all = "lowercase")]
 pub enum Marking {
-    /// Nothing in the view itself: what differs is only listed beside it. The matrix is so, for
-    /// its cells count links and stand for no one thing.
-    Listed,
     /// A sign on each thing that was added or changed, and no more: how a variant is shown when
     /// no comparison was asked for. Nothing that was removed is listed or drawn in.
     Signs,
@@ -64,16 +61,6 @@ impl Versions {
             variant: ask.variant.clone(),
             against: beside.map(against),
         }
-    }
-}
-
-impl Versions {
-    /// Says that the view marks nothing itself, and what differs is only listed.
-    pub fn only_listed(mut self) -> Versions {
-        if let Some(against) = &mut self.against {
-            against.marking = Marking::Listed;
-        }
-        self
     }
 }
 

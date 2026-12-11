@@ -292,8 +292,8 @@ impl Command {
                  colours mean, or, for the matrix, as a grid."
             }
             Command::Thing => {
-                "One class or element: what it is, its properties with the file that says each, and \
-                 its links out and in."
+                "One class or element: what it is, its properties with the file that says each, its \
+                 links out and in, and what became of it since another version."
             }
             Command::Find => {
                 "Finds classes and elements anywhere on the library by part of a name or an id."
@@ -452,8 +452,17 @@ impl Command {
             }
             Command::Thing => {
                 let ask: thing::Ask = self.read(arguments)?;
-                let (project, kernel) = opened(held)?.reading(person, &ask.variant)?;
-                json(thing::thing(project, kernel, &ask))
+                let desk = opened(held)?;
+                let (project, kernel) = desk.reading(person, &ask.variant)?;
+                let details = thing::thing(project, kernel, &ask)?;
+                json(match ask.set_beside() {
+                    Some(against) => {
+                        let versions = (&against, &ask.variant);
+                        let comparison = desk.compared(person, versions, &ask.target)?;
+                        Ok(details.compared(against, &comparison))
+                    }
+                    None => Ok(details),
+                })
             }
             Command::Find => {
                 let ask: find::Ask = self.read(arguments)?;

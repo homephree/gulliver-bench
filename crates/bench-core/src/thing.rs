@@ -2,10 +2,11 @@
 //! file that says each, and its links out and in, each of them another thing to select.
 //!
 //! The page asks this for whatever is selected and draws the answer as it comes: a class and an
-//! element answer in the same shape. Where a thing is said is always `common` at this step; a
-//! variant and a person's own changes come with B2.
+//! element answer in the same shape. It is read in one version, and says what became of the
+//! thing since another.
 
 use crate::Error;
+use crate::compare::{Comparison, ThingCompared};
 use crate::kernel::{Kernel, short};
 use crate::library::{Kind, Parts, Target};
 use crate::project::Project;
@@ -28,8 +29,40 @@ pub struct Ask {
     /// said.
     #[serde(default)]
     pub variant: Variant,
+    /// The version to say what became of it since: `common`, or a variant's name. Common if not
+    /// said, for a thing read in a variant.
+    #[serde(default)]
+    pub against: Option<Variant>,
     /// The thing: its id in full, the last part of its id, or its name. `contents` lists them.
     pub id: String,
+}
+
+impl Ask {
+    /// Returns the version the thing is set beside: the one asked for, or common for a thing
+    /// read in a variant. `None` for a thing read in common with nothing asked for.
+    pub fn set_beside(&self) -> Option<Variant> {
+        match (&self.against, &self.variant) {
+            (Some(against), _) => Some(against.clone()),
+            (None, Variant::Named(_)) => Some(Variant::Common),
+            (None, Variant::Common) => None,
+        }
+    }
+}
+
+/// Which version a thing was read in, and what became of it since another.
+#[derive(Debug, Clone, Default, Serialize, TS)]
+#[ts(export_to = "answers.ts")]
+pub struct ThingVersions {
+    /// The version that was read: `common`, or a variant's name.
+    #[ts(as = "String")]
+    pub variant: Variant,
+    /// The version it is set beside. Only a thing read in common, with nothing asked for, is
+    /// set beside nothing.
+    #[ts(as = "Option<String>")]
+    pub against: Option<Variant>,
+    /// What became of the thing from that version to the one read, with each way in which it
+    /// differs: what `compare` says of it. Nothing for a thing that is the same in both.
+    pub change: Option<ThingCompared>,
 }
 
 /// The property that says what class an element is of.
@@ -74,6 +107,19 @@ pub struct ThingDetails {
     pub into: Vec<Linked>,
     /// The name of the view that shows it with what is around it.
     pub around: &'static str,
+    /// Which version this is of, and what became of the thing since the version it is set
+    /// beside.
+    pub versions: ThingVersions,
+}
+
+impl ThingDetails {
+    /// Says what became of the thing since the version `against`: `comparison` is of its
+    /// target, from that version to the one the thing was read in.
+    pub fn compared(mut self, against: Variant, comparison: &Comparison) -> ThingDetails {
+        self.versions.change = comparison.of(&self.id).cloned();
+        self.versions.against = Some(against);
+        self
+    }
 }
 
 /// Whether a thing is a class of a schema or an element of a model.
@@ -650,5 +696,9 @@ pub fn thing(project: &Project, kernel: &mut Kernel, ask: &Ask) -> Result<ThingD
         out: told.out,
         into: told.into,
         around: views::around_a(target.kind).name,
+        versions: ThingVersions {
+            variant: ask.variant.clone(),
+            ..ThingVersions::default()
+        },
     })
 }

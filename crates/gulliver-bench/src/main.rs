@@ -170,12 +170,16 @@ fn around() -> Option<PathBuf> {
         .find(|file| file.is_file())
 }
 
-/// Runs one command and prints its answer as JSON: `call NAME [ARGUMENTS]`.
+/// Runs one command and prints its answer as JSON: `call NAME [ARGUMENTS]`. A call the bench
+/// refuses is JSON too, on standard error: its kind, and why.
 fn call(common: &Common, command: Command, arguments: Option<Value>) -> Outcome {
     let bench = common.bench(None)?;
     let arguments = arguments.unwrap_or(Value::Null);
-    let answer = bench.call(&common.person()?, command, &arguments)?;
-    println!("{answer:#}");
+    match bench.call(&common.person()?, command, &arguments) {
+        Ok(answer) => println!("{answer:#}"),
+        // A refusal is JSON as an answer is, with its kind: what `serve` sends.
+        Err(problem) => return Err(format!("{:#}", serde_json::json!(problem.refused())).into()),
+    }
     Ok(())
 }
 

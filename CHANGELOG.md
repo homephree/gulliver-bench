@@ -3,6 +3,19 @@
 The bench is versioned by [Semantic Versioning](https://semver.org). What counts as its public face, and when each
 number moves, is in CLAUDE.md under "Versions". Newest first.
 
+## 0.7.0 (2026-12-11)
+
+The last three places that did not say what became of a thing, or what kind of refusal it was.
+
+- Changed: a cell of the matrix is `{says, change, was}`, where it was a bare text. `change` says what became of
+  it, set beside the same cell of the other version; `was` is what it said there, when the comparison is in
+  full. In full, rows and columns only the other version has are listed in. `marking` is `signs` or `full` as in
+  every other view; `listed`, which only the matrix said, is gone.
+- Added: `thing` takes `against`, and says in `versions` which version it read, which it is set beside, and what
+  became of the thing with each way it differs, as `compare` lists it. The properties pane shows it.
+- Changed: `call` writes a refusal on standard error as JSON, `{"kind": "...", "error": "..."}`, where it wrote
+  the sentence alone. `mcp` gives the same as the tool result's structured content, with the sentence as its text.
+
 ## 0.6.0 (2026-12-11)
 
 One word for what became of a thing, and one place that works it out.
@@ -10,7 +23,8 @@ One word for what became of a thing, and one place that works it out.
 - Changed: every answer of `view` says which versions it is of, in `versions`: the `variant` it shows and what it
   is set `against`, with how much of the difference it shows (`marking`: `signs` or `full`) and the `changes`
   themselves, the same list `compare` gives for the target. A picture and the matrix say it too, so what a picture
-  marks can be read as data. The matrix marks nothing in its cells, and says so: its `marking` is `listed`. `against` at the top of the text and the tables, a bare name, is gone.
+  marks can be read as data. The matrix marks nothing in its cells, and says so: its `marking` is `listed`
+  (until 0.7.0). `against` at the top of the text and the tables, a bare name, is gone.
 - Changed: a variant looked at with no comparison asked for is set beside common for its signs, and the bench draws
   them: the heavier edge on what the variant added or changed is in the SVG, and so in `render`, where before the
   page painted it on.

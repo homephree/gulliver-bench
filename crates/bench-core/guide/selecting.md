@@ -18,6 +18,8 @@ In the picture the thing and its links are lit, and what it is not linked to is 
   the file. Hold the pointer over it for the whole path.
 - **Links out** and **Links in**: what it points at, and what points at it. Each is a link; click it to select that
   thing instead.
+- In a variant, **what became of it**: *added* or *changed* since common, or since the version **Compare with…**
+  names, and for one that changed, what it said before and what it says now.
 
 A **class** shows every property it has, its own and those it has because it is a kind of something else, with the
 class each comes from. Its links out are what it extends and refers to; its links in are what extends it and refers to

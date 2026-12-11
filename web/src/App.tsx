@@ -387,7 +387,8 @@ function Workspace({ project, onStart }: { project: ProjectSummary; onStart: () 
       return;
     }
     let stale = false;
-    call<ThingDetails>("thing", { target: look.target, variant, id: chosen }).then(
+    const beside = against ? { against } : {};
+    call<ThingDetails>("thing", { target: look.target, variant, id: chosen, ...beside }).then(
       (thing) => {
         if (!stale) setSelected({ thing, problem: "" });
       },
@@ -398,7 +399,7 @@ function Workspace({ project, onStart }: { project: ProjectSummary; onStart: () 
     return () => {
       stale = true;
     };
-  }, [look?.target, chosen, turn, variant]);
+  }, [look?.target, chosen, turn, variant, against]);
 
   // With Edit on, the bench says what can be added and what the selected thing may be given.
   useEffect(() => {

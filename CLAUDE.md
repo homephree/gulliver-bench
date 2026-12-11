@@ -36,10 +36,14 @@ Gulliver itself is a sibling checkout at `../gulliver` and is used unchanged.
   `compare/words.rs` (the text and the tables), `library::Contents::compared` (the list's signs), and `compare`
   itself (`compare/mod.rs`, with the checks). In `views/`: `beside.rs` reads the other version before the kernel
   moves on (`Desk` holds one kernel at a time), and `versions.rs` has what every `view` answer states: the variant
-  it is of, what it is set against, and how much of the difference it shows (`Marking`: `full`, `signs`, `listed`).
-  A new view marks nothing by itself: give it a function in one of those two files and a `Marking`.
+  it is of, what it is set against, and how much of the difference it shows (`Marking`: `full`, `signs`).
+  A new view marks nothing by itself: give it a function in one of those two files and a `Marking`. The matrix
+  is the one view not marked from the `Comparison`: a cell stands for no one thing, so `Grid::set_beside`
+  (`views/matrix.rs`) sets it beside the same cell of the other version's grid. `thing` says the same of the one
+  thing it describes (`ThingDetails::compared`).
 - A refusal has a kind (`error.rs`: `ErrorKind`, `Refused`), which `serve` and the window send beside the
-  sentence. The page goes by the kind and never by the words.
+  sentence, `call` writes as JSON on standard error, and `mcp` gives as a tool result's structured content. The
+  page goes by the kind and never by the words.
 - `crates/gulliver-bench`: the one program: the window, `call`, `render`, `mcp` (`mcp.rs`), `serve` (`serve.rs`).
 - `web/`: the page. It draws what commands answer; which views and controls there are comes from `views`.
 - `examples/corner-clinic`: the demo and test project, with a legend for its map.

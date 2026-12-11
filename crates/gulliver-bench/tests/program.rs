@@ -215,6 +215,26 @@ fn one_command_answers_the_same_from_call_from_mcp_and_from_the_page() {
     assert!(page.contains("<title>Gulliver Bench</title>"), "{page}");
 }
 
+#[test]
+fn a_refusal_says_its_kind_to_call_and_to_an_agent() {
+    let nobody = json!({ "target": "model:@corner-clinic", "id": "nobody" });
+    let (ok, _, problem) = call(&["thing", &nobody.to_string()]);
+    let called: Value = serde_json::from_str(&problem).expect(&problem);
+    assert!(!ok);
+    assert_eq!(called["kind"], "not-found");
+
+    // An agent reads the sentence, and is given the same refusal as data.
+    let mut agent = Agent::start();
+    let answer = agent.ask(
+        "tools/call",
+        json!({ "name": "thing", "arguments": nobody }),
+    );
+    let result = &answer["result"];
+    assert_eq!(result["isError"], true);
+    assert_eq!(result["content"][0]["text"], called["error"]);
+    assert_eq!(result["structuredContent"], called);
+}
+
 /// Runs the program with these words, and returns whether it succeeded and what it wrote to
 /// standard error.
 fn program(words: &[&str]) -> (bool, String) {
@@ -225,11 +245,15 @@ fn program(words: &[&str]) -> (bool, String) {
 
 #[test]
 fn a_wrong_call_fails_and_says_how() {
+    // A call the bench refuses is JSON, as an answer is: its kind, and why in a sentence.
     let (ok, out, problem) = call(&["contents"]);
+    assert!(!ok && out.is_empty(), "{out}");
+    let refused: Value = serde_json::from_str(&problem).expect(&problem);
+    assert_eq!(refused["kind"], "invalid");
+    let why = refused["error"].as_str().unwrap();
     assert!(
-        !ok && out.is_empty()
-            && problem.starts_with("contents cannot be called that way: missing field `target`."),
-        "{problem}"
+        why.starts_with("contents cannot be called that way: missing field `target`."),
+        "{why}"
     );
     let (ok, out, problem) = call(&["nonsense"]);
     assert!(

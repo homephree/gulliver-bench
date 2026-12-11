@@ -133,6 +133,7 @@ fn described(
     let ask = thing::Ask {
         target: target.clone(),
         variant: Variant::Common,
+        against: None,
         id: id.to_string(),
     };
     thing::thing(project, kernel, &ask)

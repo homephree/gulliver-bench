@@ -10,7 +10,9 @@ import {
   type Source,
   type Thing,
   type ThingDetails,
+  type ThingVersions,
 } from "./bench";
+import { Details } from "./Compare";
 import { AddToModel, AddToSchema, EditClass, EditElement, Take, Value, type Change } from "./Edit";
 
 // Where something is said, under what is said: whose it is, and the file. The whole path is a hover
@@ -35,6 +37,19 @@ function Where({ said }: { said: Source }) {
       >
         Show file
       </a>
+    </div>
+  );
+}
+
+// What became of the selected thing since the version it is set beside, as `thing` says it.
+function Since({ versions }: { versions: ThingVersions }) {
+  const became = versions.change;
+  if (!became) return null;
+  return (
+    <div id="since" className={became.change}>
+      <span className={`became ${became.change}`}>{became.change}</span>{" "}
+      <span className="soft small">since {versions.against}</span>
+      <Details details={became.details} />
     </div>
   );
 }
@@ -153,6 +168,7 @@ export function Properties({
       {selected && (
         <>
           <h1>{selected.name}</h1>
+          <Since versions={selected.versions} />
           <p className="what">
             {/* An element says its class, a click away where its schema is on the library; a class has none to say. */}
             {!selected.class ? (

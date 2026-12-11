@@ -58,7 +58,7 @@ mod whole;
 pub use beside::Beside;
 pub use catalogue::{Catalogue, CatalogueView, Form, catalogue};
 pub use controls::{CatalogueControl, Choice, Control, Start};
-pub use matrix::Grid;
+pub use matrix::{Cell, Grid};
 pub use table::{TableOf, TableRow, Tables};
 pub use text::{Text, TextLine, TextLink, TextPackage, TextThing};
 pub use versions::{Against, Marking, Versions};
@@ -466,11 +466,14 @@ pub fn view(
         Some(beside) => beside.comparison(&Said::of(kernel, target)?),
         None => Comparison::default(),
     };
-    let mut versions = Versions::of(ask, beside.as_ref(), &comparison);
+    let versions = Versions::of(ask, beside.as_ref(), &comparison);
     let shown = match ask.view()?.show {
         Show::Grid(grid) => {
-            versions = versions.only_listed();
-            Shown::Grid(grid(kernel, target)?)
+            let mut grid = grid(kernel, target)?;
+            if let Some(beside) = &beside {
+                grid.set_beside(beside.grid(), beside.marking);
+            }
+            Shown::Grid(grid)
         }
         Show::Picture(_) => {
             let mut scene = Scene::of(project, kernel, ask)?;
@@ -512,7 +515,7 @@ fn worded(
             compare::words::mark_text(&mut text, before, comparison);
         }
         Some(Marking::Signs) => compare::words::sign_text(&mut text, comparison),
-        Some(Marking::Listed) | None => {}
+        None => {}
     }
     text
 }
@@ -533,7 +536,7 @@ fn tabled(
             compare::words::mark_tables(&mut shown, before, comparison);
         }
         Some(Marking::Signs) => compare::words::sign_tables(&mut shown, comparison),
-        Some(Marking::Listed) | None => {}
+        None => {}
     }
     shown
 }

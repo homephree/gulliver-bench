@@ -3,8 +3,8 @@
 // matrix arrives as a grid of words, and the text and the table as words too (Words.tsx).
 
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
-import { savePicture, type Grid, type Shown } from "./bench";
-import { Tables, Words } from "./Words";
+import { savePicture, type Cell, type Grid, type Shown } from "./bench";
+import { Sign, Tables, Words } from "./Words";
 
 // How much more a pinch scales the picture than the fingers move: 1 is as far as they move. And the
 // most one turn of a mouse wheel may count for, so that a notch is a step and not a leap.
@@ -14,7 +14,20 @@ const PINCH = 1.5,
 type Gesture = Event & { scale: number; clientX: number; clientY: number };
 const GESTURES = ["gesturestart", "gesturechange", "gestureend"];
 
+// One cell of the matrix, with what became of it as the answer says: a sign where the difference
+// is shown by signs, and where it is shown in full what the cell said before, struck out.
+function GridCell({ cell, signed }: { cell: Cell; signed: boolean }) {
+  const has = cell.says || cell.was ? "has" : "";
+  return (
+    <td className={`${has} ${cell.change ?? ""}`}>
+      {cell.was && <del>{cell.was}</del>} {cell.says}
+      {signed && <Sign mark={cell.change} />}
+    </td>
+  );
+}
+
 function Matrix({ grid }: { grid: Grid }) {
+  const signed = grid.versions.against?.marking === "signs";
   if (!grid.rows.length) return <p className="soft">Nothing here links to anything.</p>;
   return (
     <>
@@ -32,10 +45,8 @@ function Matrix({ grid }: { grid: Grid }) {
           {grid.rows.map((r, i) => (
             <tr key={r}>
               <th>{r}</th>
-              {grid.cells[i].map((c, j) => (
-                <td key={j} className={c ? "has" : ""}>
-                  {c}
-                </td>
+              {grid.cells[i].map((cell, j) => (
+                <GridCell key={j} cell={cell} signed={signed} />
               ))}
             </tr>
           ))}

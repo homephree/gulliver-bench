@@ -94,7 +94,9 @@ a person, and its wording may change.
 | 409 | `project` | the project's own files stop the call: Gulliver cannot read the library, or a map has no legend |
 | 500 | `internal` | the bench itself failed |
 
-`call` and `mcp` say the sentence alone.
+`call` writes the same JSON on standard error, and ends with a status that is not zero. To an agent, the sentence
+is the text of the tool's result and the same JSON its structured content. Anything wrong with how the program
+itself was started is said in a sentence.
 
 ## An agent
 

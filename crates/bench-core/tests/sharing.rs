@@ -480,9 +480,111 @@ fn the_difference_is_marked_on_the_picture() {
     assert!(!key(&plain).contains(&"removed".to_string()));
     assert!(!plain["svg"].as_str().unwrap().contains("removed"));
 
-    // Words are not marked: asked for with `against`, they are the words.
+    // With no view named, the answer is the text.
     let ask = json!({ "target": MODEL, "variant": "longer-hours", "against": "common" });
     assert_eq!(call(&bench, ANN, Command::View, ask)["kind"], "words");
+}
+
+/// Lists the cells of a grid that say what became of them, each with its row's name.
+fn differing_cells(grid: &Value) -> Vec<(&str, &Value)> {
+    let rows = grid["rows"].as_array().unwrap().iter();
+    let cells = rows.zip(grid["cells"].as_array().unwrap());
+    cells
+        .flat_map(|(row, cells)| {
+            let cells = cells.as_array().unwrap().iter();
+            cells.map(move |cell| (row.as_str().unwrap(), cell))
+        })
+        .filter(|(_, cell)| !cell["change"].is_null())
+        .collect()
+}
+
+#[test]
+fn a_cell_of_the_matrix_says_what_became_of_it() {
+    // Ann's variant removes the practice nurses, so fewer things link to Staff.
+    let (bench, _) = shared_by_ann("compare-cells");
+    let matrix = |variant: &str, against: Option<&str>| {
+        let ask = json!({ "target": MODEL, "variant": variant, "view": "matrix",
+                          "against": against });
+        call(&bench, ANN, Command::View, ask)
+    };
+
+    // Common alone is set beside nothing, and no cell says anything became of it.
+    assert!(differing_cells(&matrix("common", None)).is_empty());
+
+    // By signs: a cell that changed says so, and says nothing of what it was.
+    let signed = matrix("longer-hours", None);
+    assert_eq!(signed["versions"]["against"]["marking"], "signs");
+    let cells = differing_cells(&signed);
+    assert!(!cells.is_empty(), "{signed}");
+    for (row, cell) in &cells {
+        assert!(
+            cell["was"].is_null() && cell["change"] != "removed",
+            "{row}: {cell}"
+        );
+    }
+
+    // In full: a cell that changed says what it was, and one that is gone is listed in, empty.
+    let full = matrix("longer-hours", Some("common"));
+    assert_eq!(full["versions"]["against"]["marking"], "full");
+    let cells = differing_cells(&full);
+    assert!(cells.len() >= differing_cells(&signed).len());
+    for (row, cell) in &cells {
+        let (says, was) = (cell["says"].as_str().unwrap(), cell["was"].as_str());
+        match cell["change"].as_str().unwrap() {
+            "added" => assert!(was.is_none() && !says.is_empty(), "{row}: {cell}"),
+            "removed" => assert!(says.is_empty() && was.is_some(), "{row}: {cell}"),
+            _ => assert!(was.is_some_and(|was| was != says), "{row}: {cell}"),
+        }
+    }
+
+    // Seen from common, the same cells differ the other way about.
+    let back = matrix("common", Some("longer-hours"));
+    assert_eq!(differing_cells(&back).len(), cells.len());
+}
+
+#[test]
+fn a_thing_says_what_became_of_it() {
+    let (bench, _) = shared_by_ann("compare-thing");
+    let thing = |variant: &str, against: Option<&str>, id: &str| {
+        let ask = json!({ "target": MODEL, "variant": variant, "against": against, "id": id });
+        call(&bench, ANN, Command::Thing, ask)["versions"].clone()
+    };
+    let compared = call(
+        &bench,
+        ANN,
+        Command::Compare,
+        json!({ "to": "longer-hours", "target": MODEL }),
+    );
+    let listed = entry(&compared["targets"][0]["things"], "id", "#svc-day-surgery");
+
+    // In a variant, a thing is set beside common, and says what `compare` says of it.
+    let surgery = thing("longer-hours", None, "svc-day-surgery");
+    assert_eq!(
+        (&surgery["variant"], &surgery["against"]),
+        (&json!("longer-hours"), &json!("common"))
+    );
+    assert_eq!(&surgery["change"], listed);
+    assert_eq!(surgery["change"]["details"][0]["name"], "description");
+
+    // One the variant left alone is set beside common all the same, and nothing became of it.
+    let gps = thing("longer-hours", None, "staff-gps");
+    assert_eq!(
+        (&gps["against"], &gps["change"]),
+        (&json!("common"), &Value::Null)
+    );
+
+    // In common it is set beside nothing, unless a version is asked for: then what the variant
+    // removed is, from there to here, added.
+    let alone = thing("common", None, "staff-nurses");
+    assert_eq!(
+        (&alone["against"], &alone["change"]),
+        (&Value::Null, &Value::Null)
+    );
+    let nurses = thing("common", Some("longer-hours"), "staff-nurses");
+    assert_eq!(
+        (&nurses["against"], &nurses["change"]["change"]),
+        (&json!("longer-hours"), &json!("added"))
+    );
 }
 
 #[test]

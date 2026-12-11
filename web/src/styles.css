@@ -527,6 +527,19 @@ main tr.absent th code {
 #grid td.has {
   background: #eef4fb;
 }
+/* What became of a cell of the matrix */
+#grid td.added {
+  background: #e9f7ec;
+}
+#grid td.changed {
+  background: #fdf5e1;
+}
+#grid td.removed {
+  background: #fbeaea;
+}
+#grid td del {
+  color: #c03a3a;
+}
 
 #properties {
   border-left: 1px solid var(--line);
@@ -983,7 +996,14 @@ main tr.absent th code {
 .detail {
   margin-left: 68px;
 }
-#overrules .detail {
+#overrules .detail,
+#since .detail {
+  margin-left: 0;
+}
+#since {
+  margin: 0 0 8px;
+}
+#since .became {
   margin-left: 0;
 }
 .detail del {

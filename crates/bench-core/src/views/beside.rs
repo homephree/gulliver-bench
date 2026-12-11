@@ -3,7 +3,7 @@
 //! view is made from the version on screen.
 
 use super::whole::{Whole, in_full};
-use super::{Ask, Marking, Scene, Show, resolved};
+use super::{Ask, Grid, Marking, Scene, Show, resolved};
 use crate::Error;
 use crate::compare::picture::Before;
 use crate::compare::{Comparison, Said};
@@ -27,12 +27,16 @@ pub struct Beside {
     /// Empty for a view that is not a picture, and when that version has nothing for the view to
     /// start from.
     picture: (Graph, HashMap<String, String>),
+    /// A grid as that version shows it. `None` for a view that is not a grid, and when that
+    /// version has no such target.
+    grid: Option<Grid>,
 }
 
 impl Beside {
     /// Reads the target a view is of as another version has it. `kernel` is Gulliver reading
     /// that version. Signs need only what its things say; a comparison in full needs the view
-    /// itself as that version shows it, for what was removed.
+    /// itself as that version shows it, for what was removed. A grid is needed either way: its
+    /// cells stand for no one thing, and are compared as cells.
     ///
     /// # Errors
     ///
@@ -46,6 +50,10 @@ impl Beside {
         // A target that version does not have shows nothing there, which is not a failure.
         let said = Said::of(kernel, &ask.target).unwrap_or_default();
         let (mut whole, mut picture) = (None, Default::default());
+        let grid = match ask.view()?.show {
+            Show::Grid(grid) => grid(kernel, &ask.target).ok(),
+            _ => None,
+        };
         if marking == Marking::Full {
             whole = in_full(kernel, &ask.target).ok();
             if let Show::Picture(_) = ask.view()?.show {
@@ -58,6 +66,7 @@ impl Beside {
             whole,
             said,
             picture,
+            grid,
         })
     }
 
@@ -71,6 +80,12 @@ impl Beside {
     /// target.
     pub fn whole(&self) -> Option<&Whole> {
         self.whole.as_ref()
+    }
+
+    /// Returns a grid as this version shows it. `None` for a view that is not a grid, and when
+    /// this version has no such target.
+    pub fn grid(&self) -> Option<&Grid> {
+        self.grid.as_ref()
     }
 
     /// Returns what a picture is compared against: its view as this version resolves it.

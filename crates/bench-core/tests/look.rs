@@ -367,7 +367,7 @@ fn every_view_of_a_schema_is_drawn() {
             .position(|column| column == "Population")
             .unwrap(),
     );
-    assert_eq!(matrix["cells"][row][column], "serves");
+    assert_eq!(matrix["cells"][row][column]["says"], "serves");
 }
 
 #[test]

@@ -625,10 +625,9 @@ Limits, known and left:
 - **Sharing does not stop for the check.** A variant that fails Gulliver's check can be shared; `changes` and
   `compare` say what is wrong.
 - **Texts are not compared**, there being none until B4; nor are common's tests, which are not run until B5 (§4.8).
-- **The matrix is not marked** by `against`: its cells count links and stand for no one thing. It lists what
-  differs in `versions` all the same, and says its marking is `listed`. (The text and the table were not marked
-  either, at first; 0.5.2 marks them, and adds the view *Changes*, the text of only what differs.)
-- **`thing` does not say what became of the thing** it describes. `contents` and every view do.
+- The matrix was not marked by `against` until 0.7.0, nor did `thing` say what became of the thing it describes;
+  both do now (below). (The text and the table were not marked either, at first; 0.5.2 marks them, and adds the
+  view *Changes*, the text of only what differs.)
 - **A removed thing on a compared picture cannot be selected** there: the version on screen has no such thing, and
   the properties pane says so. The Differences list goes to it in the version that has it.
 - The comparison reads every schema and model on the library in both versions each time it is asked for. On a large
@@ -650,7 +649,7 @@ Limits, known and left:
     made once and read by `compare`, by `contents` and by every view;
   - every `view` answer has `versions`: the `variant` it shows, and `against`, which names the other version, says
     how much of the difference the view shows (`full`: what was removed is drawn or listed in, and a changed thing
-    says what it was; `signs`: only that a thing was added or changed; `listed`: nothing in the view itself) and
+    says what it was; `signs`: only that a thing was added or changed) and
     gives the `changes`, the same list `compare` answers for the target. A variant looked at with nothing asked is
     set against common by signs; with `against` given, or in the view *Changes*, in full; common alone is set
     against nothing;
@@ -659,6 +658,18 @@ Limits, known and left:
   - the page works out none of it. A refusal says its kind (`no-project` among them) beside its sentence;
     `variants` says of each version whether it has changes to list and what it can be compared with; `change` says
     what it removed.
+- **The last three places that did not say** (0.7.0):
+  - a cell of the matrix says what became of it, in `change`, and in full what it said before, in `was`. A cell
+    counts links and stands for no one thing, so it is not marked from the list of things that differ: the grid
+    is set beside the same grid of the other version, cell by cell. In full, the rows and columns only the other
+    version has are listed in, their cells empty and removed. A cell is now `{says, change, was}`, where it was a
+    bare text;
+  - `thing` takes `against` as `view` does, and says in `versions` which version it read, which it is set beside,
+    and what became of the thing, with each way it differs: what `compare` says of it. The properties pane shows
+    it under the name;
+  - a refusal's kind reaches every way in: `call` writes the refusal on standard error as the JSON `serve` sends,
+    and `mcp` gives it as the tool result's structured content, with the sentence as its text.
+  What this costs: `thing` in a variant now reads what the target says in both versions, on every selection.
 - `place.rs`'s long functions, which were to be tidied at the start of this step, were left as they are.
 
 ## 13. Decisions

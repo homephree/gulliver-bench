@@ -37,11 +37,16 @@ fn tool(command: Command) -> Tool {
 }
 
 /// Writes the bench's answer as a tool's result. A call the bench refuses is still an answer, for
-/// the agent to read and act on: it carries the bench's own words, marked as an error.
+/// the agent to read and act on, marked as an error: its text is the bench's own sentence, and
+/// its structured content is the refusal as every way in sends it, with its kind.
 fn result(answer: Result<Value, Error>) -> CallToolResult {
     match answer {
         Ok(value) => CallToolResult::success(vec![ContentBlock::text(format!("{value:#}"))]),
-        Err(problem) => CallToolResult::error(vec![ContentBlock::text(problem.to_string())]),
+        Err(problem) => {
+            let mut refusal = CallToolResult::error(vec![ContentBlock::text(problem.to_string())]);
+            refusal.structured_content = serde_json::to_value(problem.refused()).ok();
+            refusal
+        }
     }
 }
 
