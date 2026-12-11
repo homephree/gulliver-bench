@@ -2,13 +2,11 @@
 //! was removed is drawn in from the version compared against.
 
 use super::comparison::Comparison;
-use super::said::Said;
-use crate::views;
 use bench_view::{Change, Graph, Link, Node};
 use std::collections::{HashMap, HashSet};
 
-/// The version a picture is compared against: the same view of it, and what became of each
-/// thing between it and the version on screen.
+/// What a picture is compared against: the same view as the other version resolves it, and
+/// what became of each thing between that version and the one on screen.
 #[derive(Debug, Default)]
 pub struct Before {
     /// The view as the other version resolves it. Empty when it has no such target, or nothing
@@ -18,21 +16,6 @@ pub struct Before {
     pub package: HashMap<String, String>,
     /// What became of each thing between it and the version on screen.
     pub comparison: Comparison,
-}
-
-impl Before {
-    /// Reads the version a picture is compared against, and sets what its things say beside
-    /// what `after` says: the same target as the version on screen reads it.
-    pub fn read(scene: views::Scene, after: &Said) -> Before {
-        let target = scene.ask.target.clone();
-        let said = Said::of(scene.kernel, &target).unwrap_or_default();
-        let (graph, package) = views::resolved(scene).unwrap_or_default();
-        Before {
-            graph,
-            package,
-            comparison: Comparison::between(&said, after),
-        }
-    }
 }
 
 /// How a link is known from one version to the other: its two ends and its name.

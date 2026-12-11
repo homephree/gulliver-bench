@@ -7,6 +7,10 @@ number moves, is in CLAUDE.md under "Versions". Newest first.
 
 One word for what became of a thing, and one place that works it out.
 
+- Changed: the text, the tables, a picture, the library's signs and the `compare` list are all marked from one
+  comparison, so they cannot disagree. A class whose property now may hold several, or no longer may, is a class that
+  changed, everywhere: `compare` says so too, where before only the table did.
+- Added: a table of one class of a schema says what became of the class, in `change`.
 - Changed: `contents` says what the variant did to a thing in `change` (it was `mark`), with the same words as
   everywhere else: `added`, `changed`, `removed`.
 

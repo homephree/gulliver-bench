@@ -4,7 +4,8 @@
 use crate::Error;
 use crate::kernel::Kernel;
 use crate::library::{Kind, Target};
-use crate::views::{Fit, fitted};
+use crate::views::in_full;
+use bench_view::Row;
 use std::collections::{BTreeSet, HashMap};
 
 /// Every description a schema gives its classes.
@@ -25,6 +26,17 @@ pub struct Words {
     pub about: BTreeSet<String>,
 }
 
+/// Returns what one row of a thing says: the property's name, and its value or what it holds.
+/// That a class's property may hold several is part of what it says.
+fn line(row: Row) -> (String, String) {
+    let value = if row.many {
+        format!("{}, several", row.value)
+    } else {
+        row.value
+    };
+    (row.name, value)
+}
+
 /// What every thing of a schema or a model says in one reading of the library, by the thing's id.
 #[derive(Debug, Default)]
 pub struct Said(pub HashMap<String, Words>);
@@ -37,14 +49,14 @@ impl Said {
     /// [`Error::NotFound`] when the target is not on the library, and [`Error::Project`] when
     /// Gulliver cannot read it.
     pub fn of(kernel: &mut Kernel, target: &Target) -> Result<Said, Error> {
-        let whole = fitted(kernel, target, "name", Fit::ALL)?;
+        let whole = in_full(kernel, target)?;
         let mut said: HashMap<String, Words> = HashMap::new();
         for node in whole.graph.nodes {
             let rows = node.rows.into_iter();
             let words = Words {
                 name: node.label,
                 class: node.kind,
-                says: rows.map(|row| (row.name, row.value)).collect(),
+                says: rows.map(line).collect(),
                 ..Words::default()
             };
             said.insert(node.id, words);

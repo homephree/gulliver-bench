@@ -130,26 +130,6 @@ impl Desk {
     }
 }
 
-impl Desk {
-    /// Reads what the version a view is compared with shows of the same view.
-    ///
-    /// # Errors
-    ///
-    /// As [`Desk::reading`], and [`Error::NotFound`] when there is no such view or the version
-    /// on screen has no such target.
-    fn other(
-        &mut self,
-        person: &str,
-        ask: &views::Ask,
-        against: &Variant,
-    ) -> Result<views::Other, Error> {
-        let (_, kernel) = self.reading(person, &ask.variant)?;
-        let after = Said::of(kernel, &ask.target)?;
-        let (project, kernel) = self.reading(person, against)?;
-        views::other(project, kernel, ask, &after)
-    }
-}
-
 /// What `open` takes.
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -466,17 +446,15 @@ impl Command {
             Command::View => {
                 let ask: views::Ask = self.read(arguments)?;
                 let desk = opened(held)?;
-                match ask.compared_with()? {
+                let beside = match ask.compared_with()? {
                     Some(against) => {
-                        let other = desk.other(person, &ask, &against)?;
-                        let (project, kernel) = desk.reading(person, &ask.variant)?;
-                        json(views::compared(project, kernel, &ask, &against, other))
+                        let (project, kernel) = desk.reading(person, &against)?;
+                        Some(views::Beside::read(project, kernel, &ask, against)?)
                     }
-                    None => {
-                        let (project, kernel) = desk.reading(person, &ask.variant)?;
-                        json(views::view(project, kernel, &ask))
-                    }
-                }
+                    None => None,
+                };
+                let (project, kernel) = desk.reading(person, &ask.variant)?;
+                json(views::view(project, kernel, &ask, beside))
             }
             Command::Thing => {
                 let ask: thing::Ask = self.read(arguments)?;

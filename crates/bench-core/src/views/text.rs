@@ -2,10 +2,8 @@
 //! picture. It is where a target opens. (The story of a model told in the order of its bands,
 //! DESIGN.md §6.1, is a later step and will be another view.)
 
-use super::whole::{Fit, fitted};
+use super::whole::Whole;
 use super::{Show, View};
-use crate::Error;
-use crate::kernel::Kernel;
 use crate::library::{Kind, NO_PACKAGE, Target};
 use bench_view::{Change, Graph, Link, LinkKind, Node};
 use serde::Serialize;
@@ -32,7 +30,7 @@ pub static CHANGES: View = View {
             added, changed and removed, as words, with what each said before.",
     focus: false,
     controls: &[],
-    show: Show::Changes(text),
+    show: Show::Changes(changes),
 };
 
 /// A view as words.
@@ -112,12 +110,18 @@ pub struct TextLink {
 }
 
 /// Answers a target as words: its things by package, each with what it says and its links.
-///
-/// # Errors
-///
-/// As [`whole()`](super::whole()): the target is not on the library, or cannot be read.
-fn text(kernel: &mut Kernel, target: &Target) -> Result<Text, Error> {
-    let whole = fitted(kernel, target, "name", Fit::ALL)?;
+fn text(whole: &Whole, target: &Target) -> Text {
+    worded(whole, target, &VIEW)
+}
+
+/// Answers a target as the words the changes view starts from: every thing, as the text has
+/// it. The comparison then marks them, and only what differs is kept.
+fn changes(whole: &Whole, target: &Target) -> Text {
+    worded(whole, target, &CHANGES)
+}
+
+/// Puts everything in a target into words, as the view named.
+fn worded(whole: &Whole, target: &Target, view: &View) -> Text {
     let names = Names::of(&whole.graph, &whole.name);
     let mut packages: BTreeMap<(bool, &str), Vec<TextThing>> = BTreeMap::new();
     for node in &whole.graph.nodes {
@@ -133,13 +137,13 @@ fn text(kernel: &mut Kernel, target: &Target) -> Result<Text, Error> {
             things,
         }
     });
-    Ok(Text {
+    Text {
         target: target.to_string(),
-        view: VIEW.name,
-        title: format!("{} of {}", VIEW.title, target.id),
+        view: view.name,
+        title: format!("{} of {}", view.title, target.id),
         packages: packages.collect(),
         against: None,
-    })
+    }
 }
 
 /// The name of every thing of a target, by its id.

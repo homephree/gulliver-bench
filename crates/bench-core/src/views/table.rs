@@ -2,10 +2,8 @@
 //! and each link; a schema's properties as rows, a table for each class.
 
 use super::text::{Names, link_name};
-use super::whole::{Fit, Whole, fitted};
+use super::whole::Whole;
 use super::{Show, View};
-use crate::Error;
-use crate::kernel::Kernel;
 use crate::library::{Kind, Target};
 use bench_view::{Change, Link, Node};
 use serde::Serialize;
@@ -54,6 +52,8 @@ pub struct TableOf {
     pub columns: Vec<String>,
     /// The rows, in name order.
     pub rows: Vec<TableRow>,
+    /// In a comparison, for a table of one class of a schema: what became of the class.
+    pub change: Option<Change>,
 }
 
 /// One row of a table.
@@ -75,25 +75,20 @@ pub struct TableRow {
 }
 
 /// Answers a target as tables.
-///
-/// # Errors
-///
-/// As [`whole()`](super::whole()): the target is not on the library, or cannot be read.
-fn tables(kernel: &mut Kernel, target: &Target) -> Result<Tables, Error> {
-    let whole = fitted(kernel, target, "name", Fit::ALL)?;
+fn tables(whole: &Whole, target: &Target) -> Tables {
     let (row, mut tables) = match target.kind {
-        Kind::Schema => ("property", of_classes(&whole)),
-        Kind::Model => ("element", by_class(&whole)),
+        Kind::Schema => ("property", of_classes(whole)),
+        Kind::Model => ("element", by_class(whole)),
     };
     tables.sort_by(|a, b| a.name.cmp(&b.name));
-    Ok(Tables {
+    Tables {
         target: target.to_string(),
         view: VIEW.name,
         title: format!("{} of {}", VIEW.title, target.id),
         row,
         tables,
         against: None,
-    })
+    }
 }
 
 /// Makes a table for each class of a schema: a row for each of its properties.
@@ -101,6 +96,7 @@ fn of_classes(whole: &Whole) -> Vec<TableOf> {
     let table = |class: &Node| TableOf {
         name: class.label.clone(),
         id: Some(class.id.clone()),
+        change: None,
         columns: vec!["Holds".to_string(), "Several".to_string()],
         rows: class
             .rows
@@ -173,6 +169,7 @@ fn by_class(whole: &Whole) -> Vec<TableOf> {
         TableOf {
             name: class.to_string(),
             id: None,
+            change: None,
             columns: columns.chain(links.iter().cloned()).collect(),
             rows,
         }

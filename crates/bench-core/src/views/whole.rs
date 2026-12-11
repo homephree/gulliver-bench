@@ -225,6 +225,16 @@ pub fn fitted(kernel: &mut Kernel, target: &Target, name: &str, fit: Fit) -> Res
     }
 }
 
+/// Reads everything in a target with every word kept and each element named by its `name`: what
+/// the text and the tables are made from, and what two versions are compared by.
+///
+/// # Errors
+///
+/// As [`whole()`].
+pub fn in_full(kernel: &mut Kernel, target: &Target) -> Result<Whole, Error> {
+    fitted(kernel, target, "name", Fit::ALL)
+}
+
 /// Finds the thing a person means by `said`: its id in full, the last part of its id, or its name.
 pub fn named<'a>(graph: &'a Graph, said: &str) -> Option<&'a Node> {
     let things = graph.things();

@@ -1,9 +1,12 @@
 //! A comparison in words: the text and the tables, marked with what was added, changed and
-//! removed.
+//! removed. Which things differ is the [`Comparison`]'s to say, and nothing here decides it. The
+//! same view of the version compared from supplies the words of what is gone, so that they can
+//! be listed in beside what is there now.
 
+use super::comparison::{Comparison, ThingCompared, What};
 use crate::views::{TableOf, TableRow, Tables, Text, TextPackage, TextThing};
 use bench_view::Change;
-use std::collections::HashSet;
+use std::collections::HashMap;
 
 /// Finds the entries of `after` that `before` has not, and those of `before` that `after` has
 /// not, by what `same` says is the same entry. The first are marked as added; the second are
@@ -29,78 +32,78 @@ fn set_beside<T: Clone>(
     removed
 }
 
-/// Marks one thing of a text with how it differs from the same thing in another version: its
-/// lines and links that are new, and, listed in with them, those that are gone.
-fn mark_thing(thing: &mut TextThing, before: &TextThing) {
+/// Marks the lines and links of a thing that changed: those only this version has, and, listed
+/// in with them, those only the other version has. `was` is the thing as that version words it.
+fn mark_lines(thing: &mut TextThing, was: &TextThing) {
     let gone = set_beside(
         &mut thing.says,
-        &before.says,
+        &was.says,
         |was, now| (&was.name, &was.value) == (&now.name, &now.value),
         |line, change| line.change = Some(change),
     );
     thing.says.extend(gone);
     let gone = set_beside(
         &mut thing.links,
-        &before.links,
+        &was.links,
         |was, now| (&was.name, &was.to) == (&now.name, &now.to),
         |link, change| link.change = Some(change),
     );
     thing.links.extend(gone);
-    let lines = thing.says.iter().map(|line| line.change);
-    let differs = lines
-        .chain(thing.links.iter().map(|link| link.change))
-        .any(|change| change.is_some());
-    if thing.name != before.name {
-        thing.was_name = Some(before.name.clone());
-    }
-    if differs || thing.was_name.is_some() || thing.class != before.class {
-        thing.change = Some(Change::Changed);
-    }
+    thing.was_name = (thing.name != was.name).then(|| was.name.clone());
 }
 
-/// Marks a text with how it differs from the text of another version: each thing added or
-/// changed, with the lines that differ, and, listed in their packages, the things removed.
-/// `before` is `None` when the other version has no such target, and everything is then added.
-pub fn mark_text(text: &mut Text, before: Option<Text>) {
-    let before: Vec<(String, TextThing)> = before
-        .into_iter()
-        .flat_map(|text| text.packages)
-        .flat_map(|package| {
-            let name = package.name;
-            package
-                .things
-                .into_iter()
-                .map(move |thing| (name.clone(), thing))
-        })
-        .collect();
-    let mut here: HashSet<String> = HashSet::new();
-    for thing in text
-        .packages
-        .iter_mut()
-        .flat_map(|package| &mut package.things)
-    {
-        here.insert(thing.id.clone());
-        match before.iter().find(|(_, was)| was.id == thing.id) {
-            Some((_, was)) => mark_thing(thing, was),
-            None => thing.change = Some(Change::Added),
+/// Gathers the things of a text by their ids, each with the name of its package.
+fn things_of(text: Option<Text>) -> HashMap<String, (String, TextThing)> {
+    let packages = text.into_iter().flat_map(|text| text.packages);
+    let things = packages.flat_map(|package| {
+        let name = package.name;
+        let things = package.things.into_iter();
+        things.map(move |thing| (thing.id.clone(), (name.clone(), thing)))
+    });
+    things.collect()
+}
+
+/// Lists a thing into the package of a text that it belongs to, in name order. A package the
+/// text has not is added for it.
+fn list_in(text: &mut Text, package: String, thing: TextThing) {
+    let at = text.packages.iter().position(|known| known.name == package);
+    let at = at.unwrap_or_else(|| {
+        let things = Vec::new();
+        text.packages.push(TextPackage {
+            name: package,
+            things,
+        });
+        text.packages.len() - 1
+    });
+    let things = &mut text.packages[at].things;
+    things.push(thing);
+    things.sort_by(|a, b| a.name.cmp(&b.name));
+}
+
+/// Returns the things a comparison says were removed.
+fn removed(comparison: &Comparison) -> impl Iterator<Item = &ThingCompared> {
+    let things = comparison.things().iter();
+    things.filter(|thing| thing.change == Change::Removed)
+}
+
+/// Marks a text with a comparison: each thing with what became of it; of a thing that changed,
+/// the lines that differ; and, listed in their packages, the things that were removed. `before`
+/// is the same text of the version compared from, or `None` when that version has no such
+/// target.
+pub fn mark_text(text: &mut Text, before: Option<Text>, comparison: &Comparison) {
+    let mut before = things_of(before);
+    let things = text.packages.iter_mut();
+    for thing in things.flat_map(|package| &mut package.things) {
+        thing.change = comparison.change(&thing.id);
+        if let (Some(Change::Changed), Some((_, was))) = (thing.change, before.get(&thing.id)) {
+            mark_lines(thing, was);
         }
     }
-    for (package, mut thing) in before {
-        if here.contains(&thing.id) {
-            continue;
+    for gone in removed(comparison) {
+        if let Some((package, mut thing)) = before.remove(&gone.id) {
+            thing.change = Some(Change::Removed);
+            list_in(text, package, thing);
         }
-        thing.change = Some(Change::Removed);
-        let at = text.packages.iter().position(|known| known.name == package);
-        let at = at.unwrap_or_else(|| {
-            text.packages.push(TextPackage {
-                name: package,
-                things: Vec::new(),
-            });
-            text.packages.len() - 1
-        });
-        let things = &mut text.packages[at].things;
-        things.push(thing);
-        things.sort_by(|a, b| a.name.cmp(&b.name));
     }
 }
 
@@ -112,22 +115,49 @@ pub fn only_changed(text: &mut Text) {
     text.packages.retain(|package| !package.things.is_empty());
 }
 
-/// Returns what a row of a table is known by from one version to the other: in a table that is
-/// of one class of a schema, its property's name; in a table of elements, the element's id.
-fn row_key<'a>(table: &TableOf, row: &'a TableRow) -> &'a str {
-    if table.id.is_some() {
-        &row.name
-    } else {
-        &row.id
+/// A row of the version compared from, with the columns of the table it is in.
+#[derive(Clone, Copy)]
+struct Was<'a> {
+    columns: &'a [String],
+    row: &'a TableRow,
+}
+
+impl<'a> Was<'a> {
+    /// Finds a row among tables of the version compared from, by what `is_it` says.
+    fn among(tables: &'a [TableOf], is_it: impl Fn(&TableRow) -> bool) -> Option<Was<'a>> {
+        tables.iter().find_map(|table| {
+            let row = table.rows.iter().find(|row| is_it(row))?;
+            let columns = &table.columns;
+            Some(Was { columns, row })
+        })
+    }
+
+    /// Returns the row's cells set under another table's columns: empty where the row's own
+    /// table has no such column.
+    fn under(&self, columns: &[String]) -> Vec<String> {
+        let cell = |column: &String| {
+            let at = self.columns.iter().position(|known| known == column);
+            let cell = at.and_then(|at| self.row.cells.get(at));
+            cell.cloned().unwrap_or_default()
+        };
+        columns.iter().map(cell).collect()
+    }
+
+    /// Returns the row as one that was removed, under another table's columns.
+    fn removed(&self, columns: &[String]) -> TableRow {
+        TableRow {
+            cells: self.under(columns),
+            change: Some(Change::Removed),
+            ..self.row.clone()
+        }
     }
 }
 
-/// Marks one table with how it differs from the same table in another version. The columns only
-/// the other version has are added after its own, so that what was removed can be shown.
-fn mark_table(table: &mut TableOf, before: &TableOf) {
-    let extra: Vec<String> = before
-        .columns
-        .iter()
+/// Gives a table the columns only the version compared from has, after its own, so that what was
+/// removed can be shown under them.
+fn widen(table: &mut TableOf, was: Option<&TableOf>) {
+    let columns = was.into_iter().flat_map(|was| &was.columns);
+    let extra: Vec<String> = columns
         .filter(|column| !table.columns.contains(column))
         .cloned()
         .collect();
@@ -135,80 +165,97 @@ fn mark_table(table: &mut TableOf, before: &TableOf) {
         row.cells.extend(extra.iter().map(|_| String::new()));
     }
     table.columns.extend(extra);
-    // A row of the other version, with its cells in this table's columns.
-    let cells = |was: &TableRow| -> Vec<String> {
-        let cell = |column: &String| {
-            let at = before.columns.iter().position(|known| known == column);
-            at.and_then(|at| was.cells.get(at))
-                .cloned()
-                .unwrap_or_default()
-        };
-        table.columns.iter().map(cell).collect()
-    };
-    let were: Vec<(&str, Vec<String>, &TableRow)> = before
-        .rows
-        .iter()
-        .map(|was| (row_key(before, was), cells(was), was))
-        .collect();
-    let keyed_by_name = table.id.is_some();
-    let key = |row: &TableRow| {
-        if keyed_by_name {
-            row.name.clone()
-        } else {
-            row.id.clone()
-        }
-    };
-    let mut here: HashSet<String> = HashSet::new();
-    for row in &mut table.rows {
-        here.insert(key(row));
-        match were.iter().find(|(known, _, _)| *known == key(row)) {
-            None => row.change = Some(Change::Added),
-            Some((_, was, before)) if *was != row.cells || before.name != row.name => {
-                row.change = Some(Change::Changed);
-                row.was = was.clone();
-                let renamed = before.name != row.name;
-                row.was_name = renamed.then(|| before.name.clone());
-            }
-            Some(_) => {}
-        }
-    }
-    for (known, was, row) in were {
-        if !here.contains(known) {
-            table.rows.push(TableRow {
-                cells: was,
-                change: Some(Change::Removed),
-                ..row.clone()
-            });
-        }
-    }
-    table.rows.sort_by(|a, b| a.name.cmp(&b.name));
 }
 
-/// Marks tables with how they differ from the tables of another version: each row added,
-/// changed (with its cells as they were) or removed. `before` is `None` when the other version
-/// has no such target, and every row is then added.
-pub fn mark_tables(tables: &mut Tables, before: Option<Tables>) {
-    let before = before.map(|tables| tables.tables).unwrap_or_default();
-    let mut here: HashSet<String> = HashSet::new();
-    for table in &mut tables.tables {
-        here.insert(table.name.clone());
-        match before.iter().find(|was| was.name == table.name) {
-            Some(was) => mark_table(table, was),
-            None => table
-                .rows
-                .iter_mut()
-                .for_each(|row| row.change = Some(Change::Added)),
+/// Marks a table of a model's elements: each row is an element, and the comparison says what
+/// became of it. An element that changed gives its cells as they were; those that were removed
+/// from this table are listed in.
+fn mark_elements(table: &mut TableOf, before: &[TableOf], comparison: &Comparison) {
+    for row in &mut table.rows {
+        row.change = comparison.change(&row.id);
+        let was = Was::among(before, |was| was.id == row.id);
+        if let (Some(Change::Changed), Some(was)) = (row.change, was) {
+            row.was = was.under(&table.columns);
+            row.was_name = (was.row.name != row.name).then(|| was.row.name.clone());
         }
     }
+    let Some(was) = before.iter().find(|was| was.name == table.name) else {
+        return;
+    };
+    let gone = |row: &&TableRow| comparison.change(&row.id) == Some(Change::Removed);
+    let columns = &was.columns;
+    let listed_in = was.rows.iter().filter(gone).map(|row| Was { columns, row });
+    let listed_in: Vec<TableRow> = listed_in.map(|was| was.removed(&table.columns)).collect();
+    table.rows.extend(listed_in);
+}
+
+/// Marks a table of one class of a schema: each row is a property, and the comparison says of
+/// the class which properties differ. A property that changed gives its cells as they were;
+/// those the class no longer has are listed in.
+fn mark_properties(table: &mut TableOf, was: Option<&TableOf>, class: &ThingCompared) {
+    table.change = Some(class.change);
+    if class.change == Change::Added {
+        let rows = table.rows.iter_mut();
+        rows.for_each(|row| row.change = Some(Change::Added));
+        return;
+    }
+    let details = class.details.iter();
+    for property in details.filter(|detail| detail.what == What::Property) {
+        let named = |row: &TableRow| row.name == property.name;
+        let was = was.and_then(|was| Was::among(std::slice::from_ref(was), named));
+        match (table.rows.iter_mut().find(|row| named(row)), was) {
+            (Some(row), Some(was)) => {
+                row.change = Some(Change::Changed);
+                row.was = was.under(&table.columns);
+            }
+            (Some(row), None) => row.change = Some(Change::Added),
+            (None, Some(was)) => table.rows.push(was.removed(&table.columns)),
+            (None, None) => {}
+        }
+    }
+}
+
+/// Lists in the tables that only the version compared from has, with the rows that were
+/// removed: a class a schema no longer has, or a class a model no longer has elements of.
+fn list_removed(tables: &mut Tables, before: Vec<TableOf>, comparison: &Comparison) {
     for mut table in before {
-        if here.contains(&table.name) {
+        if tables.tables.iter().any(|known| known.name == table.name) {
             continue;
         }
-        table
-            .rows
-            .iter_mut()
-            .for_each(|row| row.change = Some(Change::Removed));
+        let class = table.id.clone();
+        let gone = |row: &TableRow| {
+            let id = class.as_deref().unwrap_or(&row.id);
+            comparison.change(id) == Some(Change::Removed)
+        };
+        table.rows.retain(gone);
+        if table.rows.is_empty() {
+            continue;
+        }
+        let rows = table.rows.iter_mut();
+        rows.for_each(|row| row.change = Some(Change::Removed));
+        table.change = class.map(|_| Change::Removed);
         tables.tables.push(table);
     }
+}
+
+/// Marks tables with a comparison: each row added, changed (with its cells as they were) or
+/// removed. `before` is the same tables of the version compared from, or `None` when that
+/// version has no such target.
+pub fn mark_tables(tables: &mut Tables, before: Option<Tables>, comparison: &Comparison) {
+    let before = before.map(|tables| tables.tables).unwrap_or_default();
+    for table in &mut tables.tables {
+        let was = before.iter().find(|was| was.name == table.name);
+        widen(table, was);
+        match table.id.clone() {
+            None => mark_elements(table, &before, comparison),
+            Some(class) => {
+                if let Some(class) = comparison.of(&class) {
+                    mark_properties(table, was, class);
+                }
+            }
+        }
+        table.rows.sort_by(|a, b| a.name.cmp(&b.name));
+    }
+    list_removed(tables, before, comparison);
     tables.tables.sort_by(|a, b| a.name.cmp(&b.name));
 }

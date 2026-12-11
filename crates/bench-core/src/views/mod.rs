@@ -33,6 +33,7 @@
 //! ```
 
 mod around;
+mod beside;
 mod catalogue;
 mod class_map;
 mod colour;
@@ -53,16 +54,17 @@ mod trace;
 mod usage;
 mod whole;
 
+pub use beside::Beside;
 pub use catalogue::{Catalogue, CatalogueView, Form, catalogue};
 pub use controls::{CatalogueControl, Choice, Control, Start};
 pub use matrix::Grid;
 pub use table::{TableOf, TableRow, Tables};
 pub use text::{Text, TextLine, TextLink, TextPackage, TextThing};
-pub use whole::{Fit, Whole, fitted, named, whole};
+pub use whole::{Fit, Whole, fitted, in_full, named, whole};
 
 use crate::Error;
 use crate::compare::picture::Before;
-use crate::compare::{self, Said};
+use crate::compare::{self, Comparison, Said};
 use crate::kernel::Kernel;
 use crate::library::{Kind, Target};
 use crate::project::Project;
@@ -100,12 +102,13 @@ pub enum Show {
     Picture(fn(&mut Scene) -> Result<Graph, Error>),
     /// A grid of words. The function answers it whole.
     Grid(fn(&mut Kernel, &Target) -> Result<Grid, Error>),
-    /// Words, thing by thing. The function answers it whole.
-    Text(fn(&mut Kernel, &Target) -> Result<Text, Error>),
-    /// Tables of things. The function answers it whole.
-    Tables(fn(&mut Kernel, &Target) -> Result<Tables, Error>),
+    /// Words, thing by thing. The function words everything in the target.
+    Text(fn(&Whole, &Target) -> Text),
+    /// Tables of things. The function makes them from everything in the target.
+    Tables(fn(&Whole, &Target) -> Tables),
     /// Words, of only the things that differ from another version: common, if none is named.
-    Changes(fn(&mut Kernel, &Target) -> Result<Text, Error>),
+    /// The function words everything; the comparison marks it, and what is the same is left out.
+    Changes(fn(&Whole, &Target) -> Text),
 }
 
 impl Show {
@@ -294,8 +297,7 @@ pub struct Scene<'a> {
 }
 
 impl<'a> Scene<'a> {
-    /// Begins the picture of what is asked for, as one version of the library reads it. `None`
-    /// when the view asked for is not a picture.
+    /// Begins the picture of what is asked for, as one version of the library reads it.
     ///
     /// # Errors
     ///
@@ -304,10 +306,10 @@ impl<'a> Scene<'a> {
         project: &'a Project,
         kernel: &'a mut Kernel,
         ask: &'a Ask,
-    ) -> Result<Option<Scene<'a>>, Error> {
+    ) -> Result<Scene<'a>, Error> {
         let view = ask.view()?;
         let settings = Settings::of(view, ask);
-        let scene = Scene {
+        Ok(Scene {
             project,
             kernel,
             view,
@@ -318,8 +320,7 @@ impl<'a> Scene<'a> {
             key: None,
             package: HashMap::new(),
             before: None,
-        };
-        Ok(matches!(view.show, Show::Picture(_)).then_some(scene))
+        })
     }
 
     /// Returns everything in the target, each element named by its `name`.
@@ -426,37 +427,6 @@ impl Key {
     }
 }
 
-/// Answers the `view` command: a picture with what the page needs beside it, or a grid, words or
-/// tables.
-///
-/// # Errors
-///
-/// [`Error::Invalid`] when a schema is to be grouped by class, or a view that starts from one
-/// thing is given none; [`Error::NotFound`] when the target, the view or the thing to start from
-/// is not there; [`Error::Project`] when Gulliver cannot read the target or a map has no legend to
-/// go by.
-pub fn view(project: &Project, kernel: &mut Kernel, ask: &Ask) -> Result<Shown, Error> {
-    match ask.view()?.show {
-        Show::Grid(grid) => grid(kernel, &ask.target).map(Shown::Grid),
-        Show::Text(text) | Show::Changes(text) => text(kernel, &ask.target).map(Shown::Words),
-        Show::Tables(tables) => tables(kernel, &ask.target).map(Shown::Tables),
-        Show::Picture(_) => drawn(project, kernel, ask, None).map(Shown::Picture),
-    }
-}
-
-/// What the version a view is compared with shows of the same view: what [`compared`] marks the
-/// view against.
-pub enum Other {
-    /// The view is not compared, or is one that is not marked.
-    Nothing,
-    /// A picture's view data in the other version.
-    Picture(Before),
-    /// The text of the other version. `None` when it has no such target.
-    Words(Option<Text>),
-    /// The tables of the other version. `None` when it has no such target.
-    Tables(Option<Tables>),
-}
-
 impl Ask {
     /// Returns the version the view is to be compared with: the one asked for, or common for
     /// the view that shows only changes. `None` when it is not compared.
@@ -466,94 +436,77 @@ impl Ask {
     /// [`Error::NotFound`] when there is no such view.
     pub fn compared_with(&self) -> Result<Option<Variant>, Error> {
         let only_changes = matches!(self.view()?.show, Show::Changes(_));
-        Ok(self
-            .against
-            .clone()
-            .or(only_changes.then_some(Variant::Common)))
+        let asked = self.against.clone();
+        Ok(asked.or(only_changes.then_some(Variant::Common)))
     }
 }
 
-/// Reads the view that is asked for as the version it is compared with shows it. `after` is what
-/// the things of the target say in the version on screen.
+/// Answers the `view` command: a picture with what the page needs beside it, or a grid, words or
+/// tables. `kernel` is Gulliver reading the version on screen, and `beside` the version the view
+/// is compared with, when it is compared.
 ///
 /// # Errors
 ///
-/// [`Error::NotFound`] when there is no such view.
-pub fn other(
+/// [`Error::Invalid`] when a schema is to be grouped by class, or a view that starts from one
+/// thing is given none; [`Error::NotFound`] when the target, the view or the thing to start from
+/// is not there; [`Error::Project`] when Gulliver cannot read the target or a map has no legend to
+/// go by.
+pub fn view(
     project: &Project,
     kernel: &mut Kernel,
     ask: &Ask,
-    after: &Said,
-) -> Result<Other, Error> {
-    // A target the other version does not have shows nothing there, which is not a failure.
-    Ok(match ask.view()?.show {
-        Show::Grid(_) => Other::Nothing,
-        Show::Text(text) | Show::Changes(text) => Other::Words(text(kernel, &ask.target).ok()),
-        Show::Tables(tables) => Other::Tables(tables(kernel, &ask.target).ok()),
-        Show::Picture(_) => match Scene::of(project, kernel, ask)? {
-            Some(scene) => Other::Picture(Before::read(scene, after)),
-            None => Other::Nothing,
-        },
-    })
-}
-
-/// Answers the `view` command for a view that is compared with another version: `against` is
-/// that version's name, and `other` what it shows of the same view.
-///
-/// # Errors
-///
-/// As [`view()`].
-pub fn compared(
-    project: &Project,
-    kernel: &mut Kernel,
-    ask: &Ask,
-    against: &Variant,
-    other: Other,
+    beside: Option<Beside>,
 ) -> Result<Shown, Error> {
-    let only_changes = matches!(ask.view()?.show, Show::Changes(_));
-    if let Other::Picture(before) = other {
-        return drawn(project, kernel, ask, Some(before)).map(Shown::Picture);
-    }
-    let mut shown = view(project, kernel, ask)?;
-    match (&mut shown, other) {
-        (Shown::Words(text), Other::Words(before)) => {
-            compare::words::mark_text(text, before);
-            text.against = Some(against.to_string());
-            if only_changes {
-                compare::words::only_changed(text);
-                text.view = text::CHANGES.name;
-                text.title = format!("{} of {}", text::CHANGES.title, ask.target.id);
+    let target = &ask.target;
+    let comparison = match &beside {
+        Some(beside) => beside.comparison(&Said::of(kernel, target)?),
+        None => Comparison::default(),
+    };
+    match ask.view()?.show {
+        Show::Grid(grid) => grid(kernel, target).map(Shown::Grid),
+        Show::Picture(_) => {
+            let mut scene = Scene::of(project, kernel, ask)?;
+            scene.before = beside.map(|beside| beside.picture(comparison));
+            picture(scene).map(Shown::Picture)
+        }
+        Show::Text(words) => {
+            let text = worded(words, &in_full(kernel, target)?, ask, beside, &comparison);
+            Ok(Shown::Words(text))
+        }
+        Show::Changes(words) => {
+            let mut text = worded(words, &in_full(kernel, target)?, ask, beside, &comparison);
+            compare::words::only_changed(&mut text);
+            Ok(Shown::Words(text))
+        }
+        Show::Tables(tables) => {
+            let whole = in_full(kernel, target)?;
+            let mut shown = tables(&whole, target);
+            if let Some(beside) = beside {
+                let before = beside.whole().map(|whole| tables(whole, target));
+                compare::words::mark_tables(&mut shown, before, &comparison);
+                shown.against = Some(beside.variant.to_string());
             }
+            Ok(Shown::Tables(shown))
         }
-        (Shown::Tables(tables), Other::Tables(before)) => {
-            compare::words::mark_tables(tables, before);
-            tables.against = Some(against.to_string());
-        }
-        _ => {}
     }
-    Ok(shown)
 }
 
-/// Draws a view that is a picture, marked with how it differs from another version when one is
-/// given.
-///
-/// # Errors
-///
-/// As [`view()`], and [`Error::Invalid`] when the view is not a picture.
-pub fn drawn(
-    project: &Project,
-    kernel: &mut Kernel,
+/// Puts a target into words, marked with how it differs from the version it is set beside when
+/// there is one.
+fn worded(
+    words: fn(&Whole, &Target) -> Text,
+    whole: &Whole,
     ask: &Ask,
-    before: Option<Before>,
-) -> Result<Picture, Error> {
-    let Some(mut scene) = Scene::of(project, kernel, ask)? else {
-        return Err(Error::Invalid(format!(
-            "`{}` is not a picture, and cannot be drawn.",
-            ask.view()?.name
-        )));
-    };
-    scene.before = before;
-    picture(scene)
+    beside: Option<Beside>,
+    comparison: &Comparison,
+) -> Text {
+    let mut text = words(whole, &ask.target);
+    if let Some(beside) = beside {
+        let before = beside.whole().map(|whole| words(whole, &ask.target));
+        compare::words::mark_text(&mut text, before, comparison);
+        text.against = Some(beside.variant.to_string());
+    }
+    text
 }
 
 /// Resolves a picture's view as one version of the library reads it, before it is grouped,

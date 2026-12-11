@@ -1073,6 +1073,10 @@ export type TableOf = {
    * The rows, in name order.
    */
   rows: Array<TableRow>;
+  /**
+   * In a comparison, for a table of one class of a schema: what became of the class.
+   */
+  change: Change | null;
 };
 
 /**
