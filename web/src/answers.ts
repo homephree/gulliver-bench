@@ -227,6 +227,16 @@ export type Changes = {
    * Everything Gulliver's check finds wrong in what the variant changes.
    */
   failures: Array<Failure>;
+  /**
+   * The file `undo` would take back: the person's last change, while it is a file of its
+   * own. Nothing when the person has made no change, or none since compacting.
+   */
+  undo: string | null;
+  /**
+   * Which of its files `compact` has something to do with: the person's own changes, the
+   * shared ones, both or neither.
+   */
+  compact: Array<Of>;
 };
 
 /**
@@ -282,6 +292,7 @@ export type Command =
   | "changes"
   | "undo"
   | "share"
+  | "compact"
   | "compare"
   | "offers"
   | "stamp"
@@ -304,6 +315,38 @@ export type CommandSummary = {
    * The arguments it takes.
    */
   takes: Array<Argument>;
+};
+
+/**
+ * What `compact` answers.
+ */
+export type Compacted = {
+  /**
+   * The variant.
+   */
+  variant: string;
+  /**
+   * Which of its files were to be compacted.
+   */
+  of: Of;
+  /**
+   * Whether the files were replaced. They are not when the new files do not say what the old
+   * ones did.
+   */
+  written: boolean;
+  /**
+   * The files that were replaced, or would have been, as the project shows them.
+   */
+  replaced: Array<string>;
+  /**
+   * The files that replaced them, or would have, as the project shows them.
+   */
+  files: Array<string>;
+  /**
+   * Every statement the old files make and the new do not, and the other way about. Nothing,
+   * when the files were replaced: that is the proof.
+   */
+  differs: Array<Difference>;
 };
 
 /**
@@ -413,6 +456,32 @@ export type Detail = {
    * What the version compared to says. Empty where it says nothing.
    */
   after: Array<string>;
+};
+
+/**
+ * One statement that only one of two readings makes.
+ */
+export type Difference = {
+  /**
+   * The schema or model it is a statement of, as a command takes it.
+   */
+  target: string;
+  /**
+   * The reading that says it. The other does not.
+   */
+  only: Only;
+  /**
+   * What it is about: a thing's id in full. A thing with no id is written as what it says.
+   */
+  subject: string;
+  /**
+   * The property, by its id in full.
+   */
+  property: string;
+  /**
+   * What it says of it.
+   */
+  value: string;
 };
 
 /**
@@ -692,6 +761,11 @@ export type Mentioned = {
 };
 
 /**
+ * Which of a variant's two folders is meant.
+ */
+export type Of = "mine" | "shared";
+
+/**
  * A class that can be chosen.
  */
 export type OfferedClass = {
@@ -782,6 +856,11 @@ export type Offers = {
    */
   removed: Array<string>;
 };
+
+/**
+ * Which of two readings says something the other does not.
+ */
+export type Only = "before" | "after";
 
 /**
  * One thing a fold would overrule: something the shared variant says, put there by someone

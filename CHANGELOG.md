@@ -3,6 +3,23 @@
 The bench is versioned by [Semantic Versioning](https://semver.org). What counts as its public face, and when each
 number moves, is in CLAUDE.md under "Versions". Newest first.
 
+## 0.8.0 (2026-12-11)
+
+B4, compact: a long variant made short, and proved to say the same.
+
+- Added: `compact` replaces a variant's change files with the fewest that say the same, one for each schema or
+  model and package. It takes the `variant` and `of`: `mine` (your own changes to it) or `shared` (the variant as
+  everyone reads it). The new files are proved against the old before anything is replaced: Gulliver reads the
+  library both ways and every statement is compared. If they differ, nothing is replaced and `differs` lists
+  what only one reading says. The Changes sheet has a button for it.
+- Added: `changes` says in `undo` which file `undo` would take back, and in `compact` which of `mine` and `shared`
+  there is something to compact in.
+- Changed: `undo` refuses to take back a compacted file, which is many changes.
+- Changed: things and links are given in an order of their own (things by id, links by their ends and name), not
+  the order of the files, so the same model reads and draws the same however its files are split. A picture may
+  be laid out differently than 0.7.0 laid it out.
+- Added: the guide topic `compacting`.
+
 ## 0.7.0 (2026-12-11)
 
 The last three places that did not say what became of a thing, or what kind of refusal it was.

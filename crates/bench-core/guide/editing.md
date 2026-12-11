@@ -39,6 +39,9 @@ class or a property away from a schema is not offered yet.
 **Changes** in the bar opens the variant's changes, newest first. **Undo** takes back your last one, by removing its
 file.
 
+When the list has grown long, **Compact** makes it short again without changing what the variant says: see
+*Compacting a variant*.
+
 The files are ordinary Gulliver YAML. You may write or mend one in any editor; the bench follows the files and draws
 again.
 

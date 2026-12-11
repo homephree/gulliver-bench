@@ -969,11 +969,13 @@ main tr.absent th code {
   background: var(--ground);
 }
 #overrules ul,
+#compacted ul,
 #compared ul {
   padding-left: 0;
   list-style: none;
 }
 #overrules li,
+#compacted li,
 #compared li {
   padding: 5px 0;
   border-bottom: 1px solid var(--line);

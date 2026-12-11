@@ -29,6 +29,12 @@ Gulliver itself is a sibling checkout at `../gulliver` and is used unchanged.
 - Sharing and comparing (B3) in `bench-core`: `share.rs` (a fold of `changes/P/V/` into `variants/V/`; what it would
   overrule is found by reading common, the shared variant, and the shared variant with the person's changes),
   `compare/` (below). In the page: `Compare.tsx`, and Share in `Changes.tsx`.
+- Compacting (B4) in `bench-core`: `compact/mod.rs` (the command: what is to be replaced, the staging folder, the
+  proof, the swap), `compact/model.rs` (a model's difference between two readings, written as parts by package),
+  `compact/schema.rs` (a schema's files folded as Gulliver merges them), and `proof.rs` (every statement of every
+  schema and model in two readings, compared; B5 uses it too). Nothing is replaced unless the proof finds no
+  difference. `kernel.rs` gives things and links in an order of its own (`Seen::in_order`), so that the same model
+  draws the same however its files are split. In the page: Compact in `Changes.tsx`.
 - What became of a thing (0.6.0) is said one way and worked out in one place. `bench_view::Change` is the word:
   `added`, `changed`, `removed`. `compare/comparison.rs` has `Comparison`, every thing that differs between two
   versions of one target and what differs in each, made once by `Comparison::between` from what each version says

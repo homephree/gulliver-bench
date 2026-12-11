@@ -68,6 +68,24 @@ pub struct Seen {
     pub links: Vec<SeenLink>,
 }
 
+impl Seen {
+    /// Puts things and links in an order of their own: things by id, and links by where they
+    /// leave, their name and where they arrive. Gulliver gives both in the order its files say
+    /// them. A schema or a model must read and draw the same however many files it is written
+    /// in and in whatever order, or compacting a variant would move its pictures about.
+    fn in_order(mut things: Vec<SeenThing>, mut links: Vec<SeenLink>) -> Seen {
+        things.sort_by(|one, other| one.id.cmp(&other.id));
+        links.sort_by(|one, other| {
+            let (one, other) = (
+                (&one.from, &one.name, &one.to),
+                (&other.from, &other.name, &other.to),
+            );
+            one.cmp(&other)
+        });
+        Seen { things, links }
+    }
+}
+
 pub struct SeenThing {
     pub id: String,
     pub kind: String,
@@ -367,27 +385,18 @@ impl Kernel {
         };
         let _ = gulliver::diagnostic::take_warnings();
         let drawn = drawn.map_err(problem)?;
-        Ok(Seen {
-            things: drawn
-                .nodes
-                .into_iter()
-                .map(|node| SeenThing {
-                    id: node.id,
-                    kind: node.type_iri,
-                    label: node.label,
-                    details: node.details,
-                })
-                .collect(),
-            links: drawn
-                .edges
-                .into_iter()
-                .map(|edge| SeenLink {
-                    from: edge.source,
-                    to: edge.target,
-                    name: edge.type_iri,
-                })
-                .collect(),
-        })
+        let things = drawn.nodes.into_iter().map(|node| SeenThing {
+            id: node.id,
+            kind: node.type_iri,
+            label: node.label,
+            details: node.details,
+        });
+        let links = drawn.edges.into_iter().map(|edge| SeenLink {
+            from: edge.source,
+            to: edge.target,
+            name: edge.type_iri,
+        });
+        Ok(Seen::in_order(things.collect(), links.collect()))
     }
 
     /// The files that make up a schema or a model, in the order Gulliver numbers them: a query's

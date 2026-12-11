@@ -21,7 +21,7 @@ use crate::kernel::Kernel;
 use crate::library::{Kind, Target};
 use crate::project::Project;
 use crate::variant::{self, DRAFT, Folders, Variant};
-use crate::{Error, check};
+use crate::{Error, check, compact};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -326,6 +326,12 @@ pub struct Changes {
     pub changes: Vec<ChangeSummary>,
     /// Everything Gulliver's check finds wrong in what the variant changes.
     pub failures: Vec<check::Failure>,
+    /// The file `undo` would take back: the person's last change, while it is a file of its
+    /// own. Nothing when the person has made no change, or none since compacting.
+    pub undo: Option<String>,
+    /// Which of its files `compact` has something to do with: the person's own changes, the
+    /// shared ones, both or neither.
+    pub compact: Vec<compact::Of>,
 }
 
 /// What `undo` answers.
@@ -350,6 +356,9 @@ pub struct OfVariant {
 
 /// The words that begin the comment line recording what a change broke.
 const BROKE: &str = "# broke: ";
+
+/// What stands between the names of the people who made the changes one file holds.
+pub(crate) const AND: &str = " and ";
 
 /// Makes the change a person asks for: writes it as the next file of their folder for the
 /// variant, has Gulliver read the variant again, and checks it.
@@ -448,7 +457,7 @@ pub fn change(desk: &mut Desk, person: &str, ask: &Ask) -> Result<Changed, Error
 }
 
 /// Returns the time now on this machine, as a change's first comment writes it.
-fn now() -> String {
+pub(crate) fn now() -> String {
     jiff::ZonedDateTime::now()
         .strftime("%Y-%m-%d %H:%M")
         .to_string()
@@ -494,6 +503,17 @@ pub(crate) struct Heading {
 }
 
 impl Heading {
+    /// Returns who made the changes the file holds: one person, or after compacting several.
+    pub(crate) fn writers(&self) -> impl Iterator<Item = &str> {
+        self.who.iter().flat_map(|who| who.split(AND))
+    }
+
+    /// Returns the lines that record what the file's changes broke, as the file writes them.
+    pub(crate) fn broke(&self) -> String {
+        let line = |broke: &String| format!("{BROKE}{broke}\n");
+        self.broke.iter().map(line).collect()
+    }
+
     /// Reads the comments at the head of a change file: `# who, when: what`, then a line for
     /// each thing the change broke. A file written by hand may have neither.
     pub(crate) fn read(file: &Path) -> Heading {
@@ -592,11 +612,35 @@ pub fn changes(desk: &mut Desk, person: &str, ask: &OfVariant) -> Result<Changes
     };
     let mut changes = newest_first(&mine, true);
     changes.extend(newest_first(&shared, false));
+    let undo = last_of_mine(&folders, name).ok();
     Ok(Changes {
         variant: name.clone(),
         changes,
         failures,
+        undo: undo.map(|file| project.shown(&file)),
+        compact: compact::offered(&folders),
     })
+}
+
+/// Returns the file `undo` takes back: the last of the person's own changes to a variant.
+///
+/// # Errors
+///
+/// [`Error::Invalid`] when the person has no change of their own there, and when the last is a
+/// compacted file, which holds many changes.
+fn last_of_mine(folders: &Folders, name: &str) -> Result<PathBuf, Error> {
+    let Some(last) = variant::change_files(&folders.mine).pop() else {
+        return Err(Error::Invalid(format!(
+            "you have no change of your own in `{name}` to undo."
+        )));
+    };
+    if compact::is_compacted(&last) {
+        return Err(Error::Invalid(format!(
+            "your changes in `{name}` have been compacted, so the last of them is no longer a \
+             file of its own to take back. A change made since then can be undone."
+        )));
+    }
+    Ok(last)
 }
 
 /// Undoes the person's last change to a variant: removes its file.
@@ -611,12 +655,7 @@ pub fn undo(project: &Project, person: &str, ask: &OfVariant) -> Result<Undone, 
             "common has no changes to undo. Name a variant.".into(),
         ));
     };
-    let folders = Folders::of(project, person, name);
-    let Some(last) = variant::change_files(&folders.mine).pop() else {
-        return Err(Error::Invalid(format!(
-            "you have no change of your own in `{name}` to undo."
-        )));
-    };
+    let last = last_of_mine(&Folders::of(project, person, name), name)?;
     let undone = summary(project, &last, true, &[]);
     std::fs::remove_file(&last).map_err(|problem| {
         Error::Project(format!(
@@ -632,14 +671,14 @@ pub fn undo(project: &Project, person: &str, ask: &OfVariant) -> Result<Undone, 
 }
 
 /// Writes a part as the YAML Gulliver reads.
-fn yaml<P: Serialize>(part: &P) -> Result<String, Error> {
+pub(crate) fn yaml<P: Serialize>(part: &P) -> Result<String, Error> {
     serde_saphyr::to_string(part).map_err(|problem| {
         Error::Internal(format!("a change could not be written as YAML: {problem}"))
     })
 }
 
 /// Reads every file of a target with `read`, in the order Gulliver reads them.
-fn parts_of<P>(
+pub(crate) fn parts_of<P>(
     kernel: &mut Kernel,
     target: &Target,
     read: fn(&Path) -> Result<P, Error>,
@@ -656,7 +695,7 @@ fn parts_of<P>(
 
 /// Gathers the entries every part gives for one list of its header, each once, in the order they
 /// are first written.
-fn gathered<'a>(lists: impl Iterator<Item = &'a Vec<String>>) -> Vec<String> {
+pub(crate) fn gathered<'a>(lists: impl Iterator<Item = &'a Vec<String>>) -> Vec<String> {
     let mut all: Vec<String> = Vec::new();
     for entry in lists.flatten() {
         if !all.contains(entry) {

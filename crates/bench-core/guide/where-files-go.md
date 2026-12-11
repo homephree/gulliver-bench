@@ -14,8 +14,8 @@ A project is a folder. This is what is in it.
 | `models/`, `schemas/` | Common's own files. One file for each package, where that can be done. | you |
 | `legend.yaml` | The bands of the map: which class sits in which. Optional; see *The map*. | you |
 | `tests/` | Common's regression tests. | you |
-| `variants/` | Shared variants, one folder each. | the bench, when a variant is shared |
-| `changes/<your name>/` | Your own changes, one folder for each variant you are working on. | the bench, when you change something |
+| `variants/` | Shared variants, one folder each. | the bench, when a variant is shared or compacted |
+| `changes/<your name>/` | Your own changes, one folder for each variant you are working on. | the bench, when you change something or compact |
 | `guide/` | The project's own topics for this guide, one Markdown file each. Optional. | you |
 
 The project's first page shows the same list for the project that is open, and says which are there.
@@ -23,7 +23,8 @@ The project's first page shows the same list for the project that is open, and s
 ## What the bench writes
 
 The bench writes in two places only: your own folder under `changes/`, and `variants/`. Each change you make is a
-file in the first; **Share** moves your files of a variant into the second. It never edits common's files as you work.
+file in the first; **Share** moves your files of a variant into the second. **Compact** replaces the change files of
+one or the other with fewer that say the same (see *Compacting a variant*). It never edits common's files as you work.
 
 Making a new project is the one other time it writes: `new-project` writes `bench.yaml`, and `gulliver.yaml` where the
 folder has none, and only where neither is there yet.

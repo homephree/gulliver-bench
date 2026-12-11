@@ -47,6 +47,7 @@ fn example(command: Command, folder: &Path) -> Vec<Value> {
         }
         Command::Changes | Command::Undo => vec![json!({ "variant": "draft" })],
         Command::Share => vec![json!({ "variant": "evening" })],
+        Command::Compact => vec![json!({ "variant": "draft" })],
         Command::Compare => vec![
             json!({ "to": "evening" }),
             json!({ "from": "evening", "to": "draft", "target": "model:@corner-clinic" }),
@@ -454,6 +455,7 @@ fn the_guide_lists_its_topics_and_a_project_may_add_its_own() {
             "variants",
             "editing",
             "sharing",
+            "compacting",
             "comparing",
             "reading-a-check",
             "where-files-go",

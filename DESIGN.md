@@ -672,6 +672,59 @@ Limits, known and left:
   What this costs: `thing` in a variant now reads what the target says in both versions, on every selection.
 - `place.rs`'s long functions, which were to be tidied at the start of this step, were left as they are.
 
+### What B4 built (2026-12-11)
+
+Compacting, with the proof: a long variant made short. Version 0.8.0.
+
+- **Compact** (§4.6, `compact/`): `compact` takes a `variant` and which of its files, `of`: `mine` (the person's own
+  changes to it, the default) or `shared` (the variant as everyone reads it). It replaces the folder's change files
+  with one for each schema or model and package, named `NNNN-compact-<id>-<package>.<kind>.yaml` and numbered from
+  one, so the next change is the next file as ever. `variant.yaml` and any other file in the folder are left.
+- **A model is compacted by its difference** (`compact/model.rs`), not by replaying its files. Gulliver reads the
+  model without the folder's files and with them; what each of the model's own elements says in the two readings is
+  set side by side, and only the difference is written: an element declared, `retract`, `unset`, `unlink`, `links`.
+  So what was added and removed leaves nothing, a property set several times leaves its last value, and a thing
+  removed and put back is not mentioned. Names are written as the model's own files write them.
+- **A schema is compacted by folding its files** (`compact/schema.rs`), as Gulliver merges the parts of one: every
+  declaration of a class becomes one, and the last declaration of a property is kept. Where the files say twice
+  what a part can say once (a description, or what a part takes away), the fold begins a later file; that is the
+  only time a package has more than one.
+- **The proof** (`proof.rs`, which B5 uses too). The new files are written into a folder beside the variant's whose
+  name begins with a dot, so nothing reads it. Gulliver then reads the library with the old files and with the new,
+  and every statement (triple) of every schema and model is compared, read with one plain query and nothing left
+  out. A thing with no id is written as what it says, since its label differs from one reading to the next; a
+  statement made twice is one. Where the person has changes of their own above a shared variant, the proof is made
+  with them too. If the readings are the same, the old files are removed and the new moved in. If they differ, or
+  Gulliver cannot read the new files, **nothing is replaced**, and `differs` lists each statement only one reading
+  makes.
+- **A compacted file says who** made the changes in it (`# ann and ben, <when>: the changes to ..., compacted`), and
+  `share` reads each of them when it says whose work a fold would overrule. What the changes broke when they were
+  made is kept with the first file.
+- **`changes` says what can be done**: `undo` is the file `undo` would take back (nothing, when the last is a
+  compacted file, which `undo` refuses), and `compact` lists which of `mine` and `shared` has something to gain. The
+  page's Changes sheet shows a button for each and holds no rule of its own.
+- **The same model reads and draws the same, however its files are split.** Gulliver gives things and links in the
+  order its files say them, so a compacted variant came out laid out differently. The kernel now gives things by
+  id and links by their ends and name (`Seen::in_order`), for every view. Pictures made by 0.7.0 may be laid out
+  differently by 0.8.0; from here they do not move.
+- Checked by `tests/compacting.rs`: a variant of 22 changes becomes 6 files and says the same (`compare`, the text,
+  the tables, the map, the flow, the inheritance picture, the check); it is worked on afterwards as before; a
+  shared variant is compacted for everyone with a second person's changes above it; a file written by hand that
+  says what the bench does not write is caught by the proof, and nothing is written.
+- Guide: `compacting`.
+
+What it does not do, and what it costs:
+
+- It compacts what the bench itself writes. A model file written by hand with a link that has an id of its own
+  (`relationships:`), a `restore`, or a link to another model's element under a label none of the files uses is not
+  written again; the proof finds what is missing and nothing is replaced. The variant goes on as a long one.
+- The old files are removed and the new moved in one after another, not in one step. If the program is stopped
+  between the two, the new files are still in the staging folder beside the variant's.
+- The proof reads every schema and model on the library twice, or four times when the person has changes above a
+  shared variant. On Corner Clinic that is a second or two.
+- The count of statements is not compared, only which are made: Gulliver writes the shapes it checks by once for
+  each file, and they have no ids.
+
 ## 13. Decisions
 
 Taken by the owner on 2026-12-06, in answer to the first draft of this design.

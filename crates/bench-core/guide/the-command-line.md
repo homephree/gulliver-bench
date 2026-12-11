@@ -41,6 +41,7 @@ gulliver-bench help                     this, and the list of commands
 | `changes` | a `variant`'s changes, newest first, with what its check finds wrong |
 | `undo` | takes back your last change to a `variant` |
 | `share` | moves your changes to a `variant` to where everyone reads them; lists what it would overrule first |
+| `compact` | replaces a `variant`'s changes (`of`: `mine` or `shared`) with the fewest files that say the same, if it can prove they do |
 | `compare` | how two versions differ, `from` one `to` another: what was added, removed and changed, and the checks |
 | `offers` | what can be added or set: the classes, the properties a thing may have, what was removed |
 | `stamp` | a value that changes when the library's files do |

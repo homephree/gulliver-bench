@@ -30,7 +30,7 @@ use crate::kernel::{Kernel, Reading};
 use crate::library::{OfLibrary, OfTarget};
 use crate::project::{self, Project};
 use crate::variant::{self, Folders, Variant};
-use crate::{Error, change, find, guide, library, offers, setup, share, thing, views};
+use crate::{Error, change, compact, find, guide, library, offers, setup, share, thing, views};
 use schemars::generate::SchemaSettings;
 use schemars::transform::RecursiveTransform;
 use schemars::{JsonSchema, Schema};
@@ -213,6 +213,8 @@ pub enum Command {
     Undo,
     /// Shares the person's changes to a variant with everyone on the project.
     Share,
+    /// Replaces a variant's changes with the fewest files that say the same.
+    Compact,
     /// How two versions differ: common and a variant, or two variants.
     Compare,
     /// What can be added or set.
@@ -326,6 +328,11 @@ impl Command {
                  project reads them. What that would overrule that someone else put there is \
                  listed first, and nothing is written over it unless the call says so."
             }
+            Command::Compact => {
+                "Compacts a variant: replaces its change files with the fewest that say the same, \
+                 one for each schema or model and package. The old files and the new are read \
+                 and compared first, and nothing is replaced unless they say the same."
+            }
             Command::Compare => {
                 "How two versions differ, common or any variant with any other: every class and \
                  element added, removed or changed, with what changed in each, and what the \
@@ -360,6 +367,7 @@ impl Command {
             Command::Change => schema_of::<change::Ask>(),
             Command::Offers => schema_of::<offers::Ask>(),
             Command::Share => schema_of::<share::Ask>(),
+            Command::Compact => schema_of::<compact::Ask>(),
             Command::Compare => schema_of::<compare::Ask>(),
             Command::Changes | Command::Undo => schema_of::<change::OfVariant>(),
             Command::Contents | Command::Views => schema_of::<OfTarget>(),
@@ -496,6 +504,10 @@ impl Command {
             Command::Share => {
                 let ask: share::Ask = self.read(arguments)?;
                 json(share::share(opened(held)?, person, &ask))
+            }
+            Command::Compact => {
+                let ask: compact::Ask = self.read(arguments)?;
+                json(compact::compact(&opened(held)?.project, person, &ask))
             }
             Command::Compare => {
                 let ask: compare::Ask = self.read(arguments)?;

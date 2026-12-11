@@ -26,6 +26,7 @@ pub const TOPICS: &[(&str, &str)] = topics![
     "variants",
     "editing",
     "sharing",
+    "compacting",
     "comparing",
     "reading-a-check",
     "where-files-go",

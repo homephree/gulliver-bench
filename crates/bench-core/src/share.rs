@@ -14,6 +14,7 @@ use crate::project::Project;
 use crate::variant::{self, ABOUT_FILE, DRAFT, Folders, Variant};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use ts_rs::TS;
 
@@ -316,15 +317,17 @@ fn clashes(theirs: &ThingCompared, mine: &ThingCompared) -> Vec<Detail> {
     }
 }
 
-/// Who wrote each file of a shared variant, with the file's text.
-struct Authors(Vec<(Option<String>, String)>);
+/// Who wrote each file of a shared variant, with the file's text. A file has one writer, or
+/// after compacting several, or says nothing of who wrote it.
+struct Authors(Vec<(Vec<String>, String)>);
 
 impl Authors {
     /// Reads the change files of a shared variant.
     fn of(shared: &Path) -> Authors {
         let read = |file: PathBuf| {
             let text = std::fs::read_to_string(&file).unwrap_or_default();
-            (Heading::read(&file).who, text)
+            let writers = Heading::read(&file).writers().map(str::to_string).collect();
+            (writers, text)
         };
         Authors(
             variant::change_files(shared)
@@ -340,18 +343,13 @@ impl Authors {
     fn others(&self, id: &str, person: &str) -> Option<Vec<String>> {
         let named = short(id);
         let naming = self.0.iter().filter(|(_, text)| text.contains(named));
-        let writers: Vec<Option<&str>> = naming.map(|(who, _)| who.as_deref()).collect();
-        if !writers.is_empty() && writers.iter().all(|who| *who == Some(person)) {
+        let writers: Vec<&Vec<String>> = naming.map(|(writers, _)| writers).collect();
+        let only_mine = |writers: &&Vec<String>| writers.as_slice() == [person];
+        if !writers.is_empty() && writers.iter().all(only_mine) {
             return None;
         }
-        let mut names: Vec<String> = writers
-            .into_iter()
-            .flatten()
-            .filter(|who| *who != person)
-            .map(str::to_string)
-            .collect();
-        names.sort();
-        names.dedup();
-        Some(names)
+        let others = writers.into_iter().flatten();
+        let names: BTreeSet<&String> = others.filter(|who| *who != person).collect();
+        Some(names.into_iter().cloned().collect())
     }
 }

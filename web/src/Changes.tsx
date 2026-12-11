@@ -1,8 +1,30 @@
-// The list of a variant's changes (DESIGN.md §5.5): newest first, what each broke, Undo, and what
-// the check finds wrong. All of it is the bench's answer to `changes`.
+// The list of a variant's changes (DESIGN.md §5.5): newest first, what each broke, Undo, Compact,
+// and what the check finds wrong. All of it is the bench's answer to `changes`.
 
 import { useEffect, useState } from "react";
-import { call, type Changes as Listed, type Shared, type VariantSummary } from "./bench";
+import {
+  call,
+  type Changes as Listed,
+  type Compacted,
+  type Of,
+  type Shared,
+  type VariantSummary,
+} from "./bench";
+
+/// How many of the statements that differ are shown. The answer holds them all.
+const DIFFERENCES_SHOWN = 12;
+
+/// The words on the button that compacts each of a variant's two sets of files.
+const COMPACT: Record<Of, { label: string; title: string }> = {
+  mine: {
+    label: "Compact your changes",
+    title: "Replace your own changes with the fewest files that say the same",
+  },
+  shared: {
+    label: "Compact the shared changes",
+    title: "Replace the changes everyone reads with the fewest files that say the same",
+  },
+};
 
 export function Changes({
   variant,
@@ -55,6 +77,17 @@ export function Changes({
       (e) => setProblem(String(e)),
     );
   };
+  // Compacting: what the bench said of the last time it was asked.
+  const [compacted, setCompacted] = useState<Compacted | null>(null);
+  const compact = (of: Of) =>
+    call<Compacted>("compact", { variant, of }).then(
+      (answer) => {
+        setProblem("");
+        setCompacted(answer);
+        if (answer.written) onUndone();
+      },
+      (e) => setProblem(String(e)),
+    );
   const changes = listed?.changes ?? [];
   return (
     <div id="changes" onClick={(e) => e.target === e.currentTarget && onClose()}>
@@ -64,9 +97,19 @@ export function Changes({
             Changes in <em>{variant}</em>
           </h2>
           <span>
-            <button title="Take back your last change" disabled={!changes[0]?.mine} onClick={undo}>
+            <button title="Take back your last change" disabled={!listed?.undo} onClick={undo}>
               Undo
             </button>
+            {listed?.compact.map((of) => (
+              <button
+                key={of}
+                id={`compact-${of}`}
+                title={COMPACT[of].title}
+                onClick={() => compact(of)}
+              >
+                {COMPACT[of].label}
+              </button>
+            ))}
             <button
               className="help"
               title="How to: editing"
@@ -159,6 +202,42 @@ export function Changes({
             <button id="share-anyway" onClick={() => share("write")}>
               Share all the same
             </button>
+          </section>
+        )}
+        {compacted && (
+          <section id="compacted">
+            {compacted.written ? (
+              <p className="soft small">
+                Compacted: {compacted.replaced.length} files are now {compacted.files.length}, and
+                say the same.{" "}
+                <a onClick={() => onGuide("compacting")} title="How to: compacting">
+                  ?
+                </a>
+              </p>
+            ) : (
+              <>
+                <p className="problem">
+                  Nothing was compacted: the new files would not say what the old ones do.{" "}
+                  <a onClick={() => onGuide("compacting")} title="How to: compacting">
+                    ?
+                  </a>
+                </p>
+                <ul>
+                  {compacted.differs.slice(0, DIFFERENCES_SHOWN).map((differs, i) => (
+                    <li key={i} className="small">
+                      <span className="soft">only {differs.only}:</span>{" "}
+                      <code>{differs.subject}</code> <code>{differs.property}</code>{" "}
+                      <code>{differs.value}</code>
+                    </li>
+                  ))}
+                </ul>
+                {compacted.differs.length > DIFFERENCES_SHOWN && (
+                  <p className="soft small">
+                    and {compacted.differs.length - DIFFERENCES_SHOWN} more.
+                  </p>
+                )}
+              </>
+            )}
           </section>
         )}
         {listed && changes.length === 0 && <p className="soft">No changes yet.</p>}
