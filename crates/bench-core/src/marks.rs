@@ -27,20 +27,22 @@ const DESCRIPTIONS: &str = "SELECT ?class ?about WHERE { ?class rdfs:comment ?ab
 
 /// Everything one thing says: enough to tell whether two readings of it are the same.
 #[derive(Debug, Default, PartialEq, Eq)]
-struct Words {
-    name: String,
-    class: Option<String>,
+pub struct Words {
+    /// Its name.
+    pub name: String,
+    /// An element's class.
+    pub class: Option<String>,
     /// Each property with its value: an element's, or what a class's holds.
-    says: BTreeSet<(String, String)>,
+    pub says: BTreeSet<(String, String)>,
     /// Each link that leaves it: its name and the thing it reaches.
-    links: BTreeSet<(Option<String>, String)>,
+    pub links: BTreeSet<(Option<String>, String)>,
     /// A class's descriptions.
-    about: BTreeSet<String>,
+    pub about: BTreeSet<String>,
 }
 
 /// What every thing of a schema or a model says in one reading of the library, by the thing's id.
 #[derive(Debug, Default)]
-pub struct Said(HashMap<String, Words>);
+pub struct Said(pub HashMap<String, Words>);
 
 impl Said {
     /// Reads what every thing of a target says.

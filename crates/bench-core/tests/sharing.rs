@@ -1,0 +1,486 @@
+//! B3, sharing and comparing (DESIGN.md §12): two people work on one variant, a fold that would
+//! overrule is caught before it is written, and a comparison says what differs as a list, on the
+//! picture and in the checks.
+
+use bench_core::{Bench, Command, Error};
+use serde_json::{Value, json};
+use std::path::Path;
+
+mod common;
+use common::{PERSON, copy, files};
+
+const MODEL: &str = "model:@corner-clinic";
+/// The first of the two people, who shares the variant.
+const ANN: &str = PERSON;
+/// The second, who changes what the first shared.
+const BEN: &str = "ben";
+
+fn call(bench: &Bench, person: &str, command: Command, arguments: Value) -> Value {
+    bench
+        .call(person, command, &arguments)
+        .unwrap_or_else(|problem| panic!("{command}: {problem}"))
+}
+
+/// Makes one change to the model, as one person, in one variant.
+fn change(bench: &Bench, person: &str, variant: &str, change: Value) {
+    let ask = json!({ "target": MODEL, "variant": variant, "change": change });
+    call(bench, person, Command::Change, ask);
+}
+
+fn describe(id: &str, words: &str) -> Value {
+    json!({ "do": "set-property", "id": id, "property": "description", "values": [words] })
+}
+
+/// Finds the entry of a list whose `key` ends with `value`.
+fn entry<'a>(list: &'a Value, key: &str, value: &str) -> &'a Value {
+    let mut entries = list.as_array().unwrap().iter();
+    let found = entries.find(|entry| {
+        entry[key]
+            .as_str()
+            .is_some_and(|text| text.ends_with(value))
+    });
+    found.unwrap_or_else(|| panic!("nothing has {key} ending {value}"))
+}
+
+/// The names of the files under one folder of a project.
+fn names(project: &Path, folder: &str) -> Vec<String> {
+    let all = files(project);
+    let inside = all.keys().filter_map(|name| name.strip_prefix(folder));
+    inside.map(str::to_string).collect()
+}
+
+/// Ann changes the surgery's hours and takes the nurses away, and shares it as `longer-hours`.
+fn shared_by_ann(name: &str) -> (Bench, std::path::PathBuf) {
+    let project = copy(name);
+    let bench = Bench::open(&project).unwrap();
+    change(
+        &bench,
+        ANN,
+        "common",
+        describe("svc-day-surgery", "Weekdays, eight to seven."),
+    );
+    change(
+        &bench,
+        ANN,
+        "draft",
+        json!({ "do": "remove-element", "id": "staff-nurses" }),
+    );
+    let ask = json!({ "variant": "draft", "name": "longer-hours", "about": "Opening longer." });
+    let shared = call(&bench, ANN, Command::Share, ask);
+    assert_eq!(shared["written"], true);
+    (bench, project)
+}
+
+#[test]
+fn sharing_moves_a_persons_changes_to_where_everyone_reads_them() {
+    let project = copy("share-moves");
+    let bench = Bench::open(&project).unwrap();
+    change(
+        &bench,
+        ANN,
+        "common",
+        describe("svc-day-surgery", "Weekdays, eight to seven."),
+    );
+
+    // `draft` is given a proper name when it is shared.
+    let unnamed = bench.call(ANN, Command::Share, &json!({ "variant": "draft" }));
+    assert!(matches!(unnamed, Err(Error::Invalid(said)) if said.contains("`name`")));
+
+    let ask = json!({ "variant": "draft", "name": "longer-hours", "about": "Opening longer." });
+    let shared = call(&bench, ANN, Command::Share, ask);
+    assert_eq!(
+        (shared["variant"].as_str(), shared["written"].as_bool()),
+        (Some("longer-hours"), Some(true))
+    );
+    assert_eq!(
+        shared["files"],
+        json!(["variants/longer-hours/0001-set-property-svc-day-surgery.model.yaml"])
+    );
+    assert_eq!(
+        names(&project, "variants/longer-hours/"),
+        [
+            "0001-set-property-svc-day-surgery.model.yaml",
+            "variant.yaml"
+        ]
+    );
+    // Nothing of Ann's own is left, and her folder for it is gone.
+    assert!(names(&project, "changes/").is_empty());
+
+    // Ben, who made none of it, reads it, and it says what it is for.
+    let variants = call(&bench, BEN, Command::Variants, Value::Null);
+    let variant = entry(&variants["variants"], "name", "longer-hours");
+    assert_eq!(
+        (
+            variant["shared"].as_bool(),
+            variant["mine"].as_bool(),
+            variant["about"].as_str()
+        ),
+        (Some(true), Some(false), Some("Opening longer."))
+    );
+    let ask = json!({ "target": MODEL, "variant": "longer-hours", "id": "svc-day-surgery" });
+    let surgery = call(&bench, BEN, Command::Thing, ask);
+    assert!(surgery.to_string().contains("Weekdays, eight to seven."));
+
+    // There is nothing left to share, and common has nothing to.
+    let again = bench.call(ANN, Command::Share, &json!({ "variant": "longer-hours" }));
+    assert!(matches!(again, Err(Error::Invalid(said)) if said.contains("no changes of your own")));
+    let common = bench.call(ANN, Command::Share, &json!({ "variant": "common" }));
+    assert!(matches!(common, Err(Error::Invalid(_))));
+}
+
+#[test]
+fn a_change_to_a_shared_variant_is_its_makers_own_until_it_is_shared() {
+    let (bench, project) = shared_by_ann("share-then-change");
+    change(
+        &bench,
+        BEN,
+        "longer-hours",
+        describe("staff-gps", "Five partners."),
+    );
+    assert_eq!(
+        names(&project, "changes/"),
+        [
+            "ben/longer-hours/0001-set-property-staff-gps.model.yaml",
+            "ben/longer-hours/variant.yaml"
+        ]
+    );
+    let gps = |person: &str| {
+        let ask = json!({ "target": MODEL, "variant": "longer-hours", "id": "staff-gps" });
+        call(&bench, person, Command::Thing, ask).to_string()
+    };
+    assert!(gps(BEN).contains("Five partners."));
+    assert!(!gps(ANN).contains("Five partners."));
+
+    // It touches nothing Ann put there, so it folds in, numbered after hers.
+    let shared = call(
+        &bench,
+        BEN,
+        Command::Share,
+        json!({ "variant": "longer-hours" }),
+    );
+    assert_eq!(
+        (
+            shared["written"].as_bool(),
+            shared["overrules"].as_array().map(Vec::len)
+        ),
+        (Some(true), Some(0))
+    );
+    assert_eq!(
+        shared["files"],
+        json!(["variants/longer-hours/0003-set-property-staff-gps.model.yaml"])
+    );
+    assert!(gps(ANN).contains("Five partners."));
+    let changes = call(
+        &bench,
+        ANN,
+        Command::Changes,
+        json!({ "variant": "longer-hours" }),
+    );
+    let who: Vec<&str> = changes["changes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|change| change["who"].as_str())
+        .collect();
+    assert_eq!(who, [BEN, ANN, ANN]);
+
+    // A shared variant keeps its name.
+    change(
+        &bench,
+        BEN,
+        "longer-hours",
+        describe("staff-gps", "Six partners."),
+    );
+    let renamed = bench.call(
+        BEN,
+        Command::Share,
+        &json!({ "variant": "longer-hours", "name": "other" }),
+    );
+    assert!(matches!(renamed, Err(Error::Invalid(said)) if said.contains("keeps its name")));
+}
+
+#[test]
+fn a_fold_that_would_overrule_is_caught_before_it_is_written() {
+    let (bench, project) = shared_by_ann("share-overrules");
+    change(
+        &bench,
+        BEN,
+        "longer-hours",
+        describe("svc-day-surgery", "Weekdays, seven to seven."),
+    );
+    change(
+        &bench,
+        BEN,
+        "longer-hours",
+        describe("staff-gps", "Five partners."),
+    );
+    change(
+        &bench,
+        BEN,
+        "longer-hours",
+        json!({ "do": "put-back", "id": "staff-nurses" }),
+    );
+    let before = files(&project);
+
+    let caught = call(
+        &bench,
+        BEN,
+        Command::Share,
+        json!({ "variant": "longer-hours" }),
+    );
+    assert_eq!(caught["written"], false);
+    assert_eq!(files(&project), before, "nothing is written");
+    let overrules = &caught["overrules"];
+    let hours = entry(overrules, "id", "#svc-day-surgery");
+    assert_eq!(
+        (
+            hours["what"].as_str(),
+            hours["property"].as_str(),
+            &hours["theirs"],
+            &hours["yours"],
+            &hours["by"]
+        ),
+        (
+            Some("property"),
+            Some("description"),
+            &json!(["Weekdays, eight to seven."]),
+            &json!(["Weekdays, seven to seven."]),
+            &json!([ANN])
+        )
+    );
+    // Ann took the nurses away, and this puts them back.
+    let nurses = entry(overrules, "id", "#staff-nurses");
+    assert_eq!(
+        (nurses["what"].as_str(), &nurses["yours"]),
+        (Some("thing"), &json!(["Practice nurses"]))
+    );
+    // What Ann did not touch is not listed.
+    let ids = overrules.as_array().unwrap().iter();
+    assert!(
+        ids.into_iter()
+            .all(|overrule| !overrule["id"].as_str().unwrap().ends_with("#staff-gps"))
+    );
+
+    // Said to write all the same, the later fold wins.
+    let ask = json!({ "variant": "longer-hours", "overrule": "write" });
+    let written = call(&bench, BEN, Command::Share, ask);
+    assert_eq!(written["written"], true);
+    assert_eq!(written["overrules"], caught["overrules"]);
+    let ask = json!({ "target": MODEL, "variant": "longer-hours", "id": "svc-day-surgery" });
+    assert!(
+        call(&bench, ANN, Command::Thing, ask)
+            .to_string()
+            .contains("Weekdays, seven to seven.")
+    );
+}
+
+#[test]
+fn changing_what_one_shared_oneself_overrules_nobody() {
+    let (bench, _) = shared_by_ann("share-own");
+    change(
+        &bench,
+        ANN,
+        "longer-hours",
+        describe("svc-day-surgery", "Every day, eight to seven."),
+    );
+    let shared = call(
+        &bench,
+        ANN,
+        Command::Share,
+        json!({ "variant": "longer-hours" }),
+    );
+    assert_eq!(
+        (
+            shared["written"].as_bool(),
+            shared["overrules"].as_array().map(Vec::len)
+        ),
+        (Some(true), Some(0))
+    );
+}
+
+#[test]
+fn a_comparison_lists_what_was_added_removed_and_changed() {
+    let (bench, _) = shared_by_ann("compare-list");
+    change(
+        &bench,
+        ANN,
+        "longer-hours",
+        json!({ "do": "add-element", "id": "svc-evening",
+        "class": "Service", "properties": { "name": ["Evening clinic"] } }),
+    );
+    let compared = call(
+        &bench,
+        ANN,
+        Command::Compare,
+        json!({ "to": "longer-hours" }),
+    );
+    assert_eq!(
+        (compared["from"].as_str(), compared["to"].as_str()),
+        (Some("common"), Some("longer-hours"))
+    );
+    assert_eq!(
+        compared["targets"].as_array().unwrap().len(),
+        1,
+        "only the model differs"
+    );
+    let things = &compared["targets"][0]["things"];
+    let order: Vec<&str> = things
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|thing| thing["change"].as_str().unwrap())
+        .collect();
+    assert_eq!(order, ["added", "changed", "changed", "changed", "removed"]);
+    assert_eq!(entry(things, "id", "#svc-evening")["change"], "added");
+    assert_eq!(entry(things, "id", "#staff-nurses")["change"], "removed");
+    let surgery = entry(things, "id", "#svc-day-surgery");
+    assert_eq!(
+        surgery["details"],
+        json!([{ "what": "property", "name": "description",
+                 "before": ["Weekdays, half past eight to six."],
+                 "after": ["Weekdays, eight to seven."] }])
+    );
+    // What linked to the nurses no longer does.
+    let consult = entry(things, "id", "#proc-consult");
+    assert_eq!(
+        consult["details"],
+        json!([{ "what": "link", "name": "performedBy",
+                 "before": ["staff-gps", "staff-nurses"], "after": ["staff-gps"] }])
+    );
+
+    // The other way about, what was added is removed; and a version is the same as itself.
+    let back = call(
+        &bench,
+        ANN,
+        Command::Compare,
+        json!({ "from": "longer-hours", "to": "common" }),
+    );
+    assert_eq!(
+        entry(&back["targets"][0]["things"], "id", "#svc-evening")["change"],
+        "removed"
+    );
+    let same = call(
+        &bench,
+        ANN,
+        Command::Compare,
+        json!({ "from": "longer-hours", "to": "longer-hours" }),
+    );
+    assert_eq!(same["targets"], json!([]));
+    // Ben has not Ann's unshared element: two people's readings of one variant differ.
+    let bens = call(
+        &bench,
+        BEN,
+        Command::Compare,
+        json!({ "to": "longer-hours", "target": MODEL }),
+    );
+    let ids = bens["targets"][0]["things"].as_array().unwrap().iter();
+    assert!(
+        ids.into_iter()
+            .all(|thing| !thing["id"].as_str().unwrap().ends_with("#svc-evening"))
+    );
+}
+
+#[test]
+fn a_comparison_says_what_the_check_finds_wrong_in_one_and_not_the_other() {
+    let project = copy("compare-checks");
+    let bench = Bench::open(&project).unwrap();
+    call(
+        &bench,
+        ANN,
+        Command::NewVariant,
+        json!({ "name": "broken" }),
+    );
+    // A service of a class the schema has not.
+    change(
+        &bench,
+        ANN,
+        "broken",
+        json!({ "do": "add-element", "id": "odd", "class": "Nonsense" }),
+    );
+    let compared = call(&bench, ANN, Command::Compare, json!({ "to": "broken" }));
+    let checks = &compared["checks"];
+    assert_eq!(checks["only_from"], json!([]));
+    assert!(
+        !checks["only_to"].as_array().unwrap().is_empty(),
+        "{checks}"
+    );
+    assert_eq!(checks["only_to"][0]["target"], MODEL);
+    let back = call(
+        &bench,
+        ANN,
+        Command::Compare,
+        json!({ "from": "broken", "to": "common" }),
+    );
+    assert_eq!(back["checks"]["only_from"], checks["only_to"]);
+}
+
+#[test]
+fn the_difference_is_marked_on_the_picture() {
+    let (bench, _) = shared_by_ann("compare-picture");
+    change(
+        &bench,
+        ANN,
+        "longer-hours",
+        json!({ "do": "add-element", "id": "svc-evening",
+        "class": "Service", "properties": { "name": ["Evening clinic"] } }),
+    );
+    change(
+        &bench,
+        ANN,
+        "longer-hours",
+        json!({ "do": "link", "source": "svc-evening",
+        "property": "serves", "target": "pop-working-adults" }),
+    );
+    let ask = |against: Option<&str>| json!({ "target": MODEL, "variant": "longer-hours", "view": "flow", "against": against });
+    let plain = call(&bench, ANN, Command::View, ask(None));
+    let marked = call(&bench, ANN, Command::View, ask(Some("common")));
+    let svg = marked["svg"].as_str().unwrap();
+    let document = roxmltree::Document::parse(svg).unwrap();
+    let marks_of = |id: &str| -> Vec<String> {
+        let shapes = document.descendants().filter(|node| {
+            node.attribute("data-element")
+                .is_some_and(|element| element.ends_with(id))
+        });
+        shapes
+            .filter_map(|node| node.attribute("class"))
+            .map(str::to_string)
+            .collect()
+    };
+    assert!(
+        marks_of("#svc-evening")
+            .iter()
+            .any(|class| class.contains("added"))
+    );
+    assert!(
+        marks_of("#svc-day-surgery")
+            .iter()
+            .any(|class| class.contains("changed"))
+    );
+    // The nurses are not in the variant, and are drawn in from common as removed.
+    assert!(
+        marks_of("#staff-nurses")
+            .iter()
+            .any(|class| class.contains("removed"))
+    );
+    assert!(!plain["svg"].as_str().unwrap().contains("#staff-nurses"));
+    assert_eq!(
+        marked["things"].as_u64().unwrap(),
+        plain["things"].as_u64().unwrap() + 1
+    );
+    let links = |mark: &str| svg.matches(&format!("class=\"link {mark}\"")).count();
+    assert_eq!((links("added"), links("removed")), (1, 2));
+    // The key says what the marks mean; a picture that is not compared has none.
+    let key = |picture: &Value| -> Vec<String> {
+        let names = picture["key"].as_array().unwrap().iter();
+        names
+            .map(|entry| entry["name"].as_str().unwrap().to_string())
+            .collect()
+    };
+    assert!(key(&marked).ends_with(&["added".into(), "changed".into(), "removed".into()]));
+    assert!(!key(&plain).contains(&"removed".to_string()));
+    assert!(!plain["svg"].as_str().unwrap().contains("removed"));
+
+    // Words are not marked: asked for with `against`, they are the words.
+    let ask = json!({ "target": MODEL, "variant": "longer-hours", "against": "common" });
+    assert_eq!(call(&bench, ANN, Command::View, ask)["kind"], "words");
+}

@@ -453,7 +453,7 @@ fn write(file: &Path, text: &str) -> Result<(), Error> {
 }
 
 /// Returns the number a change file's name begins with.
-fn number(file: &Path) -> Option<u32> {
+pub(crate) fn number(file: &Path) -> Option<u32> {
     let name = file.file_name()?.to_str()?;
     name.split('-').next()?.parse().ok()
 }
@@ -474,8 +474,8 @@ fn next_file(folder: &Path, operation: &Operation, kind: Kind) -> PathBuf {
 
 /// What the comments at the head of a change file say.
 #[derive(Default)]
-struct Heading {
-    who: Option<String>,
+pub(crate) struct Heading {
+    pub(crate) who: Option<String>,
     when: Option<String>,
     what: Option<String>,
     broke: Vec<String>,
@@ -484,7 +484,7 @@ struct Heading {
 impl Heading {
     /// Reads the comments at the head of a change file: `# who, when: what`, then a line for
     /// each thing the change broke. A file written by hand may have neither.
-    fn read(file: &Path) -> Heading {
+    pub(crate) fn read(file: &Path) -> Heading {
         let text = std::fs::read_to_string(file).unwrap_or_default();
         let mut comments = text.lines().take_while(|line| line.starts_with('#'));
         let mut heading = Heading::default();
@@ -527,7 +527,7 @@ fn summary(
 }
 
 /// Returns the schema or model a change file is a part of, read from its name and its `id:`.
-fn target_of(file: &Path) -> Option<Target> {
+pub(crate) fn target_of(file: &Path) -> Option<Target> {
     let name = file.file_name()?.to_str()?;
     let kind = if name.contains(".model.") {
         Kind::Model

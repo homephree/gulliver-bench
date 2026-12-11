@@ -98,6 +98,11 @@ export type CatalogueView = {
 };
 
 /**
+ * What became of a thing from one version to the other.
+ */
+export type Change = "added" | "removed" | "changed";
+
+/**
  * One change of a variant, as `changes` lists it.
  */
 export type ChangeSummary = {
@@ -177,6 +182,24 @@ export type Changes = {
 };
 
 /**
+ * What Gulliver's check finds wrong in one version and not in the other.
+ */
+export type Checks = {
+  /**
+   * What is wrong only in the version compared from: the other put it right.
+   */
+  only_from: Array<Failure>;
+  /**
+   * What is wrong only in the version compared to: it broke this.
+   */
+  only_to: Array<Failure>;
+  /**
+   * How many things are wrong in both alike.
+   */
+  both: number;
+};
+
+/**
  * One value a control can be set to.
  */
 export type Choice = {
@@ -210,6 +233,8 @@ export type Command =
   | "change"
   | "changes"
   | "undo"
+  | "share"
+  | "compare"
   | "offers"
   | "stamp"
   | "guide"
@@ -231,6 +256,28 @@ export type CommandSummary = {
    * The arguments it takes.
    */
   takes: Array<Argument>;
+};
+
+/**
+ * What `compare` answers.
+ */
+export type Compared = {
+  /**
+   * The version compared from.
+   */
+  from: string;
+  /**
+   * The version compared to.
+   */
+  to: string;
+  /**
+   * Every schema and model in which something differs. Empty when the two say the same.
+   */
+  targets: Array<TargetCompared>;
+  /**
+   * What the check finds wrong in one and not in the other.
+   */
+  checks: Checks;
 };
 
 /**
@@ -296,6 +343,28 @@ export type Declared = {
    * The ids of the schemas a model is written against.
    */
   schemas: Array<string>;
+};
+
+/**
+ * One way in which a thing differs.
+ */
+export type Detail = {
+  /**
+   * What it is that differs.
+   */
+  what: What;
+  /**
+   * The property's or the link's name. For a name, a class or a description, that word.
+   */
+  name: string;
+  /**
+   * What the version compared from says. Empty where it says nothing.
+   */
+  before: Array<string>;
+  /**
+   * What the version compared to says. Empty where it says nothing.
+   */
+  after: Array<string>;
 };
 
 /**
@@ -632,6 +701,45 @@ export type Offers = {
 };
 
 /**
+ * One thing a fold would overrule: something the shared variant says, put there by someone
+ * else, that the person's changes say otherwise.
+ */
+export type Overrule = {
+  /**
+   * The schema or model the thing is in, as a command takes it.
+   */
+  target: string;
+  /**
+   * The thing's id in full.
+   */
+  id: string;
+  /**
+   * Its name.
+   */
+  name: string;
+  /**
+   * What it is about the thing: a property, a link, its name, or the thing itself.
+   */
+  what: What;
+  /**
+   * The property's or the link's name.
+   */
+  property: string;
+  /**
+   * What the shared variant says now.
+   */
+  theirs: Array<string>;
+  /**
+   * What it would say after the fold.
+   */
+  yours: Array<string>;
+  /**
+   * Who put it there, where the shared files say. A file written by hand may not.
+   */
+  by: Array<string>;
+};
+
+/**
  * Whose a file is: which of the three places a variant is read from it lies in.
  */
 export type Owner = "common" | "variant" | "mine";
@@ -825,6 +933,29 @@ export type Revealed = {
 };
 
 /**
+ * What `share` answers.
+ */
+export type Shared = {
+  /**
+   * The name the variant is shared under.
+   */
+  variant: string;
+  /**
+   * Whether the changes were shared. They are not when something would be overruled and the
+   * call did not say to write all the same.
+   */
+  written: boolean;
+  /**
+   * The files as they are in the shared variant, or would be, as the project shows them.
+   */
+  files: Array<string>;
+  /**
+   * What the fold overrules that someone else put there.
+   */
+  overrules: Array<Overrule>;
+};
+
+/**
  * What `view` answers: a picture, a grid, words or tables. `kind` says which.
  */
 export type Shown =
@@ -969,6 +1100,28 @@ export type Tables = {
 };
 
 /**
+ * One schema or model in which something differs.
+ */
+export type TargetCompared = {
+  /**
+   * The schema or model, as a command takes it.
+   */
+  target: string;
+  /**
+   * Whether it is a schema or a model.
+   */
+  kind: Kind;
+  /**
+   * Its id.
+   */
+  id: string;
+  /**
+   * The things that differ: added, then changed, then removed, each in name order.
+   */
+  things: Array<ThingCompared>;
+};
+
+/**
  * A view as words.
  */
 export type Text = {
@@ -1091,6 +1244,33 @@ export type Thing = {
    * Nothing, in common and for a thing the variant leaves as common has it.
    */
   mark: Mark | null;
+};
+
+/**
+ * One class or element that differs.
+ */
+export type ThingCompared = {
+  /**
+   * Its id in full.
+   */
+  id: string;
+  /**
+   * Its name, as the later version that has it says it.
+   */
+  name: string;
+  /**
+   * An element's class.
+   */
+  class: string | null;
+  /**
+   * What became of it.
+   */
+  change: Change;
+  /**
+   * For a thing that changed, each way in which it differs. A thing added or removed is itself
+   * the difference and lists none.
+   */
+  details: Array<Detail>;
 };
 
 /**
@@ -1272,3 +1452,8 @@ export type Variants = {
    */
   draft: string;
 };
+
+/**
+ * What it is about a thing that differs.
+ */
+export type What = "name" | "class" | "property" | "link" | "description" | "thing";

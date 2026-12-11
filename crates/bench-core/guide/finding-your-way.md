@@ -23,8 +23,8 @@ changed. The picture draws the same things with a heavier edge, and the text and
 has no marks. What a variant removed is not listed here; **Changes** says so, and with Edit on the properties pane
 offers to put it back.
 
-A mark says that a thing is not as common has it. What exactly is different, side by side, comes with comparing
-variants in a later step.
+A mark says that a thing is not as common has it. What exactly is different, what was removed, and any two
+versions side by side are in **Comparing**.
 
 ## What the page remembers
 

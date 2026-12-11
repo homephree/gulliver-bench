@@ -6,6 +6,7 @@
 pub mod change;
 pub mod check;
 pub mod commands;
+pub mod compare;
 mod error;
 pub mod find;
 pub mod guide;
@@ -16,6 +17,7 @@ pub mod marks;
 pub mod offers;
 pub mod project;
 pub mod setup;
+pub mod share;
 pub mod thing;
 pub mod variant;
 pub mod views;

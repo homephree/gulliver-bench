@@ -23,6 +23,7 @@ import {
 } from "./bench";
 import { Canvas } from "./Canvas";
 import { Changes } from "./Changes";
+import { Compare } from "./Compare";
 import type { Change } from "./Edit";
 import { Guide } from "./Guide";
 import { Find } from "./Find";
@@ -202,6 +203,9 @@ function Workspace({ project, onStart }: { project: ProjectSummary; onStart: () 
   const [edit, setEdit] = useState(false);
   const [offers, setOffers] = useState<Offers | null>(null);
   const [listing, setListing] = useState(false);
+  // The version what is on screen is compared with, and whether the list of differences is up.
+  const [against, setAgainst] = useState("");
+  const [comparing, setComparing] = useState(false);
   // What the last change did, or why it was not made.
   const [made, setMade] = useState<{ changed: Changed | null; problem: string } | null>(null);
   const stamp = useRef<unknown>(null);
@@ -355,6 +359,7 @@ function Workspace({ project, onStart }: { project: ProjectSummary; onStart: () 
       target: look.target,
       variant,
       view: look.view,
+      ...(against ? { against } : {}),
       ...look.set,
       ...(view?.focus && look.focus ? { focus: look.focus } : {}),
       ...(look.shut.length ? { shut: look.shut } : {}),
@@ -370,7 +375,7 @@ function Workspace({ project, onStart }: { project: ProjectSummary; onStart: () 
     return () => {
       stale = true;
     };
-  }, [asked, turn, variant]);
+  }, [asked, turn, variant, against]);
 
   // What is selected: the bench says what it is.
   useEffect(() => {
@@ -465,6 +470,7 @@ function Workspace({ project, onStart }: { project: ProjectSummary; onStart: () 
       if (thing.mark) marks[thing.id] = thing.mark;
   const go = (target: string, id: string) => {
     setListing(false);
+    setComparing(false);
     open(target, id);
   };
   const widen = (pane: "library" | "properties", by: number) =>
@@ -509,6 +515,7 @@ function Workspace({ project, onStart }: { project: ProjectSummary; onStart: () 
           variant={variant}
           onVariant={(name) => {
             setMade(null);
+            if (name === against) setAgainst("");
             setVariant(name);
           }}
           onNew={newVariant}
@@ -524,6 +531,32 @@ function Workspace({ project, onStart }: { project: ProjectSummary; onStart: () 
         >
           Changes
         </button>
+        <span id="compare">
+          <select
+            id="against"
+            aria-label="Compare with"
+            title="Mark on the picture what this version added, changed and removed, compared with another"
+            value={against}
+            onChange={(e) => setAgainst(e.target.value)}
+          >
+            <option value="">Compare with…</option>
+            {variants
+              .filter((v) => v.name !== variant)
+              .map((v) => (
+                <option key={v.name} value={v.name}>
+                  {v.name}
+                </option>
+              ))}
+          </select>
+          <button
+            id="list-differences"
+            title="Everything that differs, and what the check says of each"
+            disabled={!against}
+            onClick={() => setComparing(true)}
+          >
+            Differences
+          </button>
+        </span>
         <Find variant={variant} onGo={go} />
         <span className="who">
           <span
@@ -645,11 +678,34 @@ function Workspace({ project, onStart }: { project: ProjectSummary; onStart: () 
       {listing && (
         <Changes
           variant={variant}
+          summary={variants.find((v) => v.name === variant)}
           turn={turn}
           onUndone={read}
+          onShared={(name) => {
+            setListing(false);
+            if (name === variant) read();
+            else setVariant(name);
+          }}
           onGo={go}
           onGuide={(topic) => setGuide({ topic })}
           onClose={() => setListing(false)}
+        />
+      )}
+      {comparing && against && (
+        <Compare
+          from={against}
+          to={variant}
+          turn={turn}
+          onGo={(target, id, removed) => {
+            // What was removed is only in the version compared from: go there to see it.
+            if (removed) {
+              setAgainst("");
+              setVariant(against);
+            }
+            go(target, id);
+          }}
+          onGuide={(topic) => setGuide({ topic })}
+          onClose={() => setComparing(false)}
         />
       )}
       {guide && (

@@ -25,12 +25,13 @@
 //! turns it into JSON, which is what every way in speaks, and the page's types are generated from
 //! the same structs (`tools/page-types.sh`).
 
+use crate::compare::{self, Before, Side};
 use crate::kernel::{Kernel, Reading};
 use crate::library::{OfLibrary, OfTarget};
 use crate::marks::{Marks, Said};
 use crate::project::{self, Project};
 use crate::variant::{self, Folders, Variant};
-use crate::{Error, change, find, guide, library, offers, setup, thing, views};
+use crate::{Error, change, find, guide, library, offers, setup, share, thing, views};
 use schemars::generate::SchemaSettings;
 use schemars::transform::RecursiveTransform;
 use schemars::{JsonSchema, Schema};
@@ -129,6 +130,26 @@ impl Desk {
     }
 }
 
+impl Desk {
+    /// Reads the version a picture is to be compared against, when the view asked for is a
+    /// picture and names one.
+    ///
+    /// # Errors
+    ///
+    /// As [`Desk::reading`], and [`Error::NotFound`] when there is no such view or the version
+    /// on screen has no such target.
+    fn before(&mut self, person: &str, ask: &views::Ask) -> Result<Option<Before>, Error> {
+        let Some(against) = &ask.against else {
+            return Ok(None);
+        };
+        let (_, kernel) = self.reading(person, &ask.variant)?;
+        let after = Said::of(kernel, &ask.target)?;
+        let (project, kernel) = self.reading(person, against)?;
+        let scene = views::Scene::of(project, kernel, ask)?;
+        Ok(scene.map(|scene| Before::read(scene, &after)))
+    }
+}
+
 /// What `open` takes.
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -149,7 +170,7 @@ fn opened(held: &mut Option<Desk>) -> Result<&mut Desk, Error> {
 }
 
 /// Returns the folder Gulliver's library file lies in, which is where Gulliver is opened.
-fn library_directory(project: &Project) -> PathBuf {
+pub(crate) fn library_directory(project: &Project) -> PathBuf {
     let beside = project.library.parent().unwrap_or(&project.directory);
     beside.to_path_buf()
 }
@@ -216,6 +237,10 @@ pub enum Command {
     Changes,
     /// Takes back the person's last change to a variant.
     Undo,
+    /// Shares the person's changes to a variant with everyone on the project.
+    Share,
+    /// How two versions differ: common and a variant, or two variants.
+    Compare,
     /// What can be added or set.
     Offers,
     /// Whether the library's files have changed.
@@ -322,6 +347,17 @@ impl Command {
             Command::Undo => {
                 "Takes back the person's last change to a variant, by removing its file."
             }
+            Command::Share => {
+                "Shares the person's changes to a variant: moves them to where everyone on the \
+                 project reads them. What that would overrule that someone else put there is \
+                 listed first, and nothing is written over it unless the call says so."
+            }
+            Command::Compare => {
+                "How two versions differ, common or any variant with any other: every class and \
+                 element added, removed or changed, with what changed in each, and what the \
+                 check finds wrong in one and not in the other. `view` with `against` draws the \
+                 same on a picture."
+            }
             Command::Offers => {
                 "What can be added or set: the classes there are to choose from, the properties \
                  the selected thing may be given, and what was removed and can be put back."
@@ -349,6 +385,8 @@ impl Command {
             Command::NewVariant => schema_of::<variant::New>(),
             Command::Change => schema_of::<change::Ask>(),
             Command::Offers => schema_of::<offers::Ask>(),
+            Command::Share => schema_of::<share::Ask>(),
+            Command::Compare => schema_of::<compare::Ask>(),
             Command::Changes | Command::Undo => schema_of::<change::OfVariant>(),
             Command::Contents | Command::Views => schema_of::<OfTarget>(),
             Command::View => schema_of::<views::Ask>(),
@@ -425,8 +463,18 @@ impl Command {
             }
             Command::View => {
                 let ask: views::Ask = self.read(arguments)?;
-                let (project, kernel) = opened(held)?.reading(person, &ask.variant)?;
-                json(views::view(project, kernel, &ask))
+                let desk = opened(held)?;
+                match desk.before(person, &ask)? {
+                    Some(before) => {
+                        let (project, kernel) = desk.reading(person, &ask.variant)?;
+                        let picture = views::drawn(project, kernel, &ask, Some(before));
+                        json(picture.map(views::Shown::Picture))
+                    }
+                    None => {
+                        let (project, kernel) = desk.reading(person, &ask.variant)?;
+                        json(views::view(project, kernel, &ask))
+                    }
+                }
             }
             Command::Thing => {
                 let ask: thing::Ask = self.read(arguments)?;
@@ -461,6 +509,19 @@ impl Command {
             Command::Undo => {
                 let ask: change::OfVariant = self.read(arguments)?;
                 json(change::undo(&opened(held)?.project, person, &ask))
+            }
+            Command::Share => {
+                let ask: share::Ask = self.read(arguments)?;
+                json(share::share(opened(held)?, person, &ask))
+            }
+            Command::Compare => {
+                let ask: compare::Ask = self.read(arguments)?;
+                let desk = opened(held)?;
+                let (_, from) = desk.reading(person, &ask.from)?;
+                let from = Side::read(from, ask.target.as_ref())?;
+                let (_, to) = desk.reading(person, &ask.to)?;
+                let to = Side::read(to, ask.target.as_ref())?;
+                json(Ok(compare::between(&ask, &from, &to)))
             }
             Command::Offers => {
                 let ask: offers::Ask = self.read(arguments)?;

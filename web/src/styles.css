@@ -948,3 +948,59 @@ main tr.absent th code {
 #open button {
   margin-top: 8px;
 }
+
+/* Sharing and comparing */
+#compare {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+#share {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  margin: 8px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--ground);
+}
+#overrules ul,
+#compared ul {
+  padding-left: 0;
+  list-style: none;
+}
+#overrules li,
+#compared li {
+  padding: 5px 0;
+  border-bottom: 1px solid var(--line);
+}
+#compared .change {
+  display: inline-block;
+  min-width: 64px;
+  font-size: 12px;
+  font-weight: 600;
+}
+#compared .added .change {
+  color: #2e8b3d;
+}
+#compared .removed .change {
+  color: #c03a3a;
+}
+#compared .changed .change {
+  color: #c98a0c;
+}
+.detail {
+  margin-left: 68px;
+}
+#overrules .detail {
+  margin-left: 0;
+}
+.detail del {
+  color: #c03a3a;
+}
+.detail ins {
+  color: #2e8b3d;
+  text-decoration: none;
+}

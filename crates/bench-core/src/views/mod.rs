@@ -61,11 +61,12 @@ pub use text::Text;
 pub use whole::{Fit, Whole, fitted, named, whole};
 
 use crate::Error;
+use crate::compare::{self, Before};
 use crate::kernel::Kernel;
 use crate::library::{Kind, Target};
 use crate::project::Project;
 use crate::variant::Variant;
-use bench_view::{Direction, Graph, Layout, Options, Shape, Tone};
+use bench_view::{Direction, Graph, Layout, Mark, Options, Shape, Tone};
 use controls::{Colour, Group, Reach, Setting, Settings};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -197,6 +198,10 @@ pub struct Ask {
     pub variant: Variant,
     /// Which view, as `views` names them. Without one, the first: the text.
     pub view: Option<String>,
+    /// A version to compare with: `common`, or a variant's name. A picture is then drawn with
+    /// what `variant` added to it, changed in it and removed from it marked. Words, tables and
+    /// the matrix are not marked.
+    pub against: Option<Variant>,
     /// The thing the view starts from, for a view that starts from one: its id in full, the last
     /// part of its id, or its name.
     pub focus: Option<String>,
@@ -280,9 +285,39 @@ pub struct Scene<'a> {
     pub key: Option<Vec<Key>>,
     /// Which package each thing is in, kept from [`Scene::everything`] for grouping and colouring.
     package: HashMap<String, String>,
+    /// The version the picture is compared against, when it is.
+    before: Option<Before>,
 }
 
 impl<'a> Scene<'a> {
+    /// Begins the picture of what is asked for, as one version of the library reads it. `None`
+    /// when the view asked for is not a picture.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotFound`] when there is no such view.
+    pub fn of(
+        project: &'a Project,
+        kernel: &'a mut Kernel,
+        ask: &'a Ask,
+    ) -> Result<Option<Scene<'a>>, Error> {
+        let view = ask.view()?;
+        let settings = Settings::of(view, ask);
+        let scene = Scene {
+            project,
+            kernel,
+            view,
+            ask,
+            settings,
+            options: settings.options(),
+            choices: BTreeMap::new(),
+            key: None,
+            package: HashMap::new(),
+            before: None,
+        };
+        Ok(matches!(view.show, Show::Picture(_)).then_some(scene))
+    }
+
     /// Returns everything in the target, each element named by its `name`.
     ///
     /// # Errors
@@ -397,34 +432,74 @@ impl Key {
 /// is not there; [`Error::Project`] when Gulliver cannot read the target or a map has no legend to
 /// go by.
 pub fn view(project: &Project, kernel: &mut Kernel, ask: &Ask) -> Result<Shown, Error> {
-    let view = ask.view()?;
-    match view.show {
+    match ask.view()?.show {
         Show::Grid(grid) => grid(kernel, &ask.target).map(Shown::Grid),
         Show::Text(text) => text(kernel, &ask.target).map(Shown::Words),
         Show::Tables(tables) => tables(kernel, &ask.target).map(Shown::Tables),
-        Show::Picture(resolve) => {
-            let settings = Settings::of(view, ask);
-            let scene = Scene {
-                project,
-                kernel,
-                view,
-                ask,
-                settings,
-                options: settings.options(),
-                choices: BTreeMap::new(),
-                key: None,
-                package: HashMap::new(),
-            };
-            picture(scene, resolve).map(Shown::Picture)
-        }
+        Show::Picture(_) => drawn(project, kernel, ask, None).map(Shown::Picture),
     }
 }
 
-/// Makes a picture: resolves the view, then groups, colours, shuts, places and draws it.
-fn picture(
-    mut scene: Scene,
-    resolve: fn(&mut Scene) -> Result<Graph, Error>,
+/// Draws a view that is a picture, marked with how it differs from another version when one is
+/// given.
+///
+/// # Errors
+///
+/// As [`view()`], and [`Error::Invalid`] when the view is not a picture.
+pub fn drawn(
+    project: &Project,
+    kernel: &mut Kernel,
+    ask: &Ask,
+    before: Option<Before>,
 ) -> Result<Picture, Error> {
+    let Some(mut scene) = Scene::of(project, kernel, ask)? else {
+        return Err(Error::Invalid(format!(
+            "`{}` is not a picture, and cannot be drawn.",
+            ask.view()?.name
+        )));
+    };
+    scene.before = before;
+    picture(scene)
+}
+
+/// Resolves a picture's view as one version of the library reads it, before it is grouped,
+/// coloured or placed, with the package of each of its things.
+///
+/// # Errors
+///
+/// As the view's own: the target is not there, or the thing it starts from is not.
+pub fn resolved(mut scene: Scene) -> Result<(Graph, HashMap<String, String>), Error> {
+    let Show::Picture(resolve) = scene.view.show else {
+        return Ok(Default::default());
+    };
+    let graph = resolve(&mut scene)?;
+    Ok((graph, scene.package))
+}
+
+/// What the marks of a comparison mean, as entries of a picture's key.
+fn marks_key() -> Vec<Key> {
+    let entry = |name: &str, mark: Mark| {
+        let Tone { fill, line } = Tone::marked(mark);
+        Key {
+            name: name.to_string(),
+            fill,
+            line,
+        }
+    };
+    vec![
+        entry("added", Mark::Added),
+        entry("changed", Mark::Changed),
+        entry("removed", Mark::Removed),
+    ]
+}
+
+/// Makes a picture: resolves the view, then groups, colours, shuts, places and draws it.
+fn picture(mut scene: Scene) -> Result<Picture, Error> {
+    let Show::Picture(resolve) = scene.view.show else {
+        return Err(Error::Internal(
+            "a view that is not a picture was drawn".into(),
+        ));
+    };
     let (target, settings) = (&scene.ask.target, scene.settings);
     if target.kind == Kind::Schema && settings.group == Group::Class {
         return Err(Error::Invalid(
@@ -432,7 +507,16 @@ fn picture(
                 .into(),
         ));
     }
-    let resolved = resolve(&mut scene)?;
+    let mut resolved = resolve(&mut scene)?;
+    let compared = scene.before.take();
+    if let Some(before) = &compared {
+        compare::mark(&mut resolved, before);
+        // A thing that was removed is grouped and coloured as it was.
+        for (id, package) in &before.package {
+            let known = scene.package.entry(id.clone());
+            known.or_insert_with(|| package.clone());
+        }
+    }
     // Grouping by class takes the class off each element, so the classes are read first.
     let classes = reshape::classes(&resolved);
     let mut graph = match settings.group {
@@ -443,12 +527,15 @@ fn picture(
     // A thing keeps its colour from one view to the next: a schema's classes are coloured by
     // package however they are grouped, and a model's elements by class unless grouped by package.
     let by_package = target.kind == Kind::Schema || settings.group == Group::Package;
-    let key = match (settings.colour, scene.key.take()) {
+    let mut key = match (settings.colour, scene.key.take()) {
         (Colour::File, _) => colour::by_file(scene.project, scene.kernel, target, &mut graph)?,
         (Colour::Usual, Some(own)) => own,
         (Colour::Usual, None) if by_package => colour::by_name(&mut graph, &scene.package),
         (Colour::Usual, None) => colour::by_name(&mut graph, &classes),
     };
+    if compared.is_some() {
+        key.extend(marks_key());
+    }
     let (mut containers, mut groups) = (Vec::new(), Vec::new());
     graph.walk(&mut |node| {
         if !node.children.is_empty() {

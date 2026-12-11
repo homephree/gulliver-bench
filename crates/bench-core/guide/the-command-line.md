@@ -40,6 +40,8 @@ gulliver-bench help                     this, and the list of commands
 | `change` | makes one change to a `target`, in a `variant`. *Editing* lists the operations |
 | `changes` | a `variant`'s changes, newest first, with what its check finds wrong |
 | `undo` | takes back your last change to a `variant` |
+| `share` | moves your changes to a `variant` to where everyone reads them; lists what it would overrule first |
+| `compare` | how two versions differ, `from` one `to` another: what was added, removed and changed, and the checks |
 | `offers` | what can be added or set: the classes, the properties a thing may have, what was removed |
 | `stamp` | a value that changes when the library's files do |
 | `guide` | this guide: its topics, or one topic with `topic` |
@@ -61,6 +63,7 @@ JSON object:
 ```
 gulliver-bench render model:@corner-clinic flow --out flow.svg --project examples/corner-clinic
 gulliver-bench render schema:@phase around '{"focus": "Service"}' > around-service.svg
+gulliver-bench render model:@corner-clinic flow '{"variant": "longer-hours", "against": "common"}' --out compared.svg
 ```
 
 Without `--out` the SVG goes to standard output. The file is written where you say; the bench does not keep it.

@@ -20,7 +20,7 @@ pub const COMMON: &str = "common";
 pub const DRAFT: &str = "draft";
 
 /// The file in a variant's folder that says what the variant is for.
-const ABOUT_FILE: &str = "variant.yaml";
+pub(crate) const ABOUT_FILE: &str = "variant.yaml";
 
 /// Which version of the library is meant: common, or a variant of it by name.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
@@ -139,7 +139,7 @@ struct About {
 }
 
 /// Reads what a variant's folder says the variant is for. A folder with no such file says nothing.
-fn about(folder: &Path) -> String {
+pub(crate) fn about(folder: &Path) -> String {
     std::fs::read_to_string(folder.join(ABOUT_FILE))
         .ok()
         .and_then(|text| serde_saphyr::from_str::<About>(&text).ok())

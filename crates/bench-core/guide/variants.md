@@ -28,8 +28,8 @@ folder's name, so it is letters, digits, `-`, `_` and `.`.
 
 ## What is not here yet
 
-Sharing a variant with everyone on the project, comparing two variants, compacting a long one and adopting one into
-common come in later steps of the build.
+Compacting a long variant and adopting one into common come in later steps of the build. Sharing and comparing are
+here: see **Sharing a variant** and **Comparing**.
 
 ## From the command line
 

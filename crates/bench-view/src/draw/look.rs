@@ -130,6 +130,15 @@ impl Marking {
     }
 }
 
+impl Tone {
+    /// Returns the colours a mark is drawn in: the wash of a marked box and its line. A key that
+    /// says what the marks of a comparison mean is made of these.
+    pub fn marked(mark: Mark) -> Tone {
+        let Marking { line, wash, .. } = Marking::of(mark);
+        Tone { fill: wash, line }
+    }
+}
+
 /// A shape's classes: what it is, then the word for its mark when it has one.
 fn classes(what: &[&'static str], mark: Option<Mark>) -> Vec<&'static str> {
     let marked = mark.map(|mark| Marking::of(mark).word);

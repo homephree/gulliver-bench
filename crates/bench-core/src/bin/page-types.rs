@@ -3,7 +3,8 @@
 //! page's code is formatted.
 
 use bench_core::{
-    change, commands, find, guide, library, offers, project, setup, thing, variant, views,
+    change, commands, compare, find, guide, library, offers, project, setup, share, thing, variant,
+    views,
 };
 use ts_rs::{Config, ExportError, TS};
 
@@ -35,6 +36,8 @@ fn main() -> Result<(), ExportError> {
     change::Changed::export_all(&config)?;
     change::Changes::export_all(&config)?;
     change::Undone::export_all(&config)?;
+    share::Shared::export_all(&config)?;
+    compare::Compared::export_all(&config)?;
     offers::Offers::export_all(&config)?;
     commands::Stamp::export_all(&config)?;
     guide::Topics::export_all(&config)?;

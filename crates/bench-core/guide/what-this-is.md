@@ -26,7 +26,8 @@ This is the second step of the build. The bench can:
 - show where the project's files are;
 - answer the same commands from the window, from the command line and to an agent.
 
-Variants, changing things, sharing, comparing and the text story come in the steps after.
+It keeps every change in a **variant**, which you **share** with the project when it is ready, and it **compares**
+any two versions. Compacting, adopting into common and the text story come in the steps after.
 
 ## First
 
