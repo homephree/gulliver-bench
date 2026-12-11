@@ -579,6 +579,60 @@ Limits, known and left:
 - The native dialogs (choosing a file or folder, where to save a picture) and `reveal` were not exercised by a test:
   each opens a window of the computer's own.
 
+### What B3 built (2026-12-11)
+
+Sharing and comparing, with two people (two names on one machine) working on one variant. Version 0.5.0.
+
+- **Share** (§4.5, `share.rs`): `share` moves the person's change files of a variant from `changes/P/V/` into
+  `variants/V/`, numbered after what is there, and writes `variant.yaml` where the shared folder has none. A variant
+  not yet shared may be given a name and a line as it is shared; `draft` must be given a name. The person's folder
+  for it is taken away when nothing is left in it. It is the first time the bench writes in `variants/`.
+- **Changing a shared variant** needed nothing new: a change to one lands in the changer's own folder for it, as B2
+  built it, and `share` folds it in.
+- **A fold that would overrule is caught.** Before it writes, `share` reads three versions with Gulliver: common, the
+  shared variant as it stands, and the shared variant with the person's changes. What the first two differ in is
+  what the variant put there; what the last two differ in is what the fold does. Where the two meet (the same
+  property, link, name or class of the same thing; a thing added there and taken away here; a thing taken away there
+  and put back here) and a shared file that names the thing was written by **someone else**, it is an overrule. Then
+  nothing is written and the answer lists each one, with what the variant says, what it would say, and who put it
+  there. `overrule: write` shares all the same, and the later fold wins. What a person shared themself they may
+  change again unasked.
+- **Compare** (§4.7, `compare.rs`), in its three forms, all from the two versions as Gulliver reads them:
+  - *the list*: `compare`, `from` one version `to` another, answers every class and element added, removed and
+    changed, by schema and model. One that changed says what changed: a property, a link, its name, an element's
+    class, a class's description, each with what it was and what it is.
+  - *the picture*: `view` takes `against`. The view is resolved in both versions; things and links only the version
+    on screen has are marked added, things that say otherwise changed, and things and links only the other has are
+    drawn in, marked removed, inside the container that held them. The key says what the three colours mean.
+  - *the checks*: `compare` answers what Gulliver's check finds wrong only in one, only in the other, and how many
+    in both.
+- **The page**: the Changes sheet has Share, with the name and the line for a variant not yet shared, the list of
+  what would be overruled and *Share all the same*. The bar has *Compare with…*, which marks every picture, and
+  *Differences*, the list and the checks; a thing in the list is a click away, one that was removed in the version
+  that still has it.
+- **The guide** has two more topics, fourteen in all: *Sharing a variant* and *Comparing*.
+- Twenty-two commands. Seven tests in `tests/sharing.rs`: the two people, the fold caught and then written, one's
+  own overruling nobody, the list, the checks, the picture.
+
+Limits, known and left:
+
+- **Who put it there** is read from the first comment of the shared files that name the thing. A file written by hand
+  that does not say who wrote it counts as somebody else's, without a name.
+- **What follows from a change is listed with it.** Putting back an element someone removed puts its links back
+  too, and each element those links leave is listed as overruled, which is true and is more lines than a person
+  expects.
+- **Sharing does not stop for the check.** A variant that fails Gulliver's check can be shared; `changes` and
+  `compare` say what is wrong.
+- **Texts are not compared**, there being none until B4; nor are common's tests, which are not run until B5 (§4.8).
+- **Words, tables and the matrix are not marked** by `against`; they keep B2a's marks against common.
+- **A removed thing on a compared picture cannot be selected** there: the version on screen has no such thing, and
+  the properties pane says so. The Differences list goes to it in the version that has it.
+- The comparison reads every schema and model on the library in both versions each time it is asked for. On a large
+  library it will want keeping (§5.6's budget is on what is drawn, not on this).
+- Two people sharing in the same second, on a shared drive, are not kept apart: there is no lock. It waits for the
+  server (§10).
+- `place.rs`'s long functions, which were to be tidied at the start of this step, were left as they are.
+
 ## 13. Decisions
 
 Taken by the owner on 2026-12-06, in answer to the first draft of this design.

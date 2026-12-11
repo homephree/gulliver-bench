@@ -468,7 +468,7 @@ main tr.absent th code {
   position: absolute;
   left: 10px;
   bottom: 10px;
-  max-width: 70%;
+  max-width: calc(100% - 250px);
   display: flex;
   flex-wrap: wrap;
   gap: 3px 12px;

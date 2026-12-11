@@ -3,6 +3,22 @@
 The bench is versioned by [Semantic Versioning](https://semver.org). What counts as its public face, and when each
 number moves, is in CLAUDE.md under "Versions". Newest first.
 
+## 0.5.0 (2026-12-11)
+
+B3, sharing and comparing.
+
+- Added: the command `share`. It moves a person's changes to a variant into `variants/<name>/`, where everyone on the
+  project reads them. What it would overrule that someone else put there is listed first, and nothing is written
+  over it unless the call says `overrule: write`.
+- Added: the command `compare`: what was added, removed and changed between any two of common and the variants, with
+  what changed in each thing, and what the check finds wrong in one and not in the other.
+- Added: `view` takes `against`, and draws a picture with what was added, changed and removed marked on it. The
+  picture's key then says what the three colours mean.
+- Added, in the page: Share in the Changes sheet, with what would be overruled; *Compare with…* and *Differences* in
+  the bar.
+- Added: the guide's topics `sharing` and `comparing`.
+- Changed: the bench now writes in `variants/` as well as `changes/<person>/`, when a variant is shared.
+
 ## 0.4.0 (2026-12-10)
 
 B2a, using it: what the owner asked for after working with B2.

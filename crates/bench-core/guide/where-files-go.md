@@ -22,8 +22,8 @@ The project's first page shows the same list for the project that is open, and s
 
 ## What the bench writes
 
-The bench writes in two places only: your own folder under `changes/`, and `variants/`. At this step of the build it
-writes only the first: each change you make is a file there. It never edits common's files as you work.
+The bench writes in two places only: your own folder under `changes/`, and `variants/`. Each change you make is a
+file in the first; **Share** moves your files of a variant into the second. It never edits common's files as you work.
 
 Making a new project is the one other time it writes: `new-project` writes `bench.yaml`, and `gulliver.yaml` where the
 folder has none, and only where neither is there yet.

@@ -11,7 +11,7 @@ Gulliver itself is a sibling checkout at `../gulliver` and is used unchanged.
 
 ## Where the build stands (2026-12-10)
 
-**B0, the frame, B1, looking, B2, changing, and B2a, using it, are built** (DESIGN.md §12, "What B0 built" to "What B2a built"). B3 to B8 are not begun.
+**B0, the frame, B1, looking, B2, changing, B2a, using it, and B3, sharing and comparing, are built** (DESIGN.md §12, "What B0 built" to "What B3 built"). B4 to B8 are not begun.
 
 - `crates/bench-view`: view data to ELK to SVG. Knows no Gulliver.
 - `crates/bench-core`: the project file, Gulliver linked in (`kernel.rs` only), the library by package, the views
@@ -26,6 +26,11 @@ Gulliver itself is a sibling checkout at `../gulliver` and is used unchanged.
   `setup.rs` (`survey` and `new-project`). `Bench::empty()` is a bench with no project open; `Command::needs_project`
   says which commands then answer. In the page: `Start.tsx`, `Find.tsx`, `Words.tsx`, and `remembered.ts`, which keeps
   how a person left the page in the window's own storage, never in the project.
+- Sharing and comparing (B3) in `bench-core`: `share.rs` (a fold of `changes/P/V/` into `variants/V/`; what it would
+  overrule is found by reading common, the shared variant, and the shared variant with the person's changes),
+  `compare.rs` (the list and the checks, from two readings; `Before` and `mark` put a comparison on a picture's view
+  data, which `views::drawn` draws when `view` is given `against`). In the page: `Compare.tsx`, and Share in
+  `Changes.tsx`.
 - `crates/gulliver-bench`: the one program: the window, `call`, `render`, `mcp` (`mcp.rs`), `serve` (`serve.rs`).
 - `web/`: the page. It draws what commands answer; which views and controls there are comes from `views`.
 - `examples/corner-clinic`: the demo and test project, with a legend for its map.
