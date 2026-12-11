@@ -5,6 +5,7 @@
 use super::whole::{Fit, fitted};
 use super::{Show, View};
 use crate::Error;
+use crate::compare::Change;
 use crate::kernel::Kernel;
 use crate::library::{Kind, NO_PACKAGE, Target};
 use bench_view::{Graph, Link, LinkKind, Node};
@@ -23,6 +24,18 @@ pub static VIEW: View = View {
     show: Show::Text(text),
 };
 
+/// The changes' row of the catalogue: the text, of only what differs.
+pub static CHANGES: View = View {
+    name: "changes",
+    title: "Changes",
+    of: &[Kind::Schema, Kind::Model],
+    about: "Only what differs from common, or from the version it is compared with: every thing \
+            added, changed and removed, as words, with what each said before.",
+    focus: false,
+    controls: &[],
+    show: Show::Changes(text),
+};
+
 /// A view as words.
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export_to = "answers.ts")]
@@ -35,6 +48,9 @@ pub struct Text {
     pub title: String,
     /// The packages in name order, then what has no package.
     pub packages: Vec<TextPackage>,
+    /// The version this was compared with, when it was. Things and lines then say what became
+    /// of them.
+    pub against: Option<String>,
 }
 
 /// The things of one package, as words.
@@ -61,6 +77,10 @@ pub struct TextThing {
     pub says: Vec<TextLine>,
     /// The links that leave it, apart from those a line of `says` already stands for.
     pub links: Vec<TextLink>,
+    /// In a comparison: what became of it. A thing that is the same in both has none.
+    pub change: Option<Change>,
+    /// In a comparison: the name it had in the other version, when that was another name.
+    pub was_name: Option<String>,
 }
 
 /// One property of a thing.
@@ -73,6 +93,9 @@ pub struct TextLine {
     pub value: String,
     /// The id of the class a class's property refers to, when it refers to one.
     pub to: Option<String>,
+    /// In a comparison: `added` for a line only this version says, `removed` for one only the
+    /// other says, which is listed here so that it can be seen.
+    pub change: Option<Change>,
 }
 
 /// One link that leaves a thing.
@@ -85,6 +108,8 @@ pub struct TextLink {
     pub to: String,
     /// The name of the thing it reaches.
     pub to_name: String,
+    /// In a comparison: `added` or `removed`, as a line's.
+    pub change: Option<Change>,
 }
 
 /// Answers a target as words: its things by package, each with what it says and its links.
@@ -114,6 +139,7 @@ fn text(kernel: &mut Kernel, target: &Target) -> Result<Text, Error> {
         view: VIEW.name,
         title: format!("{} of {}", VIEW.title, target.id),
         packages: packages.collect(),
+        against: None,
     })
 }
 
@@ -144,6 +170,7 @@ impl<'a> Names<'a> {
             name: row.name.clone(),
             value: row.value.clone(),
             to: row.to.clone(),
+            change: None,
         });
         let leaving = links
             .iter()
@@ -152,6 +179,7 @@ impl<'a> Names<'a> {
             name: link_name(link),
             to: link.to.clone(),
             to_name: self.name(&link.to).to_string(),
+            change: None,
         });
         TextThing {
             id: node.id.clone(),
@@ -159,6 +187,8 @@ impl<'a> Names<'a> {
             class: node.kind.clone(),
             says: says.collect(),
             links: links.collect(),
+            change: None,
+            was_name: None,
         }
     }
 }

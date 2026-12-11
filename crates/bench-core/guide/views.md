@@ -8,14 +8,15 @@ about: Looking at a schema or a model as text, as a table or as a picture: which
 Choose a schema or a model in the list on the left and the bench shows it, to begin with as **text**. The bar above
 says which **view** it is and lets you choose another. The bench keeps the view you choose: see *Finding your way*.
 
-## Text and table
+## Text, table and changes
 
 | view | shows |
 |---|---|
 | Text | every thing, package by package, with what it says and what it links to. A name that is a link selects that thing |
 | Table | a model: a table for each class, a row for each element, a column for each property and each link. A schema: a table for each class, a row for each property |
+| Changes | the text, of only what differs from common: every thing added, changed and removed, with what each said before. With **Compare with…** set, what differs from that version |
 
-Both are of a schema and of a model. Choosing a name or a row selects the thing, as clicking a box does.
+All three are of a schema and of a model. Choosing a name or a row selects the thing, as clicking a box does.
 
 ## The views of a schema
 

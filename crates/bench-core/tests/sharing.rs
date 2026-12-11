@@ -484,3 +484,147 @@ fn the_difference_is_marked_on_the_picture() {
     let ask = json!({ "target": MODEL, "variant": "longer-hours", "against": "common" });
     assert_eq!(call(&bench, ANN, Command::View, ask)["kind"], "words");
 }
+
+#[test]
+fn the_difference_is_marked_in_the_text_and_the_table() {
+    let (bench, _) = shared_by_ann("compare-words");
+    change(
+        &bench,
+        ANN,
+        "longer-hours",
+        json!({ "do": "add-element", "id": "svc-evening", "class": "Service",
+                "properties": { "name": ["Evening clinic"] } }),
+    );
+    let view = |view: &str, against: Option<&str>| {
+        let ask = json!({ "target": MODEL, "variant": "longer-hours", "view": view,
+                          "against": against });
+        call(&bench, ANN, Command::View, ask)
+    };
+
+    // The text: each thing says what became of it, and a thing that changed says which lines.
+    let text = view("text", Some("common"));
+    assert_eq!(text["against"], "common");
+    let things: Vec<&Value> = text["packages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|package| package["things"].as_array().unwrap())
+        .collect();
+    let thing = |id: &str| {
+        let found = things
+            .iter()
+            .find(|thing| thing["id"].as_str().unwrap().ends_with(id));
+        *found.unwrap_or_else(|| panic!("the text has no {id}"))
+    };
+    assert_eq!(thing("#svc-evening")["change"], "added");
+    // The nurses are not in the variant; they are listed as they were, marked removed.
+    assert_eq!(thing("#staff-nurses")["change"], "removed");
+    assert_eq!(thing("#staff-gps")["change"], Value::Null);
+    let surgery = thing("#svc-day-surgery");
+    assert_eq!(surgery["change"], "changed");
+    let described: Vec<(&str, &str)> = surgery["says"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|line| line["name"] == "description")
+        .map(|line| {
+            (
+                line["change"].as_str().unwrap(),
+                line["value"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        described,
+        [
+            ("added", "Weekdays, eight to seven."),
+            ("removed", "Weekdays, half past eight to six.")
+        ]
+    );
+    // A link that is gone is listed with the name of what it reached.
+    let gone = entry(&thing("#proc-consult")["links"], "to", "#staff-nurses");
+    assert_eq!(
+        (gone["change"].as_str(), gone["to_name"].as_str()),
+        (Some("removed"), Some("Practice nurses"))
+    );
+    // Not compared, nothing is marked and nothing removed is listed.
+    let plain = view("text", None).to_string();
+    assert!(!plain.contains("Practice nurses") && !plain.contains("\"removed\""));
+
+    // The changes: the same, of only what differs. Compared with common unless told otherwise.
+    let changes = view("changes", None);
+    assert_eq!(
+        (changes["view"].as_str(), changes["against"].as_str()),
+        (Some("changes"), Some("common"))
+    );
+    let names: Vec<&str> = changes["packages"][0]["things"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|thing| thing["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        changes["packages"].as_array().unwrap().len(),
+        1,
+        "only Operations differs"
+    );
+    assert_eq!(
+        names,
+        [
+            "Consultation",
+            "Daytime surgery",
+            "Evening clinic",
+            "Patient record",
+            "Practice nurses"
+        ]
+    );
+    let ask = json!({ "target": MODEL, "view": "changes" });
+    assert_eq!(
+        call(&bench, ANN, Command::View, ask)["packages"],
+        json!([]),
+        "common is as common"
+    );
+
+    // The table: a row says what became of it, and one that changed keeps its cells as they were.
+    let tables = view("table", Some("common"));
+    let table = |name: &str| entry(&tables["tables"], "name", name);
+    let row = |class: &str, id: &str| entry(&table(class)["rows"], "id", id);
+    assert_eq!(row("Service", "#svc-evening")["change"], "added");
+    assert_eq!(row("Staff", "#staff-nurses")["change"], "removed");
+    assert_eq!(row("Staff", "#staff-gps")["change"], Value::Null);
+    let surgery = row("Service", "#svc-day-surgery");
+    let column = |name: &str| {
+        let columns = table("Service")["columns"].as_array().unwrap();
+        columns.iter().position(|column| column == name).unwrap()
+    };
+    assert_eq!(surgery["change"], "changed");
+    assert_eq!(
+        surgery["cells"][column("description")],
+        "Weekdays, eight to seven."
+    );
+    assert_eq!(
+        surgery["was"][column("description")],
+        "Weekdays, half past eight to six."
+    );
+    assert_eq!(
+        surgery["was"][column("serves")],
+        surgery["cells"][column("serves")]
+    );
+    let consult = row("Process", "#proc-consult");
+    let performed = table("Process")["columns"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .position(|c| c == "performedBy")
+        .unwrap();
+    assert_eq!(
+        (
+            consult["was"][performed].as_str(),
+            consult["cells"][performed].as_str()
+        ),
+        (
+            Some("General practitioners; Practice nurses"),
+            Some("General practitioners")
+        )
+    );
+}

@@ -8,10 +8,10 @@ about: How two versions differ, as a list, on the picture and in the checks.
 Any two of common and the variants can be compared. Both are read by Gulliver as it reads anything, and the two
 readings are set side by side. Nothing is worked out from the change files.
 
-## On the picture
+## On screen
 
-Choose a version in **Compare with…**, at the top of the window. Every picture is then drawn with what the version
-on screen did, compared with the one you chose:
+Choose a version in **Compare with…**, at the top of the window. Every picture, the text and the table then show what
+the version on screen did, compared with the one you chose:
 
 | | |
 |---|---|
@@ -19,8 +19,16 @@ on screen did, compared with the one you chose:
 | amber | **changed**: both have it, and it does not say the same or link to the same |
 | red | **removed**: only the other version has it. It is drawn in, so you can see where it was |
 
-Links are marked the same way. The key beside the picture says what the colours mean. Words, tables and the matrix
-are not marked.
+Links are marked the same way. The key beside the picture says what the colours mean.
+
+In the **text**, a thing says *added*, *changed* or *removed* beside its name. One that changed shows the lines that
+are new in green and, struck through in red, the lines that are gone. In the **table**, a row says the same, and a
+cell that changed shows what it was, struck through, before what it is. The matrix is not marked.
+
+## Only what changed
+
+The view **Changes** is the text with everything that is the same left out: what the variant on screen did, and
+nothing else. It compares with common unless **Compare with…** names another version.
 
 Choose **Compare with…** again to stop.
 
@@ -44,6 +52,7 @@ the same two sees it without them until you share.
 ```
 gulliver-bench call compare '{"to": "longer-hours"}'
 gulliver-bench call compare '{"from": "longer-hours", "to": "evening", "target": "model:@corner-clinic"}'
+gulliver-bench call view '{"target": "model:@corner-clinic", "variant": "longer-hours", "view": "changes"}'
 gulliver-bench render model:@corner-clinic flow '{"variant": "longer-hours", "against": "common"}' --out compared.svg
 ```
 

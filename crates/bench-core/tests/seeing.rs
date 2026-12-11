@@ -266,6 +266,14 @@ fn a_change_is_seen_in_every_view_there_is() {
             );
             continue;
         }
+        if name == "changes" {
+            // The view of what differs says both: what is, and what was and is gone.
+            for said in ["Daytime clinic", "Daytime surgery", "Practice nurses"] {
+                assert!(variant.contains(said), "`{name}` does not show `{said}`");
+            }
+            assert!(!common.contains("Daytime"), "common differs from itself");
+            continue;
+        }
         assert!(
             variant.contains("Daytime clinic"),
             "`{name}` does not show the new name"

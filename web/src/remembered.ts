@@ -40,3 +40,33 @@ export function useRemembered<T>(
   );
   return [value, set];
 }
+
+/// A project that was open here before: where its file is, and what it is called.
+export type Recent = { file: string; title: string };
+
+const RECENT = key("", "recent");
+
+/// The projects that were open here lately, the last one first.
+export function recentProjects(): Recent[] {
+  return kept<Recent[]>(RECENT, []);
+}
+
+/// Notes that a project is open, so that the start page can offer it again.
+export function noteRecent(project: Recent) {
+  const others = recentProjects().filter((known) => known.file !== project.file);
+  try {
+    window.localStorage.setItem(RECENT, JSON.stringify([project, ...others].slice(0, 8)));
+  } catch {
+    // Nothing can be kept here; the start page then offers none.
+  }
+}
+
+/// Forgets a project that was open here before: one that is not there any more.
+export function forgetRecent(file: string) {
+  try {
+    const others = recentProjects().filter((known) => known.file !== file);
+    window.localStorage.setItem(RECENT, JSON.stringify(others));
+  } catch {
+    // As above.
+  }
+}

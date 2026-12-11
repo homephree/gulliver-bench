@@ -56,8 +56,8 @@ mod whole;
 pub use catalogue::{Catalogue, CatalogueView, Form, catalogue};
 pub use controls::{CatalogueControl, Choice, Control, Start};
 pub use matrix::Grid;
-pub use table::Tables;
-pub use text::Text;
+pub use table::{TableOf, TableRow, Tables};
+pub use text::{Text, TextLine, TextLink, TextPackage, TextThing};
 pub use whole::{Fit, Whole, fitted, named, whole};
 
 use crate::Error;
@@ -103,6 +103,8 @@ pub enum Show {
     Text(fn(&mut Kernel, &Target) -> Result<Text, Error>),
     /// Tables of things. The function answers it whole.
     Tables(fn(&mut Kernel, &Target) -> Result<Tables, Error>),
+    /// Words, of only the things that differ from another version: common, if none is named.
+    Changes(fn(&mut Kernel, &Target) -> Result<Text, Error>),
 }
 
 impl Show {
@@ -111,7 +113,7 @@ impl Show {
         match self {
             Show::Picture(_) => Form::Picture,
             Show::Grid(_) => Form::Grid,
-            Show::Text(_) => Form::Words,
+            Show::Text(_) | Show::Changes(_) => Form::Words,
             Show::Tables(_) => Form::Tables,
         }
     }
@@ -122,6 +124,7 @@ impl Show {
 pub static VIEWS: &[&View] = &[
     &text::VIEW,
     &table::VIEW,
+    &text::CHANGES,
     &class_map::VIEW,
     &inheritance::VIEW,
     &around::VIEW,
@@ -198,9 +201,9 @@ pub struct Ask {
     pub variant: Variant,
     /// Which view, as `views` names them. Without one, the first: the text.
     pub view: Option<String>,
-    /// A version to compare with: `common`, or a variant's name. A picture is then drawn with
-    /// what `variant` added to it, changed in it and removed from it marked. Words, tables and
-    /// the matrix are not marked.
+    /// A version to compare with: `common`, or a variant's name. What `variant` added, changed
+    /// and removed is then marked: on a picture, and in the text and the table, which also say
+    /// what was there before. The matrix is not marked.
     pub against: Option<Variant>,
     /// The thing the view starts from, for a view that starts from one: its id in full, the last
     /// part of its id, or its name.
@@ -434,10 +437,100 @@ impl Key {
 pub fn view(project: &Project, kernel: &mut Kernel, ask: &Ask) -> Result<Shown, Error> {
     match ask.view()?.show {
         Show::Grid(grid) => grid(kernel, &ask.target).map(Shown::Grid),
-        Show::Text(text) => text(kernel, &ask.target).map(Shown::Words),
+        Show::Text(text) | Show::Changes(text) => text(kernel, &ask.target).map(Shown::Words),
         Show::Tables(tables) => tables(kernel, &ask.target).map(Shown::Tables),
         Show::Picture(_) => drawn(project, kernel, ask, None).map(Shown::Picture),
     }
+}
+
+/// What the version a view is compared with shows of the same view: what [`compared`] marks the
+/// view against.
+pub enum Other {
+    /// The view is not compared, or is one that is not marked.
+    Nothing,
+    /// A picture's view data in the other version.
+    Picture(Before),
+    /// The text of the other version. `None` when it has no such target.
+    Words(Option<Text>),
+    /// The tables of the other version. `None` when it has no such target.
+    Tables(Option<Tables>),
+}
+
+impl Ask {
+    /// Returns the version the view is to be compared with: the one asked for, or common for
+    /// the view that shows only changes. `None` when it is not compared.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotFound`] when there is no such view.
+    pub fn compared_with(&self) -> Result<Option<Variant>, Error> {
+        let only_changes = matches!(self.view()?.show, Show::Changes(_));
+        Ok(self
+            .against
+            .clone()
+            .or(only_changes.then_some(Variant::Common)))
+    }
+}
+
+/// Reads the view that is asked for as the version it is compared with shows it. `after` is what
+/// the things of the target say in the version on screen.
+///
+/// # Errors
+///
+/// [`Error::NotFound`] when there is no such view.
+pub fn other(
+    project: &Project,
+    kernel: &mut Kernel,
+    ask: &Ask,
+    after: &crate::marks::Said,
+) -> Result<Other, Error> {
+    // A target the other version does not have shows nothing there, which is not a failure.
+    Ok(match ask.view()?.show {
+        Show::Grid(_) => Other::Nothing,
+        Show::Text(text) | Show::Changes(text) => Other::Words(text(kernel, &ask.target).ok()),
+        Show::Tables(tables) => Other::Tables(tables(kernel, &ask.target).ok()),
+        Show::Picture(_) => match Scene::of(project, kernel, ask)? {
+            Some(scene) => Other::Picture(Before::read(scene, after)),
+            None => Other::Nothing,
+        },
+    })
+}
+
+/// Answers the `view` command for a view that is compared with another version: `against` is
+/// that version's name, and `other` what it shows of the same view.
+///
+/// # Errors
+///
+/// As [`view()`].
+pub fn compared(
+    project: &Project,
+    kernel: &mut Kernel,
+    ask: &Ask,
+    against: &Variant,
+    other: Other,
+) -> Result<Shown, Error> {
+    let only_changes = matches!(ask.view()?.show, Show::Changes(_));
+    if let Other::Picture(before) = other {
+        return drawn(project, kernel, ask, Some(before)).map(Shown::Picture);
+    }
+    let mut shown = view(project, kernel, ask)?;
+    match (&mut shown, other) {
+        (Shown::Words(text), Other::Words(before)) => {
+            compare::mark_text(text, before);
+            text.against = Some(against.to_string());
+            if only_changes {
+                compare::only_changed(text);
+                text.view = text::CHANGES.name;
+                text.title = format!("{} of {}", text::CHANGES.title, ask.target.id);
+            }
+        }
+        (Shown::Tables(tables), Other::Tables(before)) => {
+            compare::mark_tables(tables, before);
+            tables.against = Some(against.to_string());
+        }
+        _ => {}
+    }
+    Ok(shown)
 }
 
 /// Draws a view that is a picture, marked with how it differs from another version when one is

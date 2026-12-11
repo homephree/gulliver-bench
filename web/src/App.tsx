@@ -29,7 +29,7 @@ import { Guide } from "./Guide";
 import { Find } from "./Find";
 import { Library, type Folds } from "./Library";
 import { Properties } from "./Properties";
-import { useRemembered } from "./remembered";
+import { noteRecent, useRemembered } from "./remembered";
 import { Start } from "./Start";
 import { Toolbar } from "./Toolbar";
 import { Variants } from "./Variants";
@@ -143,7 +143,9 @@ export function App() {
   const [starting, setStarting] = useState(false);
   const read = useCallback(async () => {
     try {
-      setProject(await call<ProjectSummary>("project"));
+      const open = await call<ProjectSummary>("project");
+      noteRecent({ file: open.file, title: open.title });
+      setProject(open);
       setProblem("");
     } catch (e) {
       setProject(null);

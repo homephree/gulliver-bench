@@ -26,6 +26,8 @@ project file. The library file must be called `gulliver.yaml`, because that is h
 - **In a browser**, under `gulliver-bench serve`: give the path of the project file or its folder.
 - **From the command line**: `gulliver-bench path/to/bench.yaml`. A folder that holds a `bench.yaml` works too.
 - With nothing named, the bench opens the project the current folder is in, then the one it had open last.
+- **Open…**, at the top of the window, lists the projects that were **open lately** on this computer, the last one
+  first. Click one to open it; **×** takes it off the list and does not touch the project.
 
 ## Making a new project
 

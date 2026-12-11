@@ -3,6 +3,16 @@
 The bench is versioned by [Semantic Versioning](https://semver.org). What counts as its public face, and when each
 number moves, is in CLAUDE.md under "Versions". Newest first.
 
+## 0.5.2 (2026-12-11)
+
+- Added: `view` with `against` marks the text and the table as it does a picture. A thing or a row says `change`:
+  `added`, `changed` or `removed`. What was removed is listed in. A changed thing's lines and links say which are new
+  and which are gone; a changed row gives its cells as they were, in `was`. A thing or a row that was renamed gives the name it had, in
+  `was_name`. The answer says what it was compared with, in `against`.
+- Added: the view `changes`, of a schema and of a model: the text of only what differs, compared with common unless
+  `against` names another version.
+- Added, in the page: the start page lists the projects that were open lately.
+
 ## 0.5.1 (2026-12-11)
 
 - Fixed: `change` refuses a change that changes nothing where it used to write a file for it: a `link` that is

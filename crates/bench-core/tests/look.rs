@@ -194,6 +194,7 @@ fn every_view_of_a_model_is_drawn() {
         [
             "text",
             "table",
+            "changes",
             "flow",
             "map",
             "containment",
@@ -205,7 +206,7 @@ fn every_view_of_a_model_is_drawn() {
     );
     for (name, answer) in &drawn {
         let words = match name.as_str() {
-            "text" => Some("words"),
+            "text" | "changes" => Some("words"),
             "table" => Some("tables"),
             "matrix" => Some("grid"),
             _ => None,
@@ -283,6 +284,7 @@ fn every_view_of_a_schema_is_drawn() {
         [
             "text",
             "table",
+            "changes",
             "class-map",
             "inheritance",
             "around",
@@ -963,10 +965,10 @@ fn the_page_holds_no_list_of_views_or_of_what_can_be_set() {
             );
         }
     }
-    // `text` and `table` are views, and everyday words of any page too (`type="text"`): finding
-    // them there proves nothing. What the page acts on is the form of an answer, `words` or
+    // `text`, `table` and `changes` are views, and everyday words of any page too
+    // (`type="text"`): finding them there proves nothing. What the page acts on is the form of an answer, `words` or
     // `tables`, which the catalogue gives.
-    let everyday = ["text", "table"];
+    let everyday = ["text", "table", "changes"];
     let names = names.iter().map(String::as_str);
     let names: Vec<&str> = names.filter(|name| !everyday.contains(name)).collect();
     assert!(

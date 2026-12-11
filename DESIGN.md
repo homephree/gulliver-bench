@@ -624,13 +624,20 @@ Limits, known and left:
 - **Sharing does not stop for the check.** A variant that fails Gulliver's check can be shared; `changes` and
   `compare` say what is wrong.
 - **Texts are not compared**, there being none until B4; nor are common's tests, which are not run until B5 (§4.8).
-- **Words, tables and the matrix are not marked** by `against`; they keep B2a's marks against common.
+- **The matrix is not marked** by `against`. (The text and the table were not either, at first; 0.5.2 marks them, and
+  adds the view *Changes*, the text of only what differs.)
 - **A removed thing on a compared picture cannot be selected** there: the version on screen has no such thing, and
   the properties pane says so. The Differences list goes to it in the version that has it.
 - The comparison reads every schema and model on the library in both versions each time it is asked for. On a large
   library it will want keeping (§5.6's budget is on what is drawn, not on this).
 - Two people sharing in the same second, on a shared drive, are not kept apart: there is no lock. It waits for the
   server (§10).
+- **After B3, from use** (0.5.1, 0.5.2): a change that changes nothing is refused (a link already there, a value
+  already said); `tests/seeing.rs` makes every edit Corner Clinic's elements are offered and checks every view shows
+  it; `view` with `against` marks the text and the table as well as pictures, listing in what was removed and, for a
+  changed thing, the lines and cells as they were; the view `changes` is the text of only what differs, against
+  common unless told otherwise; and the start page lists the projects open lately, kept by the window, not the
+  project. Still open: the page's *Link it* form offers every element as a target, whatever class the link holds.
 - `place.rs`'s long functions, which were to be tidied at the start of this step, were left as they are.
 
 ## 13. Decisions

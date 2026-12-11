@@ -25,7 +25,7 @@
 //! turns it into JSON, which is what every way in speaks, and the page's types are generated from
 //! the same structs (`tools/page-types.sh`).
 
-use crate::compare::{self, Before, Side};
+use crate::compare::{self, Side};
 use crate::kernel::{Kernel, Reading};
 use crate::library::{OfLibrary, OfTarget};
 use crate::marks::{Marks, Said};
@@ -131,22 +131,22 @@ impl Desk {
 }
 
 impl Desk {
-    /// Reads the version a picture is to be compared against, when the view asked for is a
-    /// picture and names one.
+    /// Reads what the version a view is compared with shows of the same view.
     ///
     /// # Errors
     ///
     /// As [`Desk::reading`], and [`Error::NotFound`] when there is no such view or the version
     /// on screen has no such target.
-    fn before(&mut self, person: &str, ask: &views::Ask) -> Result<Option<Before>, Error> {
-        let Some(against) = &ask.against else {
-            return Ok(None);
-        };
+    fn other(
+        &mut self,
+        person: &str,
+        ask: &views::Ask,
+        against: &Variant,
+    ) -> Result<views::Other, Error> {
         let (_, kernel) = self.reading(person, &ask.variant)?;
         let after = Said::of(kernel, &ask.target)?;
         let (project, kernel) = self.reading(person, against)?;
-        let scene = views::Scene::of(project, kernel, ask)?;
-        Ok(scene.map(|scene| Before::read(scene, &after)))
+        views::other(project, kernel, ask, &after)
     }
 }
 
@@ -464,11 +464,11 @@ impl Command {
             Command::View => {
                 let ask: views::Ask = self.read(arguments)?;
                 let desk = opened(held)?;
-                match desk.before(person, &ask)? {
-                    Some(before) => {
+                match ask.compared_with()? {
+                    Some(against) => {
+                        let other = desk.other(person, &ask, &against)?;
                         let (project, kernel) = desk.reading(person, &ask.variant)?;
-                        let picture = views::drawn(project, kernel, &ask, Some(before));
-                        json(picture.map(views::Shown::Picture))
+                        json(views::compared(project, kernel, &ask, &against, other))
                     }
                     None => {
                         let (project, kernel) = desk.reading(person, &ask.variant)?;

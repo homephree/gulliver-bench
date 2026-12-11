@@ -2,7 +2,7 @@
 // it says, and the tables. Both arrive from the bench whole; this sets them on the page, marks what
 // is selected and what the variant changed, and says what was chosen.
 
-import type { Mark, Tables as TablesOf, Text } from "./bench";
+import type { Change, Mark, Tables as TablesOf, Text } from "./bench";
 
 export type Marks = Record<string, Mark>;
 
@@ -14,6 +14,18 @@ export function Sign({ mark }: { mark: Mark | null | undefined }) {
   return (
     <span className={`sign ${mark}`} title={MARKED[mark]} aria-label={MARKED[mark]}>
       {mark === "added" ? "+" : "•"}
+    </span>
+  );
+}
+
+const CHANGED = { added: "Added", changed: "Changed", removed: "Removed" };
+
+// The word beside a thing that a comparison says was added, changed or removed.
+function Became({ change, against }: { change: Change | null; against: string | null }) {
+  if (!change) return null;
+  return (
+    <span className={`became ${change}`} title={`${CHANGED[change]}, compared with ${against}`}>
+      {change}
     </span>
   );
 }
@@ -35,15 +47,24 @@ export function Words({
         <section key={p.name}>
           <h2>{p.name}</h2>
           {p.things.map((t) => (
-            <div key={t.id} className={`thing${chosen === t.id ? " on" : ""}`} data-thing={t.id}>
+            <div
+              key={t.id}
+              className={`thing${chosen === t.id ? " on" : ""}${t.change ? ` ${t.change}` : ""}`}
+              data-thing={t.id}
+            >
               <h3>
+                {t.was_name && <del>{t.was_name}</del>}{" "}
                 <a onClick={() => onChoose(t.id)}>{t.name}</a>
-                <Sign mark={marks[t.id]} />
+                {text.against ? (
+                  <Became change={t.change} against={text.against} />
+                ) : (
+                  <Sign mark={marks[t.id]} />
+                )}
                 {t.class && <span className="soft"> {t.class}</span>}
               </h3>
               <dl>
                 {t.says.map((line, i) => (
-                  <div key={i}>
+                  <div key={i} className={line.change ?? ""}>
                     <dt>{line.name}</dt>
                     <dd>
                       {line.to ? (
@@ -55,7 +76,7 @@ export function Words({
                   </div>
                 ))}
                 {t.links.map((link, i) => (
-                  <div key={`link-${i}`}>
+                  <div key={`link-${i}`} className={link.change ?? ""}>
                     <dt>{link.name}</dt>
                     <dd>
                       <a onClick={() => onChoose(link.to)}>{link.to_name}</a>
@@ -67,7 +88,13 @@ export function Words({
           ))}
         </section>
       ))}
-      {text.packages.length === 0 && <p className="soft">There is nothing here yet.</p>}
+      {text.packages.length === 0 && (
+        <p className="soft">
+          {text.against
+            ? `Nothing here differs from ${text.against}.`
+            : "There is nothing here yet."}
+        </p>
+      )}
     </article>
   );
 }
@@ -108,15 +135,27 @@ export function Tables({
                 {table.rows.map((row, i) => (
                   <tr
                     key={i}
-                    className={!table.id && chosen === row.id ? "on" : ""}
+                    className={`${!table.id && chosen === row.id ? "on" : ""} ${row.change ?? ""}`}
                     onClick={() => onChoose(row.id)}
                   >
                     <th>
-                      {row.name}
-                      {!table.id && <Sign mark={marks[row.id]} />}
+                      {row.was_name && <del>{row.was_name}</del>} {row.name}
+                      {tables.against ? (
+                        <Became change={row.change} against={tables.against} />
+                      ) : (
+                        !table.id && <Sign mark={marks[row.id]} />
+                      )}
                     </th>
                     {row.cells.map((cell, j) => (
-                      <td key={j}>{cell}</td>
+                      <td key={j}>
+                        {row.was.length > 0 && row.was[j] !== cell ? (
+                          <>
+                            {row.was[j] && <del>{row.was[j]}</del>} <ins>{cell}</ins>
+                          </>
+                        ) : (
+                          cell
+                        )}
+                      </td>
                     ))}
                   </tr>
                 ))}

@@ -1004,3 +1004,78 @@ main tr.absent th code {
   color: #2e8b3d;
   text-decoration: none;
 }
+
+/* What a comparison marks in the text and the table */
+.became {
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  vertical-align: 1px;
+}
+.became.added {
+  color: #2e8b3d;
+  background: #e9f7ec;
+}
+.became.changed {
+  color: #96670a;
+  background: #fdf5e1;
+}
+.became.removed {
+  color: #c03a3a;
+  background: #fbeaea;
+}
+#words .thing.added,
+#tables tr.added {
+  box-shadow: inset 3px 0 #2e8b3d;
+}
+#words .thing.changed,
+#tables tr.changed {
+  box-shadow: inset 3px 0 #c98a0c;
+}
+#words .thing.removed,
+#tables tr.removed {
+  box-shadow: inset 3px 0 #c03a3a;
+}
+#words .thing.added,
+#words .thing.changed,
+#words .thing.removed {
+  padding-left: 10px;
+}
+#words .thing.removed > *,
+#tables tr.removed > * {
+  color: #9a6a6a;
+  text-decoration: line-through;
+}
+#words dl > div.added dd,
+#tables td ins {
+  color: #2e8b3d;
+  text-decoration: none;
+}
+#words dl > div.removed dd,
+#words dl > div.removed dd a,
+#tables td del {
+  color: #c03a3a;
+  text-decoration: line-through;
+}
+#recent {
+  list-style: none;
+  padding-left: 0;
+}
+#recent li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+}
+#recent a {
+  cursor: pointer;
+}
+#words h3 del,
+#tables th del {
+  color: #c03a3a;
+  font-weight: 400;
+}

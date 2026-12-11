@@ -4,6 +4,7 @@
 
 import { useState } from "react";
 import { call, choose, inWindow, type Made, type Survey } from "./bench";
+import { forgetRecent, recentProjects } from "./remembered";
 
 const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 
@@ -225,6 +226,11 @@ export function Start({
 }) {
   const [path, setPath] = useState("");
   const [refused, setRefused] = useState("");
+  const [recent, setRecent] = useState(recentProjects);
+  const forget = (file: string) => {
+    forgetRecent(file);
+    setRecent(recentProjects());
+  };
   const open = async (project: string) => {
     try {
       await call("open", { project });
@@ -265,6 +271,29 @@ export function Start({
           Open
         </button>
         {(refused || problem) && <p className="problem">{refused || problem}</p>}
+        {recent.length > 0 && (
+          <>
+            <h3>Open lately</h3>
+            <ul id="recent">
+              {recent.map((project) => (
+                <li key={project.file}>
+                  <a title="Open it" onClick={() => open(project.file)}>
+                    <strong>{project.title}</strong>
+                    <span className="soft small"> {project.file}</span>
+                  </a>
+                  <button
+                    className="take"
+                    title="Take it off this list. The project is not touched."
+                    aria-label={`Forget ${project.title}`}
+                    onClick={() => forget(project.file)}
+                  >
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
       </section>
       <NewProject onOpened={onOpened} />
     </main>

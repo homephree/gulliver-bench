@@ -28,7 +28,7 @@ Gulliver itself is a sibling checkout at `../gulliver` and is used unchanged.
   how a person left the page in the window's own storage, never in the project.
 - Sharing and comparing (B3) in `bench-core`: `share.rs` (a fold of `changes/P/V/` into `variants/V/`; what it would
   overrule is found by reading common, the shared variant, and the shared variant with the person's changes),
-  `compare.rs` (the list and the checks, from two readings; `Before` and `mark` put a comparison on a picture's view
+  `compare.rs` (the list and the checks, from two readings; `mark_text` and `mark_tables` mark the text and the table; `Before` and `mark` put a comparison on a picture's view
   data, which `views::drawn` draws when `view` is given `against`). In the page: `Compare.tsx`, and Share in
   `Changes.tsx`.
 - `crates/gulliver-bench`: the one program: the window, `call`, `render`, `mcp` (`mcp.rs`), `serve` (`serve.rs`).

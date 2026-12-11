@@ -5,6 +5,7 @@ use super::text::{Names, link_name};
 use super::whole::{Fit, Whole, fitted};
 use super::{Show, View};
 use crate::Error;
+use crate::compare::Change;
 use crate::kernel::Kernel;
 use crate::library::{Kind, Target};
 use bench_view::{Link, Node};
@@ -38,6 +39,8 @@ pub struct Tables {
     pub row: &'static str,
     /// The tables, in the order of their names.
     pub tables: Vec<TableOf>,
+    /// The version this was compared with, when it was. Rows then say what became of them.
+    pub against: Option<String>,
 }
 
 /// One table: the elements of a class, or the properties of a class.
@@ -64,6 +67,12 @@ pub struct TableRow {
     pub name: String,
     /// A cell for each of the table's columns. Empty where the row says nothing.
     pub cells: Vec<String>,
+    /// In a comparison: what became of the row. A row that is the same in both has none.
+    pub change: Option<Change>,
+    /// For a row that changed: its cells as the other version has them, one for each column.
+    pub was: Vec<String>,
+    /// In a comparison: the name it had in the other version, when that was another name.
+    pub was_name: Option<String>,
 }
 
 /// Answers a target as tables.
@@ -84,6 +93,7 @@ fn tables(kernel: &mut Kernel, target: &Target) -> Result<Tables, Error> {
         title: format!("{} of {}", VIEW.title, target.id),
         row,
         tables,
+        against: None,
     })
 }
 
@@ -103,6 +113,9 @@ fn of_classes(whole: &Whole) -> Vec<TableOf> {
                     property.value.clone(),
                     if property.many { "yes" } else { "" }.to_string(),
                 ],
+                change: None,
+                was: Vec::new(),
+                was_name: None,
             })
             .collect(),
     };
@@ -150,6 +163,9 @@ fn by_class(whole: &Whole) -> Vec<TableOf> {
                     .map(said)
                     .chain(links.iter().map(reached))
                     .collect(),
+                change: None,
+                was: Vec::new(),
+                was_name: None,
             }
         };
         let mut rows: Vec<TableRow> = elements.iter().map(row).collect();

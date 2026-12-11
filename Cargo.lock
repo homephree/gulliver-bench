@@ -351,7 +351,7 @@ checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
 
 [[package]]
 name = "bench-core"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "bench-view",
  "gulliver",
@@ -370,7 +370,7 @@ dependencies = [
 
 [[package]]
 name = "bench-view"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "elk-layout",
  "roxmltree",
@@ -1724,7 +1724,7 @@ dependencies = [
 
 [[package]]
 name = "gulliver-bench"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "axum",
  "bench-core",

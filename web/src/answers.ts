@@ -1071,6 +1071,18 @@ export type TableRow = {
    * A cell for each of the table's columns. Empty where the row says nothing.
    */
   cells: Array<string>;
+  /**
+   * In a comparison: what became of the row. A row that is the same in both has none.
+   */
+  change: Change | null;
+  /**
+   * For a row that changed: its cells as the other version has them, one for each column.
+   */
+  was: Array<string>;
+  /**
+   * In a comparison: the name it had in the other version, when that was another name.
+   */
+  was_name: string | null;
 };
 
 /**
@@ -1097,6 +1109,10 @@ export type Tables = {
    * The tables, in the order of their names.
    */
   tables: Array<TableOf>;
+  /**
+   * The version this was compared with, when it was. Rows then say what became of them.
+   */
+  against: string | null;
 };
 
 /**
@@ -1141,6 +1157,11 @@ export type Text = {
    * The packages in name order, then what has no package.
    */
   packages: Array<TextPackage>;
+  /**
+   * The version this was compared with, when it was. Things and lines then say what became
+   * of them.
+   */
+  against: string | null;
 };
 
 /**
@@ -1159,6 +1180,11 @@ export type TextLine = {
    * The id of the class a class's property refers to, when it refers to one.
    */
   to: string | null;
+  /**
+   * In a comparison: `added` for a line only this version says, `removed` for one only the
+   * other says, which is listed here so that it can be seen.
+   */
+  change: Change | null;
 };
 
 /**
@@ -1177,6 +1203,10 @@ export type TextLink = {
    * The name of the thing it reaches.
    */
   to_name: string;
+  /**
+   * In a comparison: `added` or `removed`, as a line's.
+   */
+  change: Change | null;
 };
 
 /**
@@ -1217,6 +1247,14 @@ export type TextThing = {
    * The links that leave it, apart from those a line of `says` already stands for.
    */
   links: Array<TextLink>;
+  /**
+   * In a comparison: what became of it. A thing that is the same in both has none.
+   */
+  change: Change | null;
+  /**
+   * In a comparison: the name it had in the other version, when that was another name.
+   */
+  was_name: string | null;
 };
 
 /**
