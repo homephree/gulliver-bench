@@ -38,8 +38,8 @@ pub struct Grid {
     pub cells: Vec<Vec<String>>,
     /// What a cell says, as a sentence.
     pub what: &'static str,
-    /// Which version this is of, and what it is set beside. The cells of a grid are not marked;
-    /// what differs is listed here all the same.
+    /// Which version this is of, and what it is set beside. The cells of a grid are not marked:
+    /// what differs is listed here, and its marking says `listed`.
     pub versions: Versions,
 }
 

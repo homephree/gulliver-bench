@@ -19,8 +19,8 @@ what you were looking at and forward again, like a browser. So do `⌘[` and `�
 ## What you changed
 
 In a variant, the list on the left marks what the variant did: **+** beside a thing it added, **•** beside a thing it
-changed. The picture draws the same things with a heavier edge, and the text and the table mark their names. Common
-has no marks. What a variant removed is not listed here; **Changes** says so, and with Edit on the properties pane
+changed. The picture draws the same things with a heavier edge, in the colour of what became of them, and the text
+and the table put the same sign beside their names. Common has no marks. What a variant removed is not listed here; **Changes** says so, and with Edit on the properties pane
 offers to put it back.
 
 A mark says that a thing is not as common has it. What exactly is different, what was removed, and any two

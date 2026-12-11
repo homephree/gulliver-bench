@@ -81,15 +81,20 @@ its arguments as a JSON body:
 curl -X POST http://127.0.0.1:8796/call/contents -d '{"target": "model:@corner-clinic"}'
 ```
 
-The answer is the command's answer, as JSON. A call that is turned away says why as `{"error": "..."}`, with the
-status that fits:
+The answer is the command's answer, as JSON. A call that is turned away says what kind of failure it is and why, as
+`{"kind": "...", "error": "..."}`, with the status that fits. The kind is for a program to go by; the sentence is for
+a person, and its wording may change.
 
-| Status | When |
-|---|---|
-| 400 | the call is wrong in itself: the arguments are not JSON, one is missing, or one has a value it cannot have |
-| 404 | what the call names is not there: the command, the schema or model, the thing, the view, the topic |
-| 409 | the project's own files stop the call: Gulliver cannot read the library, or a map has no legend |
-| 500 | the bench itself failed |
+| Status | Kind | When |
+|---|---|---|
+| 400 | `invalid` | the call is wrong in itself: the arguments are not JSON, one is missing, or one has a value it cannot have |
+| 404 | `no-such-command` | there is no command of that name |
+| 404 | `not-found` | what the call names is not there: the schema or model, the thing, the view, the topic |
+| 404 | `no-project` | no project is open, and the command is about one |
+| 409 | `project` | the project's own files stop the call: Gulliver cannot read the library, or a map has no legend |
+| 500 | `internal` | the bench itself failed |
+
+`call` and `mcp` say the sentence alone.
 
 ## An agent
 
@@ -100,4 +105,4 @@ In Claude Code:
 claude mcp add bench -- gulliver-bench mcp /path/to/bench.yaml
 ```
 
-At this step every command only reads.
+An agent's changes go where that person's do: into a variant, under `changes/NAME/`.

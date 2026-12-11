@@ -283,7 +283,11 @@ fn a_change_is_seen_in_every_view_there_is() {
         let versions = &variant["versions"];
         assert_eq!(versions["variant"], "draft", "{name}");
         assert_eq!(versions["against"]["variant"], "common", "{name}");
-        let marking = if name == "changes" { "full" } else { "signs" };
+        let marking = match (name, text(&view["form"])) {
+            ("changes", _) => "full",
+            (_, "grid") => "listed",
+            _ => "signs",
+        };
         assert_eq!(versions["against"]["marking"], marking, "{name}");
         assert_eq!(versions["against"]["changes"], listed, "{name}");
         assert_eq!(common["versions"]["variant"], "common", "{name}");

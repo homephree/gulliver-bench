@@ -466,9 +466,12 @@ pub fn view(
         Some(beside) => beside.comparison(&Said::of(kernel, target)?),
         None => Comparison::default(),
     };
-    let versions = Versions::of(ask, beside.as_ref(), &comparison);
+    let mut versions = Versions::of(ask, beside.as_ref(), &comparison);
     let shown = match ask.view()?.show {
-        Show::Grid(grid) => Shown::Grid(grid(kernel, target)?),
+        Show::Grid(grid) => {
+            versions = versions.only_listed();
+            Shown::Grid(grid(kernel, target)?)
+        }
         Show::Picture(_) => {
             let mut scene = Scene::of(project, kernel, ask)?;
             scene.before = beside.map(|beside| beside.picture(comparison));
@@ -509,7 +512,7 @@ fn worded(
             compare::words::mark_text(&mut text, before, comparison);
         }
         Some(Marking::Signs) => compare::words::sign_text(&mut text, comparison),
-        None => {}
+        Some(Marking::Listed) | None => {}
     }
     text
 }
@@ -530,7 +533,7 @@ fn tabled(
             compare::words::mark_tables(&mut shown, before, comparison);
         }
         Some(Marking::Signs) => compare::words::sign_tables(&mut shown, comparison),
-        None => {}
+        Some(Marking::Listed) | None => {}
     }
     shown
 }

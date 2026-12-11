@@ -512,8 +512,8 @@ export type Grid = {
    */
   what: string;
   /**
-   * Which version this is of, and what it is set beside. The cells of a grid are not marked;
-   * what differs is listed here all the same.
+   * Which version this is of, and what it is set beside. The cells of a grid are not marked:
+   * what differs is listed here, and its marking says `listed`.
    */
   versions: Versions;
 };
@@ -654,7 +654,7 @@ export type Made = {
 /**
  * How much of the difference between two versions a view shows.
  */
-export type Marking = "signs" | "full";
+export type Marking = "listed" | "signs" | "full";
 
 /**
  * A thing that a failure's words name.

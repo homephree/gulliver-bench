@@ -7,7 +7,8 @@
 # in it leads somewhere), every test passes, and Gulliver's own check and Corner Clinic's tests pass on
 # the demo.
 #
-# To format before checking: `cargo fmt --all`, and `npm run format` in web/.
+# To format before checking: `cargo fmt`, and `npm run format` in web/. Only the bench's own crates are held to
+# rustfmt here: Gulliver, beside it, is somebody else's to format.
 # Run from anywhere. Needs the sibling checkouts ../gulliver and ../phase.
 set -eu
 cd "$(dirname "$0")/.."
@@ -26,7 +27,7 @@ step "the page's code, as Prettier writes it"
 (cd web && npm run --silent format:check)
 
 step "the program's code, as rustfmt writes it"
-cargo fmt --all --check
+cargo fmt --check -p bench-core -p bench-view -p gulliver-bench
 
 step "the program, with no warnings"
 RUSTFLAGS="-D warnings" cargo build -j 4 --workspace

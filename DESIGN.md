@@ -547,8 +547,9 @@ own, and seven proposed with them, all agreed. Version 0.4.0.
   open**: those three and `commands` answer, and every other command says that none is. If the new project cannot be
   opened, what was written is taken away again.
 - **Find**: `find` answers every class and element whose name or id holds a text, across the library.
-- **What a variant changed is marked**: `contents` gives each thing a `mark`, `added` or `changed`, found by reading
-  the thing in common and in the variant (`marks.rs`). The list, the picture, the text and the table show it.
+- **What a variant changed is marked**: `contents` gives each thing a `change`, `added` or `changed`, found by
+  comparing the variant with common (as of 0.6.0, by the one comparison below; it was `mark`, from a reading of its
+  own). The list, the picture, the text and the table show it.
 - **A check that takes you there**: a failure lists the things its words name. Gulliver's check gives words and no
   place, so the bench finds them by id in the words.
 - **The page remembers**, in the window's own storage, for a project and a person: what is folded, the widths of the
@@ -597,7 +598,7 @@ Sharing and comparing, with two people (two names on one machine) working on one
   nothing is written and the answer lists each one, with what the variant says, what it would say, and who put it
   there. `overrule: write` shares all the same, and the later fold wins. What a person shared themself they may
   change again unasked.
-- **Compare** (§4.7, `compare.rs`), in its three forms, all from the two versions as Gulliver reads them:
+- **Compare** (§4.7, `compare/`), in its three forms, all from the two versions as Gulliver reads them:
   - *the list*: `compare`, `from` one version `to` another, answers every class and element added, removed and
     changed, by schema and model. One that changed says what changed: a property, a link, its name, an element's
     class, a class's description, each with what it was and what it is.
@@ -624,8 +625,10 @@ Limits, known and left:
 - **Sharing does not stop for the check.** A variant that fails Gulliver's check can be shared; `changes` and
   `compare` say what is wrong.
 - **Texts are not compared**, there being none until B4; nor are common's tests, which are not run until B5 (§4.8).
-- **The matrix is not marked** by `against`. (The text and the table were not either, at first; 0.5.2 marks them, and
-  adds the view *Changes*, the text of only what differs.)
+- **The matrix is not marked** by `against`: its cells count links and stand for no one thing. It lists what
+  differs in `versions` all the same, and says its marking is `listed`. (The text and the table were not marked
+  either, at first; 0.5.2 marks them, and adds the view *Changes*, the text of only what differs.)
+- **`thing` does not say what became of the thing** it describes. `contents` and every view do.
 - **A removed thing on a compared picture cannot be selected** there: the version on screen has no such thing, and
   the properties pane says so. The Differences list goes to it in the version that has it.
 - The comparison reads every schema and model on the library in both versions each time it is asked for. On a large
@@ -639,6 +642,23 @@ Limits, known and left:
   common unless told otherwise; and the start page lists the projects open lately, kept by the window, not the
   project. And `offers` lists, for each link of a
   selected element, the elements it can be made to (0.5.3), so the page's *Link it* form offers only those.
+- **One comparison, stated in every answer** (0.6.0). Before it, what became of a thing was worked out three
+  times (for the list's signs, for `compare`, for the marked views), named three ways, and for a plain look at a
+  variant the page painted the picture's signs itself, so `render` and an agent did not see them. Now:
+  - one word, `Change`: `added`, `changed`, `removed`, in every answer that says what became of a thing;
+  - one value, `Comparison`: every thing that differs between two versions of a target, and what differs in each,
+    made once and read by `compare`, by `contents` and by every view;
+  - every `view` answer has `versions`: the `variant` it shows, and `against`, which names the other version, says
+    how much of the difference the view shows (`full`: what was removed is drawn or listed in, and a changed thing
+    says what it was; `signs`: only that a thing was added or changed; `listed`: nothing in the view itself) and
+    gives the `changes`, the same list `compare` answers for the target. A variant looked at with nothing asked is
+    set against common by signs; with `against` given, or in the view *Changes*, in full; common alone is set
+    against nothing;
+  - the bench draws the signs: a signed box keeps its colours and takes a heavier edge in the colour of its change,
+    in the SVG, so the window, `render`, `serve` and an agent get the same picture;
+  - the page works out none of it. A refusal says its kind (`no-project` among them) beside its sentence;
+    `variants` says of each version whether it has changes to list and what it can be compared with; `change` says
+    what it removed.
 - `place.rs`'s long functions, which were to be tidied at the start of this step, were left as they are.
 
 ## 13. Decisions

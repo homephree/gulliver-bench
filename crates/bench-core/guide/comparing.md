@@ -57,3 +57,10 @@ gulliver-bench render model:@corner-clinic flow '{"variant": "longer-hours", "ag
 ```
 
 `from` is common if not said. What `to` has that `from` has not is added.
+
+Every answer of `view` says which versions it is of, in `versions`: the `variant` it shows, and `against`, the
+version it is set beside, with the same list of `changes` that `compare` gives for the target. Its `marking` says
+how much of that the view itself shows: `full`, with what was removed drawn or listed in and what a changed thing
+was; `signs`, only that a thing was added or changed, which is how a variant looks when nothing is asked; `listed`,
+nothing, as in the matrix. Each thing in a text or a table says what became of it in `change`: `added`, `changed` or
+`removed`. So anything that calls the bench can know what a picture marks without reading the picture.

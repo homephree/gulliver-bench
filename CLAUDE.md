@@ -22,15 +22,24 @@ Gulliver itself is a sibling checkout at `../gulliver` and is used unchanged.
   `offers.rs` (what the page's forms may offer). `Desk` in `commands.rs` keeps one kernel per person and variant.
   A change made looking at common goes into `draft`. The bench writes only under `changes/<person>/`.
 - Using it (B2a) in `bench-core`: `views/text.rs` and `views/table.rs` (a target opens as text; `views` gives each view's
-  `form`), `find.rs`, `marks.rs` (what a variant added or changed, by reading a thing in common and in the variant),
+  `form`), `find.rs`,
   `setup.rs` (`survey` and `new-project`). `Bench::empty()` is a bench with no project open; `Command::needs_project`
   says which commands then answer. In the page: `Start.tsx`, `Find.tsx`, `Words.tsx`, and `remembered.ts`, which keeps
   how a person left the page in the window's own storage, never in the project.
 - Sharing and comparing (B3) in `bench-core`: `share.rs` (a fold of `changes/P/V/` into `variants/V/`; what it would
   overrule is found by reading common, the shared variant, and the shared variant with the person's changes),
-  `compare.rs` (the list and the checks, from two readings; `mark_text` and `mark_tables` mark the text and the table; `Before` and `mark` put a comparison on a picture's view
-  data, which `views::drawn` draws when `view` is given `against`). In the page: `Compare.tsx`, and Share in
-  `Changes.tsx`.
+  `compare/` (below). In the page: `Compare.tsx`, and Share in `Changes.tsx`.
+- What became of a thing (0.6.0) is said one way and worked out in one place. `bench_view::Change` is the word:
+  `added`, `changed`, `removed`. `compare/comparison.rs` has `Comparison`, every thing that differs between two
+  versions of one target and what differs in each, made once by `Comparison::between` from what each version says
+  (`compare/said.rs`). Everything that marks reads it: `compare/picture.rs` (a picture, in full or by signs),
+  `compare/words.rs` (the text and the tables), `library::Contents::compared` (the list's signs), and `compare`
+  itself (`compare/mod.rs`, with the checks). In `views/`: `beside.rs` reads the other version before the kernel
+  moves on (`Desk` holds one kernel at a time), and `versions.rs` has what every `view` answer states: the variant
+  it is of, what it is set against, and how much of the difference it shows (`Marking`: `full`, `signs`, `listed`).
+  A new view marks nothing by itself: give it a function in one of those two files and a `Marking`.
+- A refusal has a kind (`error.rs`: `ErrorKind`, `Refused`), which `serve` and the window send beside the
+  sentence. The page goes by the kind and never by the words.
 - `crates/gulliver-bench`: the one program: the window, `call`, `render`, `mcp` (`mcp.rs`), `serve` (`serve.rs`).
 - `web/`: the page. It draws what commands answer; which views and controls there are comes from `views`.
 - `examples/corner-clinic`: the demo and test project, with a legend for its map.
