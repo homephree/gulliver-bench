@@ -18,7 +18,8 @@ On a model:
 - **Add an element**: its id, its class and its name.
 - **Set a property**: type the new value in the pane and press Return. It takes the place of what was there.
 - **Take a value away**: the × beside a value.
-- **Link** two elements, or **take a link away**: the × beside a link.
+- **Link** two elements, or **take a link away**: the × beside a link. Choose the link first: *To* then lists only
+  the elements that link can hold, those of its class or of a kind of it, less the ones it is linked to already.
 - **Remove** the selected element. The links to it go with it. **Put back** brings back one that was removed, as it
   stood.
 

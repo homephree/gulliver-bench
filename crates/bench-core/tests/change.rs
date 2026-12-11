@@ -664,6 +664,19 @@ fn offers_says_what_can_be_added_and_what_a_thing_may_be_given() {
         (&json!("Population"), &json!(true), &json!(true))
     );
     assert!(names(&of_model["properties"]).contains(&"name".to_string()));
+    // A link is offered only the elements it can hold, less those it holds already.
+    let offered = |name: &str| -> Vec<Value> {
+        let properties = of_model["properties"].as_array().unwrap();
+        let property = properties.iter().find(|p| p["name"] == name).unwrap();
+        property["to"].as_array().unwrap().clone()
+    };
+    let needs = offered("addresses");
+    assert!(needs.contains(&json!(
+        { "id": "need-out-of-hours", "name": "An appointment outside working hours", "class": "Need" }
+    )));
+    assert!(needs.iter().all(|element| element["class"] == "Need"));
+    assert_eq!(offered("serves"), Vec::<Value>::new(), "it serves them all");
+    assert_eq!(offered("name"), Vec::<Value>::new(), "a value is no link");
     assert_eq!(of_model["removed"], json!([]));
     assert_eq!(of_model["values"], json!([]));
 
@@ -693,4 +706,16 @@ fn offers_says_what_can_be_added_and_what_a_thing_may_be_given() {
     );
     assert_eq!(of_schema["values"][0], "string");
     assert!(names(&of_schema["properties"]).contains(&"serves".to_string()));
+
+    // An element of a kind of the class a link holds is offered too.
+    clinic.schema(json!({ "do": "add-class", "name": "UrgentNeed", "extends": ["Need"] }));
+    clinic.model(json!({ "do": "add-element", "id": "need-today", "class": "UrgentNeed" }));
+    let in_draft = offers(MODEL, "draft", Some("svc-day-surgery"));
+    let properties = in_draft["properties"].as_array().unwrap();
+    let addresses = properties
+        .iter()
+        .find(|p| p["name"] == "addresses")
+        .unwrap();
+    let offered = names(&addresses["to"]);
+    assert!(offered.contains(&"need-today".to_string()), "{offered:?}");
 }

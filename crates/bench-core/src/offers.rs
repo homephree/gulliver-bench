@@ -19,6 +19,9 @@ const VALUES: &[&str] = &[
     "string", "integer", "boolean", "decimal", "date", "datetime",
 ];
 
+/// What a class's details call the link from a kind of it.
+const EXTENDED_BY: &str = "extended by";
+
 /// What `offers` takes.
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -43,6 +46,18 @@ pub struct OfferedClass {
     pub package: String,
 }
 
+/// An element a link can be made to.
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export_to = "answers.ts")]
+pub struct OfferedElement {
+    /// The last part of its id, as a change writes it.
+    pub id: String,
+    /// Its name.
+    pub name: String,
+    /// Its class, by the last part of the class's id.
+    pub class: String,
+}
+
 /// A property the selected thing may be given, or has.
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export_to = "answers.ts")]
@@ -57,6 +72,10 @@ pub struct OfferedProperty {
     pub many: bool,
     /// What it is for, as the schema says.
     pub about: Option<String>,
+    /// For a link of a selected element: the elements it can be made to. They are the model's
+    /// elements of the class the link holds, or of a kind of that class, less those the element
+    /// is linked to this way already.
+    pub to: Vec<OfferedElement>,
 }
 
 /// What `offers` answers.
@@ -100,8 +119,83 @@ fn properties(class: &ThingDetails) -> Vec<OfferedProperty> {
         link: held.to.is_some(),
         many: held.note.is_some(),
         about: held.about.clone(),
+        to: Vec::new(),
     };
     class.properties.iter().map(offered).collect()
+}
+
+/// Describes a class or an element as the reading in hand has it.
+fn described(
+    project: &Project,
+    kernel: &mut Kernel,
+    target: &Target,
+    id: &str,
+) -> Result<ThingDetails, Error> {
+    let ask = thing::Ask {
+        target: target.clone(),
+        variant: Variant::Common,
+        id: id.to_string(),
+    };
+    thing::thing(project, kernel, &ask)
+}
+
+/// Names a class and every kind of it, however far down. A class the schema does not have, as
+/// when another schema has it, is named alone.
+fn class_and_kinds(
+    project: &Project,
+    kernel: &mut Kernel,
+    schema: &Target,
+    class: &str,
+) -> Result<Vec<String>, Error> {
+    let mut names: Vec<String> = Vec::new();
+    let mut to_ask = vec![class.to_string()];
+    while let Some(id) = to_ask.pop() {
+        let name = kernel::short(&id).to_string();
+        if names.contains(&name) {
+            continue;
+        }
+        names.push(name);
+        match described(project, kernel, schema, &id) {
+            Ok(class) => {
+                let kinds = class
+                    .into
+                    .into_iter()
+                    .filter(|link| link.name == EXTENDED_BY);
+                to_ask.extend(kinds.map(|link| link.id));
+            }
+            Err(Error::NotFound(_)) => {}
+            Err(other) => return Err(other),
+        }
+    }
+    Ok(names)
+}
+
+/// Fills in, for each link the selected element may be given, the elements it can be made to.
+fn link_targets(
+    project: &Project,
+    kernel: &mut Kernel,
+    (model, element): (&Target, &ThingDetails),
+    (schema, class): (&Target, &ThingDetails),
+    offered: &mut [OfferedProperty],
+) -> Result<(), Error> {
+    let packages = library::contents(kernel, model, &Marks::default())?.packages;
+    let elements: Vec<library::Thing> = packages.into_iter().flat_map(|p| p.things).collect();
+    for (held, offered) in class.properties.iter().zip(offered) {
+        let Some(holds) = &held.to else { continue };
+        let classes = class_and_kinds(project, kernel, schema, &holds.id)?;
+        let linked = |to: &library::Thing| {
+            let this_way = |link: &thing::Linked| link.name == held.name && link.id == to.id;
+            element.out.iter().any(this_way)
+        };
+        let fits = |to: &&library::Thing| classes.contains(&to.class) && !linked(to);
+        let offer = |to: &library::Thing| OfferedElement {
+            id: to.short.clone(),
+            name: to.name.clone(),
+            class: to.class.clone(),
+        };
+        offered.to = elements.iter().filter(fits).map(offer).collect();
+    }
+    Ok(())
 }
 
 /// Returns the schemas a model is written with, as targets.
@@ -139,16 +233,8 @@ fn removed(kernel: &mut Kernel, model: &Target) -> Result<Vec<String>, Error> {
 /// Gulliver cannot read the library.
 pub fn offers(project: &Project, kernel: &mut Kernel, ask: &Ask) -> Result<Offers, Error> {
     let Ask { target, id, .. } = ask;
-    let thing = |kernel: &mut Kernel, target: &Target, id: &str| {
-        let ask = thing::Ask {
-            target: target.clone(),
-            variant: Variant::Common,
-            id: id.to_string(),
-        };
-        thing::thing(project, kernel, &ask)
-    };
     let selected = match id {
-        Some(id) => Some(thing(kernel, target, id)?),
+        Some(id) => Some(described(project, kernel, target, id)?),
         None => None,
     };
     let schemas = match target.kind {
@@ -166,7 +252,13 @@ pub fn offers(project: &Project, kernel: &mut Kernel, ask: &Ask) -> Result<Offer
     let properties = match &selected {
         Some(class) if class.kind == ThingKind::Class => properties(class),
         Some(element) => match class_of(element) {
-            Some((schema, class)) => properties(&thing(kernel, &schema, &class)?),
+            Some((schema, class)) => {
+                let class = described(project, kernel, &schema, &class)?;
+                let mut offered = properties(&class);
+                let (of, by) = ((target, element), (&schema, &class));
+                link_targets(project, kernel, of, by, &mut offered)?;
+                offered
+            }
             None => Vec::new(),
         },
         None => Vec::new(),

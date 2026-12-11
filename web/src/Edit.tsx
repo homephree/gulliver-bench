@@ -3,7 +3,7 @@
 // to say.
 
 import { useState, type ReactNode } from "react";
-import type { Offers, Thing, ThingDetails } from "./bench";
+import type { Offers, ThingDetails } from "./bench";
 
 /// One change, as `change` takes it: `do` names the operation.
 export type Change = { do: string } & Record<string, unknown>;
@@ -87,7 +87,7 @@ const classes = (offers: Offers): [string, string][] =>
   offers.classes.map((c) => [c.name, `${c.name} (${c.package})`]);
 
 /// What can be done to the selected element: give it a value, link it, remove it.
-export function EditElement({ selected, offers, things, onChange }: OfSelected) {
+export function EditElement({ selected, offers, onChange }: OfSelected) {
   const values = offers.properties.filter((p) => !p.link);
   const links = offers.properties.filter((p) => p.link);
   const [property, setProperty] = useState("");
@@ -95,6 +95,7 @@ export function EditElement({ selected, offers, things, onChange }: OfSelected) 
   const [link, setLink] = useState("");
   const [target, setTarget] = useState("");
   const id = selected.short;
+  const to = links.find((p) => p.name === link)?.to ?? [];
   // A property that may have several values keeps those it has; any other is replaced.
   const held = (name: string) =>
     values.find((p) => p.name === name)?.many
@@ -131,14 +132,17 @@ export function EditElement({ selected, offers, things, onChange }: OfSelected) 
             value={link}
             none="choose…"
             choices={links.map((p) => [p.name, `${p.name} → ${p.holds}`])}
-            onChoice={setLink}
+            onChoice={(name) => {
+              setLink(name);
+              setTarget("");
+            }}
           />
         </Field>
         <Field label="To">
           <Choice
             value={target}
             none="choose…"
-            choices={things.map((t) => [t.short, `${t.name} (${t.class})`])}
+            choices={to.map((t) => [t.id, `${t.name} (${t.class})`])}
             onChoice={setTarget}
           />
         </Field>
@@ -154,10 +158,10 @@ export function EditElement({ selected, offers, things, onChange }: OfSelected) 
     </>
   );
 }
-type OfSelected = { selected: ThingDetails; offers: Offers; things: Thing[]; onChange: Send };
+type OfSelected = { selected: ThingDetails; offers: Offers; onChange: Send };
 
 /// What can be done to the selected class: describe it, give it a property, say what one allows.
-export function EditClass({ selected, offers, onChange }: Omit<OfSelected, "things">) {
+export function EditClass({ selected, offers, onChange }: OfSelected) {
   const [about, setAbout] = useState(selected.about ?? "");
   const [name, setName] = useState("");
   const [range, setRange] = useState("string");

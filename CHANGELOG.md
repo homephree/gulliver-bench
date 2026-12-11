@@ -3,6 +3,13 @@
 The bench is versioned by [Semantic Versioning](https://semver.org). What counts as its public face, and when each
 number moves, is in CLAUDE.md under "Versions". Newest first.
 
+## 0.5.3 (2026-12-11)
+
+- Added: `offers`, for a selected element, lists with each link the elements it can be made to, in `to`: the
+  model's elements of the class the link holds, or of a kind of that class, less those the element is linked to
+  that way already.
+- Changed, in the page: the *Link it* form's *To* lists only those, once the link is chosen.
+
 ## 0.5.2 (2026-12-11)
 
 - Added: `view` with `against` marks the text and the table as it does a picture. A thing or a row says `change`:

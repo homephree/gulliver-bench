@@ -647,6 +647,24 @@ export type OfferedClass = {
 };
 
 /**
+ * An element a link can be made to.
+ */
+export type OfferedElement = {
+  /**
+   * The last part of its id, as a change writes it.
+   */
+  id: string;
+  /**
+   * Its name.
+   */
+  name: string;
+  /**
+   * Its class, by the last part of the class's id.
+   */
+  class: string;
+};
+
+/**
  * A property the selected thing may be given, or has.
  */
 export type OfferedProperty = {
@@ -670,6 +688,12 @@ export type OfferedProperty = {
    * What it is for, as the schema says.
    */
   about: string | null;
+  /**
+   * For a link of a selected element: the elements it can be made to. They are the model's
+   * elements of the class the link holds, or of a kind of that class, less those the element
+   * is linked to this way already.
+   */
+  to: Array<OfferedElement>;
 };
 
 /**

@@ -637,7 +637,8 @@ Limits, known and left:
   it; `view` with `against` marks the text and the table as well as pictures, listing in what was removed and, for a
   changed thing, the lines and cells as they were; the view `changes` is the text of only what differs, against
   common unless told otherwise; and the start page lists the projects open lately, kept by the window, not the
-  project. Still open: the page's *Link it* form offers every element as a target, whatever class the link holds.
+  project. And `offers` lists, for each link of a
+  selected element, the elements it can be made to (0.5.3), so the page's *Link it* form offers only those.
 - `place.rs`'s long functions, which were to be tidied at the start of this step, were left as they are.
 
 ## 13. Decisions

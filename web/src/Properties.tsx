@@ -96,7 +96,7 @@ export function Properties({
   problem: string;
   /// Whether the open target is a schema or a model.
   kind: Kind | null;
-  /// The open target's things, to link to.
+  /// The open target's things, to write an id's last part.
   things: Thing[];
   /// What can be added or set: there when Edit is on.
   offers: Offers | null;
@@ -269,13 +269,7 @@ export function Properties({
           />
           <Links title="Links in" links={selected.in} onChoose={onChoose} />
           {element && offers && (
-            <EditElement
-              key={element.id}
-              selected={element}
-              offers={offers}
-              things={things}
-              onChange={onChange}
-            />
+            <EditElement key={element.id} selected={element} offers={offers} onChange={onChange} />
           )}
           {selected.kind === "class" && offers && (
             <EditClass key={selected.id} selected={selected} offers={offers} onChange={onChange} />
