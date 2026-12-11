@@ -1,6 +1,7 @@
 //! The table: a model's elements as rows, a table for each class with a column for each property
 //! and each link; a schema's properties as rows, a table for each class.
 
+use super::Versions;
 use super::text::{Names, link_name};
 use super::whole::Whole;
 use super::{Show, View};
@@ -36,8 +37,8 @@ pub struct Tables {
     pub row: &'static str,
     /// The tables, in the order of their names.
     pub tables: Vec<TableOf>,
-    /// The version this was compared with, when it was. Rows then say what became of them.
-    pub against: Option<String>,
+    /// Which version this is of, and what it is set beside. Rows say what became of them.
+    pub versions: Versions,
 }
 
 /// One table: the elements of a class, or the properties of a class.
@@ -87,7 +88,7 @@ fn tables(whole: &Whole, target: &Target) -> Tables {
         title: format!("{} of {}", VIEW.title, target.id),
         row,
         tables,
-        against: None,
+        versions: Versions::default(),
     }
 }
 

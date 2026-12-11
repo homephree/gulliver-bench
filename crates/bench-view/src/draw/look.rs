@@ -4,7 +4,7 @@
 //! [writer](super) asks for a shape's look and writes what it is told, so no rule about appearance
 //! is in among the elements, and every rule can be tested as plain data.
 
-use crate::data::{Change, LinkKind};
+use crate::data::{Change, LinkKind, Mark};
 use crate::place::{PlacedBox, PlacedContainer, PlacedLink};
 
 /// The page behind everything, the inside of a plain box, and the halo round a link's name.
@@ -46,6 +46,7 @@ const SHUT_DASHES: &str = "4 2";
 const FADED_DASHES: &str = "2 3";
 const REMOVED_BOX_DASHES: &str = "3 3";
 const REMOVED_LINK_DASHES: &str = "2 4";
+const SIGNED_CHANGE_DASHES: &str = "7 3";
 const EXTENDS_DASHES: &str = "5 3";
 
 /// One colour of the theme: a soft fill and the strong line that goes with it.
@@ -139,10 +140,17 @@ impl Tone {
     }
 }
 
-/// A shape's classes: what it is, then the word for its mark when it has one.
-fn classes(what: &[&'static str], mark: Option<Change>) -> Vec<&'static str> {
-    let marked = mark.map(|mark| Marking::of(mark).word);
-    what.iter().copied().chain(marked).collect()
+/// A shape's classes: what it is, then the word for what became of it when it is marked. One
+/// that carries only a sign says `signed` before that word.
+fn classes(what: &[&'static str], mark: Option<Mark>) -> Vec<&'static str> {
+    let signed = matches!(mark, Some(Mark::Sign(_))).then_some("signed");
+    let word = mark.map(|mark| Marking::of(mark.change()).word);
+    what.iter().copied().chain(signed).chain(word).collect()
+}
+
+/// A link's classes: that it is a link, then the word for what became of it when it is marked.
+fn link_classes(mark: Option<Change>) -> Vec<&'static str> {
+    classes(&["link"], mark.map(Mark::Full))
 }
 
 /// How a box is drawn.
@@ -158,17 +166,22 @@ pub struct BoxLook {
 }
 
 impl BoxLook {
-    /// Decides a box's look. A mark comes first, then fading, then whether the box is a container
-    /// that was shut; a plain box is white with an outline in its tone.
+    /// Decides a box's look. A mark in full comes first, then fading, then whether the box is a
+    /// container that was shut; a plain box is white with an outline in its tone. A sign changes
+    /// the outline of whichever of those it is, and nothing else.
     pub fn of(shape: &PlacedBox) -> BoxLook {
         let tone = Tone::of(shape.tone);
         let shut = shape.holds.is_some();
         let plain = Stroke::solid(tone.line, OUTLINE_WIDTH);
         let (fill, outline) = match shape.mark {
-            Some(mark) => (Marking::of(mark).wash, marked_outline(mark, shut)),
-            None if shape.faded => (FADED_FILL, faded_outline()),
-            None if shut => (tone.fill, plain.dashed(SHUT_DASHES)),
-            None => (WHITE, plain),
+            Some(Mark::Full(change)) => (Marking::of(change).wash, marked_outline(change, shut)),
+            _ if shape.faded => (FADED_FILL, faded_outline()),
+            _ if shut => (tone.fill, plain.dashed(SHUT_DASHES)),
+            _ => (WHITE, plain),
+        };
+        let outline = match shape.mark {
+            Some(Mark::Sign(change)) => signed_outline(change),
+            _ => outline,
         };
         let (ink, soft_ink) = if shape.faded {
             (FADED_INK, FADED_SOFT_INK)
@@ -193,6 +206,16 @@ fn marked_outline(mark: Change, shut: bool) -> Stroke {
         Change::Removed => outline.dashed(REMOVED_BOX_DASHES),
         Change::Added | Change::Changed if shut => outline.dashed(SHUT_DASHES),
         Change::Added | Change::Changed => outline,
+    }
+}
+
+/// The outline of a box that carries a sign: heavier, and in the colour of what became of it. One
+/// that changed is dashed, so that it is told from one that was added without its colour.
+fn signed_outline(change: Change) -> Stroke {
+    let outline = Stroke::solid(Marking::of(change).line, MARKED_WIDTH);
+    match change {
+        Change::Changed => outline.dashed(SIGNED_CHANGE_DASHES),
+        Change::Added | Change::Removed => outline,
     }
 }
 
@@ -221,7 +244,9 @@ impl ContainerLook {
         ContainerLook {
             classes: classes(&["container", role], shape.mark),
             fill: tone.fill,
-            line: shape.mark.map_or(tone.line, |mark| Marking::of(mark).line),
+            line: shape
+                .mark
+                .map_or(tone.line, |mark| Marking::of(mark.change()).line),
             line_opacity: if quiet { QUIET_OUTLINE } else { STRONG_OUTLINE },
         }
     }
@@ -268,7 +293,7 @@ impl LinkLook {
         };
         let removed = shape.mark == Some(Change::Removed);
         LinkLook {
-            classes: classes(&["link"], shape.mark),
+            classes: link_classes(shape.mark),
             stroke: if removed {
                 line.dashed(REMOVED_LINK_DASHES)
             } else {
@@ -337,7 +362,7 @@ mod tests {
 
     /// The look of a box that is marked, and shut round `holds` others if that is given.
     fn marked_box(mark: Change, holds: Option<usize>) -> BoxLook {
-        let mark = Some(mark);
+        let mark = Some(Mark::Full(mark));
         BoxLook::of(&PlacedBox {
             mark,
             holds,
@@ -415,8 +440,24 @@ mod tests {
     }
 
     #[test]
+    fn a_sign_is_a_heavier_edge_and_leaves_the_box_as_it_was() {
+        let signed = |change: Change| {
+            let mark = Some(Mark::Sign(change));
+            BoxLook::of(&PlacedBox { mark, ..a_box() })
+        };
+        let added = signed(Change::Added);
+        assert_eq!(added.classes, ["box", "signed", "added"]);
+        assert_eq!(added.fill, WHITE);
+        let line = Marking::of(Change::Added).line;
+        assert_eq!(added.outline, Stroke::solid(line, MARKED_WIDTH));
+        let changed = signed(Change::Changed);
+        assert_eq!(changed.fill, WHITE);
+        assert_eq!(changed.outline.dashes, Some(SIGNED_CHANGE_DASHES));
+    }
+
+    #[test]
     fn a_mark_shows_through_fading_and_the_writing_stays_pale() {
-        let (faded, mark) = (true, Some(Change::Added));
+        let (faded, mark) = (true, Some(Mark::Full(Change::Added)));
         let look = BoxLook::of(&PlacedBox {
             faded,
             mark,
@@ -444,7 +485,7 @@ mod tests {
 
     #[test]
     fn a_marked_container_is_outlined_strongly_in_its_marks_colour() {
-        let mark = Some(Change::Changed);
+        let mark = Some(Mark::Full(Change::Changed));
         let look = ContainerLook::of(&PlacedContainer {
             mark,
             ..a_container()

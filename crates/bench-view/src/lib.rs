@@ -16,7 +16,7 @@ pub mod draw;
 pub mod place;
 
 pub use compose::{Direction, Layout, Options};
-pub use data::{Change, Graph, Link, LinkKind, Node, Row};
+pub use data::{Change, Graph, Link, LinkKind, Mark, Node, Row};
 pub use draw::Tone;
 pub use place::{
     ElkRs, Frame, LayoutError, LinkLabel, Placed, PlacedBox, PlacedContainer, PlacedLink, Placer,

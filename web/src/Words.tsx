@@ -1,10 +1,9 @@
 // A view that is words and not a picture (DESIGN.md §5.2): the text, where every thing says what
-// it says, and the tables. Both arrive from the bench whole; this sets them on the page, marks what
-// is selected and what the variant changed, and says what was chosen.
+// it says, and the tables. Both arrive from the bench whole, each thing saying what became of it
+// and the answer saying what it was set beside; this sets them on the page, marks what is
+// selected, and says what was chosen.
 
-import type { Change, Tables as TablesOf, Text } from "./bench";
-
-export type Marks = Record<string, Change>;
+import type { Against, Change, Tables as TablesOf, Text } from "./bench";
 
 const MARKED = {
   added: "Added in this variant",
@@ -24,11 +23,14 @@ export function Sign({ mark }: { mark: Change | null | undefined }) {
 
 const CHANGED = { added: "Added", changed: "Changed", removed: "Removed" };
 
-// The word beside a thing that a comparison says was added, changed or removed.
-function Became({ change, against }: { change: Change | null; against: string | null }) {
-  if (!change) return null;
+// What became of a thing, shown as the answer says the difference is shown: a word where it is
+// shown in full, a sign where it is not.
+function Became({ change, against }: { change: Change | null; against: Against | null }) {
+  if (!change || !against) return null;
+  if (against.marking === "signs") return <Sign mark={change} />;
+  const title = `${CHANGED[change]}, compared with ${against.variant}`;
   return (
-    <span className={`became ${change}`} title={`${CHANGED[change]}, compared with ${against}`}>
+    <span className={`became ${change}`} title={title}>
       {change}
     </span>
   );
@@ -37,14 +39,13 @@ function Became({ change, against }: { change: Change | null; against: string | 
 export function Words({
   text,
   chosen,
-  marks,
   onChoose,
 }: {
   text: Text;
   chosen: string | null;
-  marks: Marks;
   onChoose: (id: string) => void;
 }) {
+  const against = text.versions.against;
   return (
     <article id="words">
       {text.packages.map((p) => (
@@ -59,11 +60,7 @@ export function Words({
               <h3>
                 {t.was_name && <del>{t.was_name}</del>}{" "}
                 <a onClick={() => onChoose(t.id)}>{t.name}</a>
-                {text.against ? (
-                  <Became change={t.change} against={text.against} />
-                ) : (
-                  <Sign mark={marks[t.id]} />
-                )}
+                <Became change={t.change} against={against} />
                 {t.class && <span className="soft"> {t.class}</span>}
               </h3>
               <dl>
@@ -94,8 +91,8 @@ export function Words({
       ))}
       {text.packages.length === 0 && (
         <p className="soft">
-          {text.against
-            ? `Nothing here differs from ${text.against}.`
+          {against?.marking === "full"
+            ? `Nothing here differs from ${against.variant}.`
             : "There is nothing here yet."}
         </p>
       )}
@@ -106,21 +103,20 @@ export function Words({
 export function Tables({
   tables,
   chosen,
-  marks,
   onChoose,
 }: {
   tables: TablesOf;
   chosen: string | null;
-  marks: Marks;
   onChoose: (id: string) => void;
 }) {
+  const against = tables.versions.against;
   return (
     <article id="tables">
       {tables.tables.map((table) => (
         <section key={table.name}>
           <h2>
             {table.id ? <a onClick={() => onChoose(table.id!)}>{table.name}</a> : table.name}
-            {table.id && <Sign mark={marks[table.id]} />}
+            <Became change={table.change} against={against} />
             <span className="soft small"> {table.rows.length}</span>
           </h2>
           {table.rows.length === 0 ? (
@@ -144,11 +140,7 @@ export function Tables({
                   >
                     <th>
                       {row.was_name && <del>{row.was_name}</del>} {row.name}
-                      {tables.against ? (
-                        <Became change={row.change} against={tables.against} />
-                      ) : (
-                        !table.id && <Sign mark={marks[row.id]} />
-                      )}
+                      <Became change={row.change} against={against} />
                     </th>
                     {row.cells.map((cell, j) => (
                       <td key={j}>

@@ -825,17 +825,6 @@ main tr.absent th code {
 #library .package .sign {
   margin-left: 2px;
 }
-#stage g.box.added > rect,
-#stage g.container.added > rect {
-  stroke: #1f8a4c;
-  stroke-width: 3;
-}
-#stage g.box.changed > rect,
-#stage g.container.changed > rect {
-  stroke: #b86a00;
-  stroke-width: 3;
-  stroke-dasharray: 7 3;
-}
 #words,
 #tables {
   max-width: 62em;

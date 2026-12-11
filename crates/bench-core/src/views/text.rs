@@ -2,6 +2,7 @@
 //! picture. It is where a target opens. (The story of a model told in the order of its bands,
 //! DESIGN.md §6.1, is a later step and will be another view.)
 
+use super::Versions;
 use super::whole::Whole;
 use super::{Show, View};
 use crate::library::{Kind, NO_PACKAGE, Target};
@@ -45,9 +46,9 @@ pub struct Text {
     pub title: String,
     /// The packages in name order, then what has no package.
     pub packages: Vec<TextPackage>,
-    /// The version this was compared with, when it was. Things and lines then say what became
-    /// of them.
-    pub against: Option<String>,
+    /// Which version this is of, and what it is set beside. Things, and where the difference is
+    /// shown in full their lines, say what became of them.
+    pub versions: Versions,
 }
 
 /// The things of one package, as words.
@@ -142,7 +143,7 @@ fn worded(whole: &Whole, target: &Target, view: &View) -> Text {
         view: view.name,
         title: format!("{} of {}", view.title, target.id),
         packages: packages.collect(),
-        against: None,
+        versions: Versions::default(),
     }
 }
 

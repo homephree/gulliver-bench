@@ -2,12 +2,13 @@
 //! was removed is drawn in from the version compared against.
 
 use super::comparison::Comparison;
-use bench_view::{Change, Graph, Link, Node};
+use crate::views::Marking;
+use bench_view::{Change, Graph, Link, Mark, Node};
 use std::collections::{HashMap, HashSet};
 
 /// What a picture is compared against: the same view as the other version resolves it, and
 /// what became of each thing between that version and the one on screen.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Before {
     /// The view as the other version resolves it. Empty when it has no such target, or nothing
     /// for the view to start from.
@@ -16,6 +17,19 @@ pub struct Before {
     pub package: HashMap<String, String>,
     /// What became of each thing between it and the version on screen.
     pub comparison: Comparison,
+    /// How much of that the picture is to show.
+    pub marking: Marking,
+}
+
+/// Puts a sign on each thing of a picture that was added or changed, and no more.
+pub fn sign(graph: &mut Graph, comparison: &Comparison) {
+    fn sign_each(nodes: &mut [Node], comparison: &Comparison) {
+        for node in nodes {
+            node.mark = comparison.change(&node.id).map(Mark::Sign);
+            sign_each(&mut node.children, comparison);
+        }
+    }
+    sign_each(&mut graph.nodes, comparison);
 }
 
 /// How a link is known from one version to the other: its two ends and its name.
@@ -44,7 +58,7 @@ fn put_inside(nodes: &mut Vec<Node>, holder: &str, mut thing: Node) -> Option<No
 pub fn mark(graph: &mut Graph, before: &Before) {
     fn mark_each(nodes: &mut [Node], comparison: &Comparison) {
         for node in nodes {
-            node.mark = comparison.change(&node.id);
+            node.mark = comparison.change(&node.id).map(Mark::Full);
             mark_each(&mut node.children, comparison);
         }
     }
@@ -73,7 +87,7 @@ pub fn mark(graph: &mut Graph, before: &Before) {
         }
         let thing = Node {
             children: Vec::new(),
-            mark: Some(Change::Removed),
+            mark: Some(Mark::Full(Change::Removed)),
             ..node.clone()
         };
         let outside = match holder {

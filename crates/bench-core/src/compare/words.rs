@@ -107,6 +107,15 @@ pub fn mark_text(text: &mut Text, before: Option<Text>, comparison: &Comparison)
     }
 }
 
+/// Says of each thing of a text what became of it, and no more: no line is marked and nothing
+/// that was removed is listed in.
+pub fn sign_text(text: &mut Text, comparison: &Comparison) {
+    let things = text.packages.iter_mut();
+    for thing in things.flat_map(|package| &mut package.things) {
+        thing.change = comparison.change(&thing.id);
+    }
+}
+
 /// Leaves in a marked text only the things that differ, and the packages that have any.
 pub fn only_changed(text: &mut Text) {
     for package in &mut text.packages {
@@ -258,4 +267,18 @@ pub fn mark_tables(tables: &mut Tables, before: Option<Tables>, comparison: &Com
     }
     list_removed(tables, before, comparison);
     tables.tables.sort_by(|a, b| a.name.cmp(&b.name));
+}
+
+/// Says of each element's row, and of each table that is of a class of a schema, what became of
+/// the thing it is of, and no more: no cell is marked and nothing that was removed is listed in.
+pub fn sign_tables(tables: &mut Tables, comparison: &Comparison) {
+    for table in &mut tables.tables {
+        match &table.id {
+            Some(class) => table.change = comparison.change(class),
+            None => {
+                let rows = table.rows.iter_mut();
+                rows.for_each(|row| row.change = comparison.change(&row.id));
+            }
+        }
+    }
 }

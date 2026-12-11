@@ -503,7 +503,8 @@ fn the_difference_is_marked_in_the_text_and_the_table() {
 
     // The text: each thing says what became of it, and a thing that changed says which lines.
     let text = view("text", Some("common"));
-    assert_eq!(text["against"], "common");
+    assert_eq!(text["versions"]["against"]["variant"], "common");
+    assert_eq!(text["versions"]["against"]["marking"], "full");
     let things: Vec<&Value> = text["packages"]
         .as_array()
         .unwrap()
@@ -547,15 +548,20 @@ fn the_difference_is_marked_in_the_text_and_the_table() {
         (gone["change"].as_str(), gone["to_name"].as_str()),
         (Some("removed"), Some("Practice nurses"))
     );
-    // Not compared, nothing is marked and nothing removed is listed.
-    let plain = view("text", None).to_string();
+    // With no comparison asked for, the variant is set beside common for its signs: things say
+    // what became of them, and nothing that was removed is listed in among them.
+    let mut plain = view("text", None);
+    let versions = plain.as_object_mut().unwrap().remove("versions").unwrap();
+    assert_eq!(versions["against"]["marking"], "signs");
+    let plain = plain.to_string();
+    assert!(plain.contains("\"change\":\"changed\""));
     assert!(!plain.contains("Practice nurses") && !plain.contains("\"removed\""));
 
     // The changes: the same, of only what differs. Compared with common unless told otherwise.
     let changes = view("changes", None);
     assert_eq!(
-        (changes["view"].as_str(), changes["against"].as_str()),
-        (Some("changes"), Some("common"))
+        (&changes["view"], &changes["versions"]["against"]["variant"]),
+        (&json!("changes"), &json!("common"))
     );
     let names: Vec<&str> = changes["packages"][0]["things"]
         .as_array()

@@ -3,7 +3,7 @@
 //! view is made from the version on screen.
 
 use super::whole::{Whole, in_full};
-use super::{Ask, Scene, Show, resolved};
+use super::{Ask, Marking, Scene, Show, resolved};
 use crate::Error;
 use crate::compare::picture::Before;
 use crate::compare::{Comparison, Said};
@@ -17,6 +17,8 @@ use std::collections::HashMap;
 pub struct Beside {
     /// Which version it is.
     pub variant: Variant,
+    /// How much of the difference the view is to show.
+    pub marking: Marking,
     /// Everything in the target as that version has it. `None` when it has no such target.
     whole: Option<Whole>,
     /// What the target's things say there. Nothing, when it has no such target.
@@ -29,7 +31,8 @@ pub struct Beside {
 
 impl Beside {
     /// Reads the target a view is of as another version has it. `kernel` is Gulliver reading
-    /// that version.
+    /// that version. Signs need only what its things say; a comparison in full needs the view
+    /// itself as that version shows it, for what was removed.
     ///
     /// # Errors
     ///
@@ -38,17 +41,20 @@ impl Beside {
         project: &Project,
         kernel: &mut Kernel,
         ask: &Ask,
-        variant: Variant,
+        (variant, marking): (Variant, Marking),
     ) -> Result<Beside, Error> {
         // A target that version does not have shows nothing there, which is not a failure.
-        let whole = in_full(kernel, &ask.target).ok();
         let said = Said::of(kernel, &ask.target).unwrap_or_default();
-        let picture = match ask.view()?.show {
-            Show::Picture(_) => resolved(Scene::of(project, kernel, ask)?).unwrap_or_default(),
-            _ => Default::default(),
-        };
+        let (mut whole, mut picture) = (None, Default::default());
+        if marking == Marking::Full {
+            whole = in_full(kernel, &ask.target).ok();
+            if let Show::Picture(_) = ask.view()?.show {
+                picture = resolved(Scene::of(project, kernel, ask)?).unwrap_or_default();
+            }
+        }
         Ok(Beside {
             variant,
+            marking,
             whole,
             said,
             picture,
@@ -69,11 +75,13 @@ impl Beside {
 
     /// Returns what a picture is compared against: its view as this version resolves it.
     pub fn picture(self, comparison: Comparison) -> Before {
+        let marking = self.marking;
         let (graph, package) = self.picture;
         Before {
             graph,
             package,
             comparison,
+            marking,
         }
     }
 }

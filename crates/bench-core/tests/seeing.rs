@@ -234,6 +234,13 @@ fn every_property_an_element_is_offered_can_be_set_and_is_seen_everywhere() {
     }
 }
 
+/// Returns what a view shows, as text to look for words in: its answer without the account of
+/// which versions it is of, where what differs is listed whether or not the view shows it.
+fn shows(mut view: Value) -> String {
+    view.as_object_mut().unwrap().remove("versions");
+    view.to_string()
+}
+
 #[test]
 fn a_change_is_seen_in_every_view_there_is() {
     let bench = Bench::open(&copy("see-every-view")).unwrap();
@@ -248,15 +255,41 @@ fn a_change_is_seen_in_every_view_there_is() {
     let views = call(&bench, Command::Views, json!({ "target": MODEL }));
     let all = list(&views["views"]);
     assert!(all.len() >= 9, "{} views", all.len());
+    let compared = call(
+        &bench,
+        Command::Compare,
+        json!({ "to": "draft", "target": MODEL }),
+    );
+    let listed = compared["targets"][0]["things"].clone();
+    // One was renamed, one removed, and what linked to the one removed has changed with it.
+    let became = |id: &str| {
+        let mut things = list(&listed).iter();
+        let found = things.find(|thing| text(&thing["id"]).ends_with(id));
+        found.map(|thing| text(&thing["change"]).to_string())
+    };
+    assert_eq!(became("svc-day-surgery").as_deref(), Some("changed"));
+    assert_eq!(became("staff-nurses").as_deref(), Some("removed"));
     for view in all {
         let name = text(&view["name"]);
         // A view that starts from one thing starts from the one that was renamed.
         let shown = |variant: &str| {
             let ask = json!({ "target": MODEL, "variant": variant, "view": name,
                               "focus": "svc-day-surgery" });
-            call(&bench, Command::View, ask).to_string()
+            call(&bench, Command::View, ask)
         };
         let (variant, common) = (shown("draft"), shown("common"));
+        // Every view says which versions it is of, and lists what differs as `compare` does:
+        // nobody has to work out, or remember, what they are looking at.
+        let versions = &variant["versions"];
+        assert_eq!(versions["variant"], "draft", "{name}");
+        assert_eq!(versions["against"]["variant"], "common", "{name}");
+        let marking = if name == "changes" { "full" } else { "signs" };
+        assert_eq!(versions["against"]["marking"], marking, "{name}");
+        assert_eq!(versions["against"]["changes"], listed, "{name}");
+        assert_eq!(common["versions"]["variant"], "common", "{name}");
+        // Common is set beside nothing, but for the view that is only of changes.
+        assert_eq!(common["versions"]["against"].is_null(), name != "changes");
+        let (variant, common) = (shows(variant), shows(common));
         if view["form"] == "grid" {
             // The matrix counts links between classes and names no element: with the nurses
             // gone, fewer things are performed and operated by Staff.
@@ -330,7 +363,7 @@ fn what_is_added_and_what_is_removed_are_seen_and_found() {
     assert_eq!(list(&found["hits"]).len(), 0, "common has no such thing");
     for view in ["text", "table", "flow"] {
         let ask = json!({ "target": MODEL, "variant": "draft", "view": view });
-        let shown = call(&bench, Command::View, ask).to_string();
+        let shown = shows(call(&bench, Command::View, ask));
         assert!(
             shown.contains("Evening clinic") && !shown.contains("Practice nurses"),
             "{view}"

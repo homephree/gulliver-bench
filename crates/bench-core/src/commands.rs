@@ -446,10 +446,10 @@ impl Command {
             Command::View => {
                 let ask: views::Ask = self.read(arguments)?;
                 let desk = opened(held)?;
-                let beside = match ask.compared_with()? {
-                    Some(against) => {
-                        let (project, kernel) = desk.reading(person, &against)?;
-                        Some(views::Beside::read(project, kernel, &ask, against)?)
+                let beside = match ask.set_beside()? {
+                    Some(beside) => {
+                        let (project, kernel) = desk.reading(person, &beside.0)?;
+                        Some(views::Beside::read(project, kernel, &ask, beside)?)
                     }
                     None => None,
                 };

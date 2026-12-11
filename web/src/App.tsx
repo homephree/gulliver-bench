@@ -33,7 +33,6 @@ import { noteRecent, useRemembered } from "./remembered";
 import { Start } from "./Start";
 import { Toolbar } from "./Toolbar";
 import { Variants } from "./Variants";
-import type { Marks } from "./Words";
 
 const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 
@@ -465,11 +464,6 @@ function Workspace({ project, onStart }: { project: ProjectSummary; onStart: () 
     setLook(next.focus || !chosen ? next : { ...next, focus: chosen });
   };
   const listed = look && contents[look.target];
-  // What the variant on screen added or changed in what is looked at, as the bench marked it.
-  const marks: Marks = {};
-  if (listed && typeof listed === "object")
-    for (const thing of listed.packages.flatMap((p) => p.things))
-      if (thing.change) marks[thing.id] = thing.change;
   const go = (target: string, id: string) => {
     setListing(false);
     setComparing(false);
@@ -647,7 +641,6 @@ function Workspace({ project, onStart }: { project: ProjectSummary; onStart: () 
             problem={drawn?.problem ?? ""}
             waiting={!drawn || drawn.of !== asked}
             chosen={chosen}
-            marks={marks}
             fresh={drawn?.of ?? ""}
             onChoose={setChosen}
             onToggle={toggle}

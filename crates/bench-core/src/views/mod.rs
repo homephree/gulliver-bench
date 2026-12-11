@@ -52,6 +52,7 @@ mod table;
 mod text;
 mod trace;
 mod usage;
+mod versions;
 mod whole;
 
 pub use beside::Beside;
@@ -60,6 +61,7 @@ pub use controls::{CatalogueControl, Choice, Control, Start};
 pub use matrix::Grid;
 pub use table::{TableOf, TableRow, Tables};
 pub use text::{Text, TextLine, TextLink, TextPackage, TextThing};
+pub use versions::{Against, Marking, Versions};
 pub use whole::{Fit, Whole, fitted, in_full, named, whole};
 
 use crate::Error;
@@ -405,6 +407,9 @@ pub struct Picture {
     /// The ids of the boxes that are only groupings (a package, a class, a band), not things to
     /// select.
     pub groups: Vec<String>,
+    /// Which version this is of, and what it is set beside. What is marked on the picture is
+    /// listed here as well.
+    pub versions: Versions,
 }
 
 /// One colour of a picture, and what it stands for.
@@ -427,23 +432,22 @@ impl Key {
     }
 }
 
-impl Ask {
-    /// Returns the version the view is to be compared with: the one asked for, or common for
-    /// the view that shows only changes. `None` when it is not compared.
-    ///
-    /// # Errors
-    ///
-    /// [`Error::NotFound`] when there is no such view.
-    pub fn compared_with(&self) -> Result<Option<Variant>, Error> {
-        let only_changes = matches!(self.view()?.show, Show::Changes(_));
-        let asked = self.against.clone();
-        Ok(asked.or(only_changes.then_some(Variant::Common)))
+impl Shown {
+    /// Says which versions the view is of.
+    fn of(mut self, versions: Versions) -> Shown {
+        match &mut self {
+            Shown::Picture(picture) => picture.versions = versions,
+            Shown::Grid(grid) => grid.versions = versions,
+            Shown::Words(text) => text.versions = versions,
+            Shown::Tables(tables) => tables.versions = versions,
+        }
+        self
     }
 }
 
 /// Answers the `view` command: a picture with what the page needs beside it, or a grid, words or
 /// tables. `kernel` is Gulliver reading the version on screen, and `beside` the version the view
-/// is compared with, when it is compared.
+/// is set beside, already read: see [`Ask::set_beside`].
 ///
 /// # Errors
 ///
@@ -462,51 +466,73 @@ pub fn view(
         Some(beside) => beside.comparison(&Said::of(kernel, target)?),
         None => Comparison::default(),
     };
-    match ask.view()?.show {
-        Show::Grid(grid) => grid(kernel, target).map(Shown::Grid),
+    let versions = Versions::of(ask, beside.as_ref(), &comparison);
+    let shown = match ask.view()?.show {
+        Show::Grid(grid) => Shown::Grid(grid(kernel, target)?),
         Show::Picture(_) => {
             let mut scene = Scene::of(project, kernel, ask)?;
             scene.before = beside.map(|beside| beside.picture(comparison));
-            picture(scene).map(Shown::Picture)
+            Shown::Picture(picture(scene)?)
         }
         Show::Text(words) => {
-            let text = worded(words, &in_full(kernel, target)?, ask, beside, &comparison);
-            Ok(Shown::Words(text))
+            let whole = in_full(kernel, target)?;
+            Shown::Words(worded(words, &whole, target, beside, &comparison))
         }
         Show::Changes(words) => {
-            let mut text = worded(words, &in_full(kernel, target)?, ask, beside, &comparison);
+            let whole = in_full(kernel, target)?;
+            let mut text = worded(words, &whole, target, beside, &comparison);
             compare::words::only_changed(&mut text);
-            Ok(Shown::Words(text))
+            Shown::Words(text)
         }
         Show::Tables(tables) => {
             let whole = in_full(kernel, target)?;
-            let mut shown = tables(&whole, target);
-            if let Some(beside) = beside {
-                let before = beside.whole().map(|whole| tables(whole, target));
-                compare::words::mark_tables(&mut shown, before, &comparison);
-                shown.against = Some(beside.variant.to_string());
-            }
-            Ok(Shown::Tables(shown))
+            Shown::Tables(tabled(tables, &whole, target, beside, &comparison))
         }
-    }
+    };
+    Ok(shown.of(versions))
 }
 
-/// Puts a target into words, marked with how it differs from the version it is set beside when
-/// there is one.
+/// Puts a target into words, then marks or signs them with how they differ from the version
+/// they are set beside, when there is one.
 fn worded(
     words: fn(&Whole, &Target) -> Text,
     whole: &Whole,
-    ask: &Ask,
+    target: &Target,
     beside: Option<Beside>,
     comparison: &Comparison,
 ) -> Text {
-    let mut text = words(whole, &ask.target);
-    if let Some(beside) = beside {
-        let before = beside.whole().map(|whole| words(whole, &ask.target));
-        compare::words::mark_text(&mut text, before, comparison);
-        text.against = Some(beside.variant.to_string());
+    let mut text = words(whole, target);
+    match beside.as_ref().map(|beside| beside.marking) {
+        Some(Marking::Full) => {
+            let before = beside.as_ref().and_then(Beside::whole);
+            let before = before.map(|whole| words(whole, target));
+            compare::words::mark_text(&mut text, before, comparison);
+        }
+        Some(Marking::Signs) => compare::words::sign_text(&mut text, comparison),
+        None => {}
     }
     text
+}
+
+/// Puts a target into tables, then marks or signs them as [`worded`] does words.
+fn tabled(
+    tables: fn(&Whole, &Target) -> Tables,
+    whole: &Whole,
+    target: &Target,
+    beside: Option<Beside>,
+    comparison: &Comparison,
+) -> Tables {
+    let mut shown = tables(whole, target);
+    match beside.as_ref().map(|beside| beside.marking) {
+        Some(Marking::Full) => {
+            let before = beside.as_ref().and_then(Beside::whole);
+            let before = before.map(|whole| tables(whole, target));
+            compare::words::mark_tables(&mut shown, before, comparison);
+        }
+        Some(Marking::Signs) => compare::words::sign_tables(&mut shown, comparison),
+        None => {}
+    }
+    shown
 }
 
 /// Resolves a picture's view as one version of the library reads it, before it is grouped,
@@ -556,13 +582,18 @@ fn picture(mut scene: Scene) -> Result<Picture, Error> {
     }
     let mut resolved = resolve(&mut scene)?;
     let compared = scene.before.take();
-    if let Some(before) = &compared {
+    let in_full = compared
+        .as_ref()
+        .filter(|before| before.marking == Marking::Full);
+    if let Some(before) = in_full {
         compare::picture::mark(&mut resolved, before);
         // A thing that was removed is grouped and coloured as it was.
         for (id, package) in &before.package {
             let known = scene.package.entry(id.clone());
             known.or_insert_with(|| package.clone());
         }
+    } else if let Some(before) = &compared {
+        compare::picture::sign(&mut resolved, &before.comparison);
     }
     // Grouping by class takes the class off each element, so the classes are read first.
     let classes = reshape::classes(&resolved);
@@ -580,7 +611,7 @@ fn picture(mut scene: Scene) -> Result<Picture, Error> {
         (Colour::Usual, None) if by_package => colour::by_name(&mut graph, &scene.package),
         (Colour::Usual, None) => colour::by_name(&mut graph, &classes),
     };
-    if compared.is_some() {
+    if in_full.is_some() {
         key.extend(marks_key());
     }
     let (mut containers, mut groups) = (Vec::new(), Vec::new());
@@ -609,6 +640,7 @@ fn picture(mut scene: Scene) -> Result<Picture, Error> {
         choices: scene.choices,
         containers,
         groups,
+        versions: Versions::default(),
     })
 }
 

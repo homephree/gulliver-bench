@@ -43,11 +43,31 @@ pub struct Node {
     pub grouping: bool,
     /// How many boxes a collapsed container stands for.
     pub holds: Option<usize>,
-    /// In a comparison: what became of it.
-    pub mark: Option<Change>,
+    /// What became of it between two versions, and how much of that is drawn.
+    pub mark: Option<Mark>,
     /// Drawn pale: there, but not the point (an unused class in a usage view).
     #[serde(default)]
     pub faded: bool,
+}
+
+/// How what became of a thing is drawn on it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Mark {
+    /// In full, as a comparison draws it: washed and outlined in the colour of what became of it.
+    Full(Change),
+    /// As a sign and no more: a heavier edge in that colour, on a thing that is otherwise drawn
+    /// as it always is.
+    Sign(Change),
+}
+
+impl Mark {
+    /// Returns what became of the thing.
+    pub fn change(self) -> Change {
+        match self {
+            Mark::Full(change) | Mark::Sign(change) => change,
+        }
+    }
 }
 
 /// What became of a thing or a link from one version to another. It is the one word for it,

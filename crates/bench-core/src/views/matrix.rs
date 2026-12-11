@@ -1,6 +1,6 @@
 //! The matrix: which of these link to which of those, as a grid of words and not a picture.
 
-use super::{Show, View, whole};
+use super::{Show, Versions, View, whole};
 use crate::Error;
 use crate::kernel::Kernel;
 use crate::library::{Kind, Target};
@@ -38,6 +38,9 @@ pub struct Grid {
     pub cells: Vec<Vec<String>>,
     /// What a cell says, as a sentence.
     pub what: &'static str,
+    /// Which version this is of, and what it is set beside. The cells of a grid are not marked;
+    /// what differs is listed here all the same.
+    pub versions: Versions,
 }
 
 /// Answers which of these link to which of those, as a grid. For a schema, class by class, each
@@ -121,5 +124,6 @@ fn matrix(kernel: &mut Kernel, target: &Target) -> Result<Grid, Error> {
         columns: columns.into_iter().cloned().collect(),
         cells: grid,
         what,
+        versions: Versions::default(),
     })
 }

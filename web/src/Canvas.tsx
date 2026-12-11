@@ -4,7 +4,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { savePicture, type Grid, type Shown } from "./bench";
-import { Tables, Words, type Marks } from "./Words";
+import { Tables, Words } from "./Words";
 
 // How much more a pinch scales the picture than the fingers move: 1 is as far as they move. And the
 // most one turn of a mouse wheel may count for, so that a notch is a step and not a leap.
@@ -50,7 +50,6 @@ export function Canvas({
   problem,
   waiting,
   chosen,
-  marks,
   fresh,
   onChoose,
   onToggle,
@@ -60,8 +59,6 @@ export function Canvas({
   /// Another picture has been asked for and has not come yet; the one shown stays until it does.
   waiting: boolean;
   chosen: string | null;
-  /// What the variant on screen added or changed, by the thing's id.
-  marks: Marks;
   /// Changes when what is shown is a different picture, so it is fitted to the pane; the same one
   /// redrawn stays put.
   fresh: string;
@@ -123,15 +120,6 @@ export function Canvas({
       g.classList.toggle("dim", there && id !== chosen && !near.has(id));
     });
   }, [chosen, picture?.svg]);
-
-  // What the variant added or changed is drawn with a heavier edge.
-  useLayoutEffect(() => {
-    stage.current?.querySelectorAll<SVGGElement>("g.box, g.container.thing").forEach((g) => {
-      const mark = marks[g.dataset.element!];
-      g.classList.toggle("added", mark === "added");
-      g.classList.toggle("changed", mark === "changed");
-    });
-  }, [marks, picture?.svg]);
 
   // Words scroll to what is selected, so that going to a thing shows it.
   useEffect(() => {
@@ -268,12 +256,12 @@ export function Canvas({
       )}
       {shown?.kind === "words" && (
         <div id="grid">
-          <Words text={shown} chosen={chosen} marks={marks} onChoose={onChoose} />
+          <Words text={shown} chosen={chosen} onChoose={onChoose} />
         </div>
       )}
       {shown?.kind === "tables" && (
         <div id="grid">
-          <Tables tables={shown} chosen={chosen} marks={marks} onChoose={onChoose} />
+          <Tables tables={shown} chosen={chosen} onChoose={onChoose} />
         </div>
       )}
       {problem && <p className="problem">{problem}</p>}
