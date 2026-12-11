@@ -98,7 +98,8 @@ export type CatalogueView = {
 };
 
 /**
- * What became of a thing from one version to the other.
+ * What became of a thing or a link from one version to another. It is the one word for it,
+ * in what is drawn and in what a command answers.
  */
 export type Change = "added" | "removed" | "changed";
 
@@ -612,11 +613,6 @@ export type Made = {
    */
   project: ProjectSummary;
 };
-
-/**
- * What a variant did to a thing.
- */
-export type Mark = "added" | "changed";
 
 /**
  * A thing that a failure's words name.
@@ -1305,7 +1301,7 @@ export type Thing = {
    * What the variant being read did to it: added it, or changed what it says or links to.
    * Nothing, in common and for a thing the variant leaves as common has it.
    */
-  mark: Mark | null;
+  change: Change | null;
 };
 
 /**

@@ -469,7 +469,7 @@ function Workspace({ project, onStart }: { project: ProjectSummary; onStart: () 
   const marks: Marks = {};
   if (listed && typeof listed === "object")
     for (const thing of listed.packages.flatMap((p) => p.things))
-      if (thing.mark) marks[thing.id] = thing.mark;
+      if (thing.change) marks[thing.id] = thing.change;
   const go = (target: string, id: string) => {
     setListing(false);
     setComparing(false);

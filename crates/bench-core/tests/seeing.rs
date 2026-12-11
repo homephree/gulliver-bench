@@ -190,7 +190,7 @@ fn every_property_an_element_is_offered_can_be_set_and_is_seen_everywhere() {
     // The list marks every element as changed.
     let after = elements(&bench, "draft");
     assert_eq!(after.len(), before.len());
-    assert!(after.iter().all(|element| element["mark"] == "changed"));
+    assert!(after.iter().all(|element| element["change"] == "changed"));
 
     // The changes are listed, one for each edit, all the person's own.
     let changes = call(&bench, Command::Changes, json!({ "variant": "draft" }));
@@ -312,7 +312,7 @@ fn what_is_added_and_what_is_removed_are_seen_and_found() {
     let after = elements(&bench, "draft");
     let marked = |short: &str| {
         let found = after.iter().find(|element| element["short"] == short);
-        found.map(|element| element["mark"].clone())
+        found.map(|element| element["change"].clone())
     };
     assert_eq!(marked("svc-evening"), Some(json!("added")));
     assert_eq!(

@@ -66,7 +66,7 @@ use crate::kernel::Kernel;
 use crate::library::{Kind, Target};
 use crate::project::Project;
 use crate::variant::Variant;
-use bench_view::{Direction, Graph, Layout, Mark, Options, Shape, Tone};
+use bench_view::{Change, Direction, Graph, Layout, Options, Shape, Tone};
 use controls::{Colour, Group, Reach, Setting, Settings};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -571,7 +571,7 @@ pub fn resolved(mut scene: Scene) -> Result<(Graph, HashMap<String, String>), Er
 
 /// What the marks of a comparison mean, as entries of a picture's key.
 fn marks_key() -> Vec<Key> {
-    let entry = |name: &str, mark: Mark| {
+    let entry = |name: &str, mark: Change| {
         let Tone { fill, line } = Tone::marked(mark);
         Key {
             name: name.to_string(),
@@ -580,9 +580,9 @@ fn marks_key() -> Vec<Key> {
         }
     };
     vec![
-        entry("added", Mark::Added),
-        entry("changed", Mark::Changed),
-        entry("removed", Mark::Removed),
+        entry("added", Change::Added),
+        entry("changed", Change::Changed),
+        entry("removed", Change::Removed),
     ]
 }
 

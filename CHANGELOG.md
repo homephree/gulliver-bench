@@ -3,6 +3,13 @@
 The bench is versioned by [Semantic Versioning](https://semver.org). What counts as its public face, and when each
 number moves, is in CLAUDE.md under "Versions". Newest first.
 
+## 0.6.0 (2026-12-11)
+
+One word for what became of a thing, and one place that works it out.
+
+- Changed: `contents` says what the variant did to a thing in `change` (it was `mark`), with the same words as
+  everywhere else: `added`, `changed`, `removed`.
+
 ## 0.5.3 (2026-12-11)
 
 - Added: `offers`, for a selected element, lists with each link the elements it can be made to, in `to`: the

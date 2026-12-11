@@ -2,14 +2,18 @@
 // it says, and the tables. Both arrive from the bench whole; this sets them on the page, marks what
 // is selected and what the variant changed, and says what was chosen.
 
-import type { Change, Mark, Tables as TablesOf, Text } from "./bench";
+import type { Change, Tables as TablesOf, Text } from "./bench";
 
-export type Marks = Record<string, Mark>;
+export type Marks = Record<string, Change>;
 
-const MARKED = { added: "Added in this variant", changed: "Changed in this variant" };
+const MARKED = {
+  added: "Added in this variant",
+  changed: "Changed in this variant",
+  removed: "Removed in this variant",
+};
 
 // The sign beside a thing the variant added or changed.
-export function Sign({ mark }: { mark: Mark | null | undefined }) {
+export function Sign({ mark }: { mark: Change | null | undefined }) {
   if (!mark) return null;
   return (
     <span className={`sign ${mark}`} title={MARKED[mark]} aria-label={MARKED[mark]}>

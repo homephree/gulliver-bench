@@ -267,7 +267,7 @@ fn kind_line(kind: &str, left: f64, baseline: f64, colour: &str) -> Text {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::data::{LinkKind, Mark};
+    use crate::data::{Change, LinkKind};
     use crate::place::LinkLabel;
     use roxmltree::{Document as Parsed, Node as Element};
 
@@ -557,7 +557,7 @@ mod tests {
     #[test]
     fn a_mark_is_a_class_and_a_heavier_line() {
         let added = PlacedBox {
-            mark: Some(Mark::Added),
+            mark: Some(Change::Added),
             ..a_box()
         };
         let text = svg(&scene(vec![Shape::Box(added)]));

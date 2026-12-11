@@ -5,10 +5,9 @@
 use super::whole::{Fit, fitted};
 use super::{Show, View};
 use crate::Error;
-use crate::compare::Change;
 use crate::kernel::Kernel;
 use crate::library::{Kind, NO_PACKAGE, Target};
-use bench_view::{Graph, Link, LinkKind, Node};
+use bench_view::{Change, Graph, Link, LinkKind, Node};
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap};
 use ts_rs::TS;

@@ -11,7 +11,8 @@ use crate::marks::{Said, Words};
 use crate::variant::Variant;
 use crate::views::{TableOf, TableRow, Tables, Text, TextPackage, TextThing};
 use crate::{Error, views};
-use bench_view::{Graph, Link, Mark, Node};
+pub use bench_view::Change;
+use bench_view::{Graph, Link, Node};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -29,29 +30,6 @@ pub struct Ask {
     pub to: Variant,
     /// One schema or model to compare, with its kind. Without it, everything on the library.
     pub target: Option<Target>,
-}
-
-/// What became of a thing from one version to the other.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
-#[serde(rename_all = "lowercase")]
-#[ts(export_to = "answers.ts", rename_all = "lowercase")]
-pub enum Change {
-    /// Only the version compared to has it.
-    Added,
-    /// Only the version compared from has it.
-    Removed,
-    /// Both have it, and it does not say the same in each.
-    Changed,
-}
-
-impl From<Change> for Mark {
-    fn from(change: Change) -> Mark {
-        match change {
-            Change::Added => Mark::Added,
-            Change::Removed => Mark::Removed,
-            Change::Changed => Mark::Changed,
-        }
-    }
 }
 
 /// What it is about a thing that differs.
@@ -387,7 +365,7 @@ fn put_inside(nodes: &mut Vec<Node>, holder: &str, mut thing: Node) -> Option<No
 pub fn mark(graph: &mut Graph, before: &Before) {
     fn mark_each(nodes: &mut [Node], changes: &HashMap<String, Change>) {
         for node in nodes {
-            node.mark = changes.get(&node.id).map(|change| Mark::from(*change));
+            node.mark = changes.get(&node.id).copied();
             mark_each(&mut node.children, changes);
         }
     }
@@ -416,7 +394,7 @@ pub fn mark(graph: &mut Graph, before: &Before) {
         }
         let thing = Node {
             children: Vec::new(),
-            mark: Some(Mark::Removed),
+            mark: Some(Change::Removed),
             ..node.clone()
         };
         let outside = match holder {
@@ -430,7 +408,7 @@ pub fn mark(graph: &mut Graph, before: &Before) {
     let mut are: HashSet<(String, String, Option<String>)> = HashSet::new();
     for link in &mut graph.links {
         if !were.contains(&link_name(link)) {
-            link.mark = Some(Mark::Added);
+            link.mark = Some(Change::Added);
         }
         are.insert((link.from.clone(), link.to.clone(), link.label.clone()));
     }
@@ -439,7 +417,7 @@ pub fn mark(graph: &mut Graph, before: &Before) {
         !are.contains(&name) && drawn.contains(&link.from) && drawn.contains(&link.to)
     };
     let taken_away = before.graph.links.iter().filter(gone).map(|link| Link {
-        mark: Some(Mark::Removed),
+        mark: Some(Change::Removed),
         ..link.clone()
     });
     graph.links.extend(taken_away.collect::<Vec<Link>>());

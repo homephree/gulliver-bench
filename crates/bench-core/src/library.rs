@@ -4,9 +4,10 @@
 
 use crate::Error;
 use crate::kernel::{Kernel, short};
-use crate::marks::{Mark, Marks};
+use crate::marks::Marks;
 use crate::project::Project;
 use crate::variant::Variant;
+use bench_view::Change;
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
@@ -305,7 +306,7 @@ pub struct Thing {
     pub class: String,
     /// What the variant being read did to it: added it, or changed what it says or links to.
     /// Nothing, in common and for a thing the variant leaves as common has it.
-    pub mark: Option<Mark>,
+    pub change: Option<Change>,
 }
 
 /// Lists one schema's classes, or one model's elements, grouped by package: packages in name
@@ -340,7 +341,7 @@ pub fn contents(kernel: &mut Kernel, target: &Target, marks: &Marks) -> Result<C
             short: short(thing).to_string(),
             name: name.unwrap_or(short(thing)).to_string(),
             class: class.to_string(),
-            mark: marks.of(thing),
+            change: marks.of(thing),
         });
     }
     let count = packages.values().map(Vec::len).sum();

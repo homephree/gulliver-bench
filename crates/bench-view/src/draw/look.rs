@@ -4,7 +4,7 @@
 //! [writer](super) asks for a shape's look and writes what it is told, so no rule about appearance
 //! is in among the elements, and every rule can be tested as plain data.
 
-use crate::data::{LinkKind, Mark};
+use crate::data::{Change, LinkKind};
 use crate::place::{PlacedBox, PlacedContainer, PlacedLink};
 
 /// The page behind everything, the inside of a plain box, and the halo round a link's name.
@@ -120,11 +120,11 @@ struct Marking {
 }
 
 impl Marking {
-    fn of(mark: Mark) -> Marking {
+    fn of(mark: Change) -> Marking {
         let (word, line, wash) = match mark {
-            Mark::Added => ("added", "#2e8b3d", "#e9f7ec"),
-            Mark::Removed => ("removed", "#c03a3a", "#fbeaea"),
-            Mark::Changed => ("changed", "#c98a0c", "#fdf5e1"),
+            Change::Added => ("added", "#2e8b3d", "#e9f7ec"),
+            Change::Removed => ("removed", "#c03a3a", "#fbeaea"),
+            Change::Changed => ("changed", "#c98a0c", "#fdf5e1"),
         };
         Marking { word, line, wash }
     }
@@ -133,14 +133,14 @@ impl Marking {
 impl Tone {
     /// Returns the colours a mark is drawn in: the wash of a marked box and its line. A key that
     /// says what the marks of a comparison mean is made of these.
-    pub fn marked(mark: Mark) -> Tone {
+    pub fn marked(mark: Change) -> Tone {
         let Marking { line, wash, .. } = Marking::of(mark);
         Tone { fill: wash, line }
     }
 }
 
 /// A shape's classes: what it is, then the word for its mark when it has one.
-fn classes(what: &[&'static str], mark: Option<Mark>) -> Vec<&'static str> {
+fn classes(what: &[&'static str], mark: Option<Change>) -> Vec<&'static str> {
     let marked = mark.map(|mark| Marking::of(mark).word);
     what.iter().copied().chain(marked).collect()
 }
@@ -187,12 +187,12 @@ impl BoxLook {
 
 /// The outline of a marked box: heavier, and in its mark's colour. One that was removed is dotted;
 /// a shut container that was added or changed stays dashed, as a shut container is.
-fn marked_outline(mark: Mark, shut: bool) -> Stroke {
+fn marked_outline(mark: Change, shut: bool) -> Stroke {
     let outline = Stroke::solid(Marking::of(mark).line, MARKED_WIDTH);
     match mark {
-        Mark::Removed => outline.dashed(REMOVED_BOX_DASHES),
-        Mark::Added | Mark::Changed if shut => outline.dashed(SHUT_DASHES),
-        Mark::Added | Mark::Changed => outline,
+        Change::Removed => outline.dashed(REMOVED_BOX_DASHES),
+        Change::Added | Change::Changed if shut => outline.dashed(SHUT_DASHES),
+        Change::Added | Change::Changed => outline,
     }
 }
 
@@ -266,7 +266,7 @@ impl LinkLook {
             LinkKind::Extends => (Arrowhead::Parent, line.dashed(EXTENDS_DASHES)),
             LinkKind::Reference | LinkKind::Relationship => (Arrowhead::Arrow, line),
         };
-        let removed = shape.mark == Some(Mark::Removed);
+        let removed = shape.mark == Some(Change::Removed);
         LinkLook {
             classes: classes(&["link"], shape.mark),
             stroke: if removed {
@@ -323,7 +323,7 @@ mod tests {
         }
     }
 
-    fn a_link(kind: LinkKind, mark: Option<Mark>) -> PlacedLink {
+    fn a_link(kind: LinkKind, mark: Option<Change>) -> PlacedLink {
         PlacedLink {
             points: vec![(0.0, 0.0), (10.0, 0.0)],
             kind,
@@ -336,7 +336,7 @@ mod tests {
     }
 
     /// The look of a box that is marked, and shut round `holds` others if that is given.
-    fn marked_box(mark: Mark, holds: Option<usize>) -> BoxLook {
+    fn marked_box(mark: Change, holds: Option<usize>) -> BoxLook {
         let mark = Some(mark);
         BoxLook::of(&PlacedBox {
             mark,
@@ -371,9 +371,9 @@ mod tests {
     #[test]
     fn a_marked_box_is_washed_and_outlined_heavily_in_its_marks_colour() {
         let marks = [
-            (Mark::Added, "added"),
-            (Mark::Removed, "removed"),
-            (Mark::Changed, "changed"),
+            (Change::Added, "added"),
+            (Change::Removed, "removed"),
+            (Change::Changed, "changed"),
         ];
         for (mark, word) in marks {
             let (look, marking) = (marked_box(mark, None), Marking::of(mark));
@@ -387,15 +387,15 @@ mod tests {
     #[test]
     fn of_the_marks_only_removed_dashes_a_box() {
         let dashes = |mark, holds| marked_box(mark, holds).outline.dashes;
-        assert_eq!(dashes(Mark::Added, None), None);
-        assert_eq!(dashes(Mark::Changed, None), None);
-        assert_eq!(dashes(Mark::Removed, None), Some(REMOVED_BOX_DASHES));
-        assert_eq!(dashes(Mark::Removed, Some(9)), Some(REMOVED_BOX_DASHES));
+        assert_eq!(dashes(Change::Added, None), None);
+        assert_eq!(dashes(Change::Changed, None), None);
+        assert_eq!(dashes(Change::Removed, None), Some(REMOVED_BOX_DASHES));
+        assert_eq!(dashes(Change::Removed, Some(9)), Some(REMOVED_BOX_DASHES));
     }
 
     #[test]
     fn a_shut_container_that_is_added_or_changed_stays_dashed_as_one() {
-        for mark in [Mark::Added, Mark::Changed] {
+        for mark in [Change::Added, Change::Changed] {
             let look = marked_box(mark, Some(9));
             assert_eq!(look.outline.dashes, Some(SHUT_DASHES));
         }
@@ -416,13 +416,13 @@ mod tests {
 
     #[test]
     fn a_mark_shows_through_fading_and_the_writing_stays_pale() {
-        let (faded, mark) = (true, Some(Mark::Added));
+        let (faded, mark) = (true, Some(Change::Added));
         let look = BoxLook::of(&PlacedBox {
             faded,
             mark,
             ..a_box()
         });
-        let added = Marking::of(Mark::Added);
+        let added = Marking::of(Change::Added);
         assert_eq!((look.fill, look.outline.colour), (added.wash, added.line));
         assert_eq!((look.ink, look.soft_ink), (FADED_INK, FADED_SOFT_INK));
     }
@@ -444,13 +444,13 @@ mod tests {
 
     #[test]
     fn a_marked_container_is_outlined_strongly_in_its_marks_colour() {
-        let mark = Some(Mark::Changed);
+        let mark = Some(Change::Changed);
         let look = ContainerLook::of(&PlacedContainer {
             mark,
             ..a_container()
         });
         assert_eq!(look.classes, ["container", "grouping", "changed"]);
-        assert_eq!(look.line, Marking::of(Mark::Changed).line);
+        assert_eq!(look.line, Marking::of(Change::Changed).line);
         assert_eq!(look.line_opacity, STRONG_OUTLINE);
         assert_eq!(look.fill, TONE.fill, "a container keeps its tone inside");
     }
@@ -474,8 +474,8 @@ mod tests {
 
     #[test]
     fn a_marked_link_is_heavier_and_in_its_marks_colour() {
-        let look = LinkLook::of(&a_link(LinkKind::Extends, Some(Mark::Added)));
-        let added = Stroke::solid(Marking::of(Mark::Added).line, MARKED_WIDTH);
+        let look = LinkLook::of(&a_link(LinkKind::Extends, Some(Change::Added)));
+        let added = Stroke::solid(Marking::of(Change::Added).line, MARKED_WIDTH);
         assert_eq!(look.classes, ["link", "added"]);
         assert_eq!(look.stroke, added.dashed(EXTENDS_DASHES));
         assert_eq!(look.head, Arrowhead::Parent, "it still says what it says");
@@ -484,7 +484,7 @@ mod tests {
     #[test]
     fn a_removed_link_is_dotted_whatever_it_says() {
         for kind in [LinkKind::Extends, LinkKind::Reference] {
-            let look = LinkLook::of(&a_link(kind, Some(Mark::Removed)));
+            let look = LinkLook::of(&a_link(kind, Some(Change::Removed)));
             assert_eq!(look.stroke.dashes, Some(REMOVED_LINK_DASHES));
         }
     }

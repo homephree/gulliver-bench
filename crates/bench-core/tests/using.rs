@@ -185,12 +185,12 @@ fn what_a_variant_added_or_changed_is_marked_and_common_has_no_marks() {
         );
         let packages = contents["packages"].as_array().unwrap().iter();
         let things = packages.flat_map(|package| package["things"].as_array().unwrap());
-        let marked = things.filter(|thing| !thing["mark"].is_null());
+        let marked = things.filter(|thing| !thing["change"].is_null());
         let mut marks: Vec<(String, String)> = marked
             .map(|thing| {
                 (
                     thing["short"].as_str().unwrap().into(),
-                    thing["mark"].as_str().unwrap().into(),
+                    thing["change"].as_str().unwrap().into(),
                 )
             })
             .collect();
@@ -220,10 +220,10 @@ fn what_a_variant_added_or_changed_is_marked_and_common_has_no_marks() {
     );
     let operations = entry(&contents["packages"], "name", "Operations");
     assert_eq!(
-        entry(&operations["things"], "name", "Service")["mark"],
+        entry(&operations["things"], "name", "Service")["change"],
         "changed"
     );
-    assert!(entry(&operations["things"], "name", "Staff")["mark"].is_null());
+    assert!(entry(&operations["things"], "name", "Staff")["change"].is_null());
 }
 
 #[test]

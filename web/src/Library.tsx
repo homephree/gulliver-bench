@@ -48,7 +48,7 @@ function Entry({
   const key = `entry:${id.target}`;
   const open = isOpen(key, id.kind === "model");
   const changed =
-    typeof contents === "object" && contents.packages.some((p) => p.things.some((t) => t.mark));
+    typeof contents === "object" && contents.packages.some((p) => p.things.some((t) => t.change));
   return (
     <li className="entry">
       <div className={`id${shown ? " on" : ""}`}>
@@ -79,7 +79,7 @@ function Entry({
                     <a className={p.unpackaged ? "soft" : ""} onClick={toggle}>
                       {p.name}
                     </a>
-                    {p.things.some((t) => t.mark) && <Sign mark="changed" />}
+                    {p.things.some((t) => t.change) && <Sign mark="changed" />}
                     <span className="soft small">{p.things.length}</span>
                   </div>
                   {open && (
@@ -87,7 +87,7 @@ function Entry({
                       {p.things.map((t) => (
                         <li key={t.id} title={t.short} className={chosen === t.id ? "on" : ""}>
                           <a onClick={() => onChoose(id.target, t.id)}>{t.name}</a>
-                          <Sign mark={t.mark} />
+                          <Sign mark={t.change} />
                           {contents.kind === "model" && (
                             <span className="soft small"> {t.class}</span>
                           )}

@@ -3,6 +3,7 @@
 //! container. Every box carries the id of the thing it stands for, so a drawn shape can be clicked.
 
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 /// A view: a titled set of boxes and the links between them.
 ///
@@ -43,21 +44,23 @@ pub struct Node {
     /// How many boxes a collapsed container stands for.
     pub holds: Option<usize>,
     /// In a comparison: what became of it.
-    pub mark: Option<Mark>,
+    pub mark: Option<Change>,
     /// Drawn pale: there, but not the point (an unused class in a usage view).
     #[serde(default)]
     pub faded: bool,
 }
 
-/// What became of a thing or a link between two variants.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+/// What became of a thing or a link from one version to another. It is the one word for it,
+/// in what is drawn and in what a command answers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
-pub enum Mark {
-    /// Only the later of the two has it.
+#[ts(export_to = "answers.ts", rename_all = "lowercase")]
+pub enum Change {
+    /// Only the version compared to has it.
     Added,
-    /// Only the earlier of the two has it.
+    /// Only the version compared from has it.
     Removed,
-    /// Both have it, and it is not the same in each.
+    /// Both have it, and it does not say the same in each.
     Changed,
 }
 
@@ -105,7 +108,7 @@ pub struct Link {
     pub from_row: bool,
     /// In a comparison: what became of it.
     #[serde(default)]
-    pub mark: Option<Mark>,
+    pub mark: Option<Change>,
     /// Placed as if it ran the other way, and drawn as it is. A view sets this on the links that
     /// run against the order it wants its containers in (a map's bands, top to bottom), so the
     /// placer keeps that order.

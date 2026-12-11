@@ -7,20 +7,8 @@ use crate::Error;
 use crate::kernel::Kernel;
 use crate::library::{Kind, Target};
 use crate::views::{Fit, fitted};
-use serde::Serialize;
+use bench_view::Change;
 use std::collections::{BTreeSet, HashMap};
-use ts_rs::TS;
-
-/// What a variant did to a thing.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
-#[serde(rename_all = "lowercase")]
-#[ts(export_to = "answers.ts", rename_all = "lowercase")]
-pub enum Mark {
-    /// Common has no such thing.
-    Added,
-    /// Common has it, saying or linking to something else.
-    Changed,
-}
 
 /// Every description a schema gives its classes.
 const DESCRIPTIONS: &str = "SELECT ?class ?about WHERE { ?class rdfs:comment ?about }";
@@ -85,21 +73,21 @@ impl Said {
 
 /// What a variant did to each thing of a target. A thing it left alone is not listed.
 #[derive(Debug, Default)]
-pub struct Marks(HashMap<String, Mark>);
+pub struct Marks(HashMap<String, Change>);
 
 impl Marks {
     /// Sets common's reading of a target beside a variant's.
     pub fn between(common: &Said, variant: &Said) -> Marks {
         let mark = |(id, words): (&String, &Words)| match common.0.get(id) {
-            None => Some((id.clone(), Mark::Added)),
-            Some(before) if before != words => Some((id.clone(), Mark::Changed)),
+            None => Some((id.clone(), Change::Added)),
+            Some(before) if before != words => Some((id.clone(), Change::Changed)),
             Some(_) => None,
         };
         Marks(variant.0.iter().filter_map(mark).collect())
     }
 
     /// Returns what the variant did to a thing, by its id.
-    pub fn of(&self, id: &str) -> Option<Mark> {
+    pub fn of(&self, id: &str) -> Option<Change> {
         self.0.get(id).copied()
     }
 }

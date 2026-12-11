@@ -4,7 +4,7 @@
 //! stands for.
 
 use super::compose::{self, Options};
-use super::data::{Graph, LinkKind, Mark, Node};
+use super::data::{Change, Graph, LinkKind, Node};
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::HashMap;
@@ -70,7 +70,7 @@ pub struct PlacedContainer {
     /// Only a grouping (a package, a class of elements), not a thing in the model.
     pub grouping: bool,
     /// In a comparison: what became of it.
-    pub mark: Option<Mark>,
+    pub mark: Option<Change>,
 }
 
 /// A box with nothing drawn inside it but its own rows, placed.
@@ -91,7 +91,7 @@ pub struct PlacedBox {
     /// How many boxes it stands for, when it is a container that was shut.
     pub holds: Option<usize>,
     /// In a comparison: what became of it.
-    pub mark: Option<Mark>,
+    pub mark: Option<Change>,
     /// Drawn pale: there, but not the point.
     pub faded: bool,
 }
@@ -112,7 +112,7 @@ pub struct PlacedLink {
     /// The name as it is written on the link, when it is.
     pub label: Option<LinkLabel>,
     /// In a comparison: what became of it.
-    pub mark: Option<Mark>,
+    pub mark: Option<Change>,
 }
 
 /// A link's name, where it is written.
