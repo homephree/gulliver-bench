@@ -61,7 +61,8 @@ pub use text::{Text, TextLine, TextLink, TextPackage, TextThing};
 pub use whole::{Fit, Whole, fitted, named, whole};
 
 use crate::Error;
-use crate::compare::{self, Before};
+use crate::compare::picture::Before;
+use crate::compare::{self, Said};
 use crate::kernel::Kernel;
 use crate::library::{Kind, Target};
 use crate::project::Project;
@@ -482,7 +483,7 @@ pub fn other(
     project: &Project,
     kernel: &mut Kernel,
     ask: &Ask,
-    after: &crate::marks::Said,
+    after: &Said,
 ) -> Result<Other, Error> {
     // A target the other version does not have shows nothing there, which is not a failure.
     Ok(match ask.view()?.show {
@@ -516,16 +517,16 @@ pub fn compared(
     let mut shown = view(project, kernel, ask)?;
     match (&mut shown, other) {
         (Shown::Words(text), Other::Words(before)) => {
-            compare::mark_text(text, before);
+            compare::words::mark_text(text, before);
             text.against = Some(against.to_string());
             if only_changes {
-                compare::only_changed(text);
+                compare::words::only_changed(text);
                 text.view = text::CHANGES.name;
                 text.title = format!("{} of {}", text::CHANGES.title, ask.target.id);
             }
         }
         (Shown::Tables(tables), Other::Tables(before)) => {
-            compare::mark_tables(tables, before);
+            compare::words::mark_tables(tables, before);
             tables.against = Some(against.to_string());
         }
         _ => {}
@@ -603,7 +604,7 @@ fn picture(mut scene: Scene) -> Result<Picture, Error> {
     let mut resolved = resolve(&mut scene)?;
     let compared = scene.before.take();
     if let Some(before) = &compared {
-        compare::mark(&mut resolved, before);
+        compare::picture::mark(&mut resolved, before);
         // A thing that was removed is grouped and coloured as it was.
         for (id, package) in &before.package {
             let known = scene.package.entry(id.clone());

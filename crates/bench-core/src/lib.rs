@@ -13,7 +13,6 @@ pub mod guide;
 mod kernel;
 pub mod legend;
 pub mod library;
-pub mod marks;
 pub mod offers;
 pub mod project;
 pub mod setup;

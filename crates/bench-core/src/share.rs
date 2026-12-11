@@ -7,10 +7,9 @@
 use crate::Error;
 use crate::change::{Heading, number, target_of};
 use crate::commands::{Desk, library_directory};
-use crate::compare::{Change, Detail, ThingCompared, What, things};
+use crate::compare::{Change, Comparison, Detail, Said, ThingCompared, What};
 use crate::kernel::{Kernel, Reading, short};
 use crate::library::Target;
-use crate::marks::Said;
 use crate::project::Project;
 use crate::variant::{self, ABOUT_FILE, DRAFT, Folders, Variant};
 use schemars::JsonSchema;
@@ -261,12 +260,13 @@ fn overrules(desk: &mut Desk, person: &str, fold: &Fold) -> Result<Vec<Overrule>
         let theirs = Said::of(&mut standing, target).unwrap_or_default();
         let (_, mine) = desk.reading(person, &Variant::Named(fold.from.clone()))?;
         let mine = Said::of(mine, target).unwrap_or_default();
-        let (put_there, folded) = (things(&common, &theirs), things(&theirs, &mine));
-        for thing in &folded {
+        let put_there = Comparison::between(&common, &theirs);
+        let folded = Comparison::between(&theirs, &mine);
+        for thing in folded.things() {
             let Some(by) = authors.others(&thing.id, person) else {
                 continue;
             };
-            let standing = put_there.iter().find(|theirs| theirs.id == thing.id);
+            let standing = put_there.of(&thing.id);
             let clashes = standing
                 .map(|theirs| clashes(theirs, thing))
                 .unwrap_or_default();

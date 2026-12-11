@@ -1,13 +1,10 @@
-//! What a variant did to each thing of a schema or a model, found by reading the thing in common
-//! and in the variant and setting the two side by side. It is a small forerunner of the comparison
-//! (DESIGN.md §4.7): it says that a thing was added or changed, not what changed in it, and it
-//! does not list what was removed.
+//! What every thing of a schema or a model says, as one version of the library reads it: what
+//! two versions are compared by.
 
 use crate::Error;
 use crate::kernel::Kernel;
 use crate::library::{Kind, Target};
 use crate::views::{Fit, fitted};
-use bench_view::Change;
 use std::collections::{BTreeSet, HashMap};
 
 /// Every description a schema gives its classes.
@@ -68,26 +65,5 @@ impl Said {
             }
         }
         Ok(Said(said))
-    }
-}
-
-/// What a variant did to each thing of a target. A thing it left alone is not listed.
-#[derive(Debug, Default)]
-pub struct Marks(HashMap<String, Change>);
-
-impl Marks {
-    /// Sets common's reading of a target beside a variant's.
-    pub fn between(common: &Said, variant: &Said) -> Marks {
-        let mark = |(id, words): (&String, &Words)| match common.0.get(id) {
-            None => Some((id.clone(), Change::Added)),
-            Some(before) if before != words => Some((id.clone(), Change::Changed)),
-            Some(_) => None,
-        };
-        Marks(variant.0.iter().filter_map(mark).collect())
-    }
-
-    /// Returns what the variant did to a thing, by its id.
-    pub fn of(&self, id: &str) -> Option<Change> {
-        self.0.get(id).copied()
     }
 }

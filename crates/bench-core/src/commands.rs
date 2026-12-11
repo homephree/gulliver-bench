@@ -25,10 +25,9 @@
 //! turns it into JSON, which is what every way in speaks, and the page's types are generated from
 //! the same structs (`tools/page-types.sh`).
 
-use crate::compare::{self, Side};
+use crate::compare::{self, Comparison, Said, Side};
 use crate::kernel::{Kernel, Reading};
 use crate::library::{OfLibrary, OfTarget};
-use crate::marks::{Marks, Said};
 use crate::project::{self, Project};
 use crate::variant::{self, Folders, Variant};
 use crate::{Error, change, find, guide, library, offers, setup, share, thing, views};
@@ -108,25 +107,26 @@ impl Desk {
 }
 
 impl Desk {
-    /// Finds what a variant did to each thing of a target, by reading the target in common and
-    /// in the variant. Common has no marks.
+    /// Sets one schema or model as the version `from` reads it beside how the version `to`
+    /// does. A version is the same as itself, and nothing is read to say so.
     ///
     /// # Errors
     ///
-    /// As [`Desk::reading`], and [`Error::NotFound`] when the variant has no such target.
-    pub fn marks(
+    /// As [`Desk::reading`], and [`Error::NotFound`] when `to` has no such target.
+    pub fn compared(
         &mut self,
         person: &str,
-        variant: &Variant,
+        (from, to): (&Variant, &Variant),
         target: &library::Target,
-    ) -> Result<Marks, Error> {
-        if variant == &Variant::Common {
-            return Ok(Marks::default());
+    ) -> Result<Comparison, Error> {
+        if from == to {
+            return Ok(Comparison::default());
         }
-        // A target the variant adds is not in common, and all of it is then new.
-        let common = Said::of(&mut self.common, target).unwrap_or_default();
-        let (_, kernel) = self.reading(person, variant)?;
-        Ok(Marks::between(&common, &Said::of(kernel, target)?))
+        // A target only `to` has says nothing in `from`, and all of it is then added.
+        let (_, kernel) = self.reading(person, from)?;
+        let before = Said::of(kernel, target).unwrap_or_default();
+        let (_, kernel) = self.reading(person, to)?;
+        Ok(Comparison::between(&before, &Said::of(kernel, target)?))
     }
 }
 
@@ -452,9 +452,11 @@ impl Command {
             Command::Contents => {
                 let OfTarget { target, variant } = self.read(arguments)?;
                 let desk = opened(held)?;
-                let marks = desk.marks(person, &variant, &target)?;
+                let since_common = (&Variant::Common, &variant);
+                let comparison = desk.compared(person, since_common, &target)?;
                 let (_, kernel) = desk.reading(person, &variant)?;
-                json(library::contents(kernel, &target, &marks))
+                let contents = library::contents(kernel, &target);
+                json(contents.map(|contents| contents.compared(&comparison)))
             }
             Command::Views => {
                 let OfTarget { target, .. } = self.read(arguments)?;

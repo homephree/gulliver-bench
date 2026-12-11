@@ -3,7 +3,6 @@
 use crate::Error;
 use crate::kernel::Kernel;
 use crate::library::{self, Kind, Thing};
-use crate::marks::Marks;
 use crate::variant::Variant;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -68,7 +67,7 @@ pub fn find(kernel: &mut Kernel, ask: &Ask) -> Result<Found, Error> {
     let mut hits = Vec::new();
     for listed in kernel.listing()?.entries {
         // One schema or model that cannot be read does not stop the others being searched.
-        let Ok(contents) = library::contents(kernel, &listed.target, &Marks::default()) else {
+        let Ok(contents) = library::contents(kernel, &listed.target) else {
             continue;
         };
         for package in contents.packages {

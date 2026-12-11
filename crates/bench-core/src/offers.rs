@@ -6,7 +6,6 @@
 use crate::Error;
 use crate::kernel::{self, Kernel};
 use crate::library::{self, Kind, Target};
-use crate::marks::Marks;
 use crate::project::Project;
 use crate::thing::{self, ThingDetails, ThingKind};
 use crate::variant::Variant;
@@ -100,7 +99,7 @@ pub struct Offers {
 fn classes(kernel: &mut Kernel, schemas: &[Target]) -> Result<Vec<OfferedClass>, Error> {
     let mut all = Vec::new();
     for schema in schemas {
-        for package in library::contents(kernel, schema, &Marks::default())?.packages {
+        for package in library::contents(kernel, schema)?.packages {
             let offered = |class: library::Thing| OfferedClass {
                 name: class.short,
                 package: package.name.clone(),
@@ -178,7 +177,7 @@ fn link_targets(
     (schema, class): (&Target, &ThingDetails),
     offered: &mut [OfferedProperty],
 ) -> Result<(), Error> {
-    let packages = library::contents(kernel, model, &Marks::default())?.packages;
+    let packages = library::contents(kernel, model)?.packages;
     let elements: Vec<library::Thing> = packages.into_iter().flat_map(|p| p.things).collect();
     for (held, offered) in class.properties.iter().zip(offered) {
         let Some(holds) = &held.to else { continue };
