@@ -214,6 +214,14 @@ impl Operation {
         }
     }
 
+    /// Returns the element the operation removes, when it removes one.
+    fn removes(&self) -> Option<&str> {
+        match self {
+            Operation::RemoveElement { id } => Some(id),
+            _ => None,
+        }
+    }
+
     /// Says what the operation does, as a person would: the words of the file's first comment.
     fn says(&self) -> String {
         match self {
@@ -281,6 +289,9 @@ pub struct Changed {
     pub file: String,
     /// What the change did, in words.
     pub what: String,
+    /// The element the change removed, as the change named it, when it removed one: it is no
+    /// longer there to select.
+    pub removed: Option<String>,
     /// What Gulliver's check now finds wrong that it did not before this change.
     pub broke: Vec<check::Failure>,
     /// Everything the check now finds wrong.
@@ -430,6 +441,7 @@ pub fn change(desk: &mut Desk, person: &str, ask: &Ask) -> Result<Changed, Error
         moved: asked == &Variant::Common,
         file: desk.project.shown(&file),
         what: operation.says(),
+        removed: operation.removes().map(str::to_string),
         broke,
         failures,
     })

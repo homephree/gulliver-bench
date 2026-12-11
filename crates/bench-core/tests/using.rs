@@ -261,7 +261,8 @@ fn with_no_project_open_a_folder_is_looked_at_and_made_a_project() {
     let refused = bench
         .call(PERSON, Command::Library, &Value::Null)
         .unwrap_err();
-    assert!(matches!(&refused, Error::NotFound(why) if why.starts_with("no project is open")));
+    assert_eq!(refused, Error::NoProject);
+    assert!(refused.to_string().starts_with("no project is open"));
     assert!(bench.call(PERSON, Command::Commands, &Value::Null).is_ok());
 
     // Looking writes nothing, and says what is there and what is missing.

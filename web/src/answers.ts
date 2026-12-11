@@ -175,6 +175,11 @@ export type Changed = {
    */
   what: string;
   /**
+   * The element the change removed, as the change named it, when it removed one: it is no
+   * longer there to select.
+   */
+  removed: string | null;
+  /**
    * What Gulliver's check now finds wrong that it did not before this change.
    */
   broke: Array<Failure>;
@@ -424,6 +429,13 @@ export type Entry = {
    */
   files: number;
 };
+
+/**
+ * What kind of failure an error is, as one word: what a caller goes by, where the error's
+ * sentence is for a person to read.
+ */
+export type ErrorKind =
+  "no-such-command" | "invalid" | "not-found" | "no-project" | "project" | "internal";
 
 /**
  * One thing Gulliver's check finds wrong.
@@ -975,6 +987,20 @@ export type RefersTo = {
    * The class's name.
    */
   label: string;
+};
+
+/**
+ * An error as it is sent to whoever called: what kind it is, and why, in a sentence.
+ */
+export type Refused = {
+  /**
+   * What kind of failure it is.
+   */
+  kind: ErrorKind;
+  /**
+   * Why, and what to do next where there is something to do.
+   */
+  error: string;
 };
 
 /**
@@ -1534,6 +1560,16 @@ export type VariantSummary = {
    * How many changes of their own they have in it.
    */
   changes: number;
+  /**
+   * Whether it has changes, which `changes` lists and `undo` takes back. Common has none: it
+   * is what they are changes to.
+   */
+  lists_changes: boolean;
+  /**
+   * The versions it can be compared with, as `compare` and `view` take them: every other one
+   * the person can read.
+   */
+  compare_with: Array<string>;
 };
 
 /**

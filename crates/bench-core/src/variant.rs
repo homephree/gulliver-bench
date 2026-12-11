@@ -178,6 +178,12 @@ pub struct VariantSummary {
     pub mine: bool,
     /// How many changes of their own they have in it.
     pub changes: usize,
+    /// Whether it has changes, which `changes` lists and `undo` takes back. Common has none: it
+    /// is what they are changes to.
+    pub lists_changes: bool,
+    /// The versions it can be compared with, as `compare` and `view` take them: every other one
+    /// the person can read.
+    pub compare_with: Vec<String>,
 }
 
 /// What `variants` answers: common first, then every variant the person can read.
@@ -227,6 +233,38 @@ fn gulliver_kind(path: &Path) -> bool {
     name.is_some_and(|name| name.contains(".model.") || name.contains(".schema."))
 }
 
+/// Describes common as `variants` lists it.
+fn common() -> VariantSummary {
+    VariantSummary {
+        name: COMMON.to_string(),
+        about: "What everyone on the project works from.".to_string(),
+        shared: true,
+        mine: false,
+        changes: 0,
+        lists_changes: false,
+        compare_with: Vec::new(),
+    }
+}
+
+/// Describes one variant as `variants` lists it, but for what it can be compared with.
+fn summary(project: &Project, person: &str, name: &str) -> VariantSummary {
+    let folders = Folders::of(project, person, name);
+    let said = about(&folders.shared);
+    VariantSummary {
+        name: name.to_string(),
+        about: if said.is_empty() {
+            about(&folders.mine)
+        } else {
+            said
+        },
+        shared: folders.shared.is_dir(),
+        mine: folders.mine.is_dir(),
+        changes: change_files(&folders.mine).len(),
+        lists_changes: true,
+        compare_with: Vec::new(),
+    }
+}
+
 /// Lists common and every variant a person can read: the shared ones, and their own.
 pub fn list(project: &Project, person: &str) -> Variants {
     let (shared, mine) = (
@@ -236,32 +274,19 @@ pub fn list(project: &Project, person: &str) -> Variants {
     let mut names: Vec<&String> = shared.iter().chain(&mine).collect();
     names.sort();
     names.dedup();
-    let common = VariantSummary {
-        name: COMMON.to_string(),
-        about: "What everyone on the project works from.".to_string(),
-        shared: true,
-        mine: false,
-        changes: 0,
-    };
-    let summary = |name: &String| {
-        let folders = Folders::of(project, person, name);
-        let said = about(&folders.shared);
-        VariantSummary {
-            name: name.clone(),
-            about: if said.is_empty() {
-                about(&folders.mine)
-            } else {
-                said
-            },
-            shared: folders.shared.is_dir(),
-            mine: folders.mine.is_dir(),
-            changes: change_files(&folders.mine).len(),
-        }
-    };
+    let named = names.into_iter().map(|name| summary(project, person, name));
+    let mut variants: Vec<VariantSummary> = std::iter::once(common()).chain(named).collect();
+    // Any version can be compared with any other.
+    let all: Vec<String> = variants
+        .iter()
+        .map(|variant| variant.name.clone())
+        .collect();
+    for variant in &mut variants {
+        let others = all.iter().filter(|name| **name != variant.name);
+        variant.compare_with = others.cloned().collect();
+    }
     Variants {
-        variants: std::iter::once(common)
-            .chain(names.into_iter().map(summary))
-            .collect(),
+        variants,
         draft: DRAFT,
     }
 }
@@ -296,11 +321,7 @@ pub fn new(project: &Project, person: &str, ask: &New) -> Result<VariantSummary,
         )));
     }
     begin(&folders.mine, &ask.about)?;
-    Ok(VariantSummary {
-        name: name.clone(),
-        about: ask.about.clone(),
-        shared: false,
-        mine: true,
-        changes: 0,
-    })
+    let mut listed = list(project, person).variants.into_iter();
+    let made = listed.find(|variant| &variant.name == name);
+    made.ok_or_else(|| Error::Internal(format!("the new variant `{name}` is not listed")))
 }

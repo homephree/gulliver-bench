@@ -1,7 +1,7 @@
 // The bridge to the bench, and the shapes of what it answers. The page holds no rules of its own:
 // every fact it shows came from a command of the bench (DESIGN.md §8, rule 3).
 
-import type { Command } from "./answers";
+import type { Command, ErrorKind } from "./answers";
 
 const tauri = () => (window as any).__TAURI__;
 /// Whether the page is in the program's own window, where a project can be chosen from the
@@ -11,7 +11,12 @@ export const inWindow = () => !!tauri();
 /// Any command of the bench: Tauri's bridge in the window, HTTP under `gulliver-bench serve`. The
 /// names there are come from the bench, as the type `Command`.
 export async function call<T = unknown>(name: Command, args: object = {}): Promise<T> {
-  if (tauri()) return tauri().core.invoke("call_command", { name, arguments: args });
+  if (tauri())
+    return tauri()
+      .core.invoke("call_command", { name, arguments: args })
+      .catch((refused: unknown) => {
+        throw Refusal.of(refused);
+      });
   const response = await fetch("/call/" + name, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -21,13 +26,35 @@ export async function call<T = unknown>(name: Command, args: object = {}): Promi
   return response.json();
 }
 
-/// Why the server turned a request away: its own words, or its status when it sent none.
-async function refusal(response: Response): Promise<string> {
+/// Why the bench turned a command away: its kind, which is what the page goes by, and its
+/// sentence, which is what the page shows. Written out as text, it is the sentence.
+export class Refusal extends Error {
+  constructor(
+    readonly kind: ErrorKind | null,
+    why: string,
+  ) {
+    super(why);
+  }
+
+  /// Reads what the bench sent in place of an answer: its kind and its sentence.
+  static of(sent: unknown): Refusal {
+    const { kind, error } = (sent ?? {}) as { kind?: ErrorKind; error?: string };
+    return new Refusal(kind ?? null, error ?? String(sent));
+  }
+
+  toString(): string {
+    return this.message;
+  }
+}
+
+/// Why the server turned a request away: what the bench sent, or the status when it sent nothing
+/// that can be read.
+async function refusal(response: Response): Promise<Refusal> {
   const text = await response.text();
   try {
-    return JSON.parse(text).error ?? text;
+    return Refusal.of(JSON.parse(text));
   } catch {
-    return text || `${response.status} ${response.statusText}`;
+    return new Refusal(null, text || `${response.status} ${response.statusText}`);
   }
 }
 

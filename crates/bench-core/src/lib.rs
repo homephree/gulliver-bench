@@ -22,7 +22,7 @@ pub mod variant;
 pub mod views;
 
 pub use commands::Command;
-pub use error::Error;
+pub use error::{Error, ErrorKind, Refused};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;

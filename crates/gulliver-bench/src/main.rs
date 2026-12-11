@@ -12,7 +12,7 @@ mod mcp;
 mod serve;
 
 use bench_core::library::Target;
-use bench_core::{Bench, Command, Error, commands, project};
+use bench_core::{Bench, Command, Error, Refused, commands, project};
 use clap::{Args, CommandFactory, FromArgMatches, Parser, Subcommand};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
@@ -240,8 +240,8 @@ fn call_command(
     window: tauri::State<Window>,
     name: String,
     arguments: Value,
-) -> Result<Value, String> {
-    let command: Command = name.parse().map_err(|error: Error| error.to_string())?;
+) -> Result<Value, Refused> {
+    let command: Command = name.parse().map_err(|error: Error| error.refused())?;
     let started = std::time::Instant::now();
     let answer = window.bench.call(&window.person, command, &arguments);
     // What the window asked for, on standard error: a way to see it working from where it was
@@ -260,7 +260,7 @@ fn call_command(
     if let Ok(answer) = &answer {
         remember(&app, command, answer);
     }
-    answer.map_err(|error| error.to_string())
+    answer.map_err(|error| error.refused())
 }
 
 /// Where the window keeps the one thing it remembers: the project it had open last.

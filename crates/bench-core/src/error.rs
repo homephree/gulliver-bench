@@ -1,10 +1,14 @@
 //! Why the bench did not do what it was asked.
 
+use serde::Serialize;
+use ts_rs::TS;
+
 /// Why a call to the bench failed.
 ///
 /// The variant is the kind of failure, and it is what a program acts on: `gulliver-bench serve`
-/// picks its HTTP status from it. The text is for the person who asked, and says what to do next
-/// wherever there is something to do. Nothing reads the text to find out what went wrong.
+/// picks its HTTP status from it, and every way in that can sends its [`ErrorKind`] beside the
+/// text. The text is for the person who asked, and says what to do next wherever there is
+/// something to do. Nothing reads the text to find out what went wrong.
 ///
 /// # Examples
 ///
@@ -37,6 +41,13 @@ pub enum Error {
     #[error("{0}")]
     NotFound(String),
 
+    /// The command is about the open project, and none is open.
+    #[error(
+        "no project is open. `open` opens one, `new-project` makes one, and the program opens \
+         the one it is started on."
+    )]
+    NoProject,
+
     /// The project's own files stop the call: Gulliver cannot read the library, or the legend is
     /// missing or wrong. The call is sound, and works once the files are put right.
     #[error("{0}")]
@@ -45,4 +56,56 @@ pub enum Error {
     /// The bench itself failed. This is a fault in the program, not in the call or the project.
     #[error("{0}")]
     Internal(String),
+}
+
+/// What kind of failure an error is, as one word: what a caller goes by, where the error's
+/// sentence is for a person to read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "kebab-case")]
+#[ts(export_to = "answers.ts", rename_all = "kebab-case")]
+pub enum ErrorKind {
+    /// There is no command of that name.
+    NoSuchCommand,
+    /// The call is wrong in itself, and fails the same way if it is made again.
+    Invalid,
+    /// What the call names is not there.
+    NotFound,
+    /// No project is open, and the command is about one.
+    NoProject,
+    /// The project's own files stop the call.
+    Project,
+    /// The bench itself failed.
+    Internal,
+}
+
+/// An error as it is sent to whoever called: what kind it is, and why, in a sentence.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export_to = "answers.ts")]
+pub struct Refused {
+    /// What kind of failure it is.
+    pub kind: ErrorKind,
+    /// Why, and what to do next where there is something to do.
+    pub error: String,
+}
+
+impl Error {
+    /// Returns what kind of failure this is.
+    pub fn kind(&self) -> ErrorKind {
+        match self {
+            Error::NoSuchCommand { .. } => ErrorKind::NoSuchCommand,
+            Error::Invalid(_) => ErrorKind::Invalid,
+            Error::NotFound(_) => ErrorKind::NotFound,
+            Error::NoProject => ErrorKind::NoProject,
+            Error::Project(_) => ErrorKind::Project,
+            Error::Internal(_) => ErrorKind::Internal,
+        }
+    }
+
+    /// Returns the error as it is sent to whoever called.
+    pub fn refused(&self) -> Refused {
+        Refused {
+            kind: self.kind(),
+            error: self.to_string(),
+        }
+    }
 }

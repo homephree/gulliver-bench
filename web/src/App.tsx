@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   call,
+  Refusal,
   type Catalogue,
   type Changed,
   type Contents,
@@ -148,7 +149,8 @@ export function App() {
       setProblem("");
     } catch (e) {
       setProject(null);
-      setProblem(String(e).includes("no project is open") ? "" : String(e));
+      const none = e instanceof Refusal && e.kind === "no-project";
+      setProblem(none ? "" : String(e));
     }
     setStarted(true);
     setStarting(false);
@@ -423,7 +425,7 @@ function Workspace({ project, onStart }: { project: ProjectSummary; onStart: () 
       const takes = { target: look.target, variant, change: asked };
       const changed = await call<Changed>("change", takes);
       setMade({ changed, problem: "" });
-      if (asked.do === "remove-element") setChosen(null);
+      if (changed.removed) setChosen(null);
       if (changed.variant === variant) read();
       else setVariant(changed.variant);
     } catch (e) {
@@ -439,6 +441,14 @@ function Workspace({ project, onStart }: { project: ProjectSummary; onStart: () 
       return String(e);
     }
   };
+
+  // The version on screen, as the bench lists it: whether it has changes, and what it can be
+  // compared with. A comparison with something it cannot be compared with is dropped.
+  const current = variants.find((known) => known.name === variant);
+  const comparable = current?.compare_with ?? [];
+  useEffect(() => {
+    if (against && current && !comparable.includes(against)) setAgainst("");
+  }, [current, against]);
 
   const closeGuide = useCallback(() => setGuide(null), []);
   const home = () => {
@@ -511,7 +521,6 @@ function Workspace({ project, onStart }: { project: ProjectSummary; onStart: () 
           variant={variant}
           onVariant={(name) => {
             setMade(null);
-            if (name === against) setAgainst("");
             setVariant(name);
           }}
           onNew={newVariant}
@@ -522,7 +531,7 @@ function Workspace({ project, onStart }: { project: ProjectSummary; onStart: () 
         <button
           id="list-changes"
           title="This variant's changes, and what the check says of them"
-          disabled={variant === "common"}
+          disabled={!current?.lists_changes}
           onClick={() => setListing(true)}
         >
           Changes
@@ -536,13 +545,11 @@ function Workspace({ project, onStart }: { project: ProjectSummary; onStart: () 
             onChange={(e) => setAgainst(e.target.value)}
           >
             <option value="">Compare with…</option>
-            {variants
-              .filter((v) => v.name !== variant)
-              .map((v) => (
-                <option key={v.name} value={v.name}>
-                  {v.name}
-                </option>
-              ))}
+            {comparable.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
           </select>
           <button
             id="list-differences"
@@ -673,7 +680,7 @@ function Workspace({ project, onStart }: { project: ProjectSummary; onStart: () 
       {listing && (
         <Changes
           variant={variant}
-          summary={variants.find((v) => v.name === variant)}
+          summary={current}
           turn={turn}
           onUndone={read}
           onShared={(name) => {

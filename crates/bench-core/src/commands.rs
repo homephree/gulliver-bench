@@ -140,13 +140,7 @@ pub struct Open {
 
 /// Returns the open project, for a command that is about one.
 fn opened(held: &mut Option<Desk>) -> Result<&mut Desk, Error> {
-    held.as_mut().ok_or_else(|| {
-        Error::NotFound(
-            "no project is open. `open` opens one, `new-project` makes one, and the program \
-             opens the one it is started on."
-                .into(),
-        )
-    })
+    held.as_mut().ok_or(Error::NoProject)
 }
 
 /// Returns the folder Gulliver's library file lies in, which is where Gulliver is opened.

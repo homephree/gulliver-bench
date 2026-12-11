@@ -14,6 +14,10 @@ One word for what became of a thing, and one place that works it out.
 - Changed: a variant looked at with no comparison asked for is set beside common for its signs, and the bench draws
   them: the heavier edge on what the variant added or changed is in the SVG, and so in `render`, where before the
   page painted it on.
+- Added: a call that is refused says what kind of failure it is beside its sentence: `serve` and the window send
+  `{"kind": "...", "error": "..."}`. With no project open the kind is `no-project`, an error of its own.
+- Added: `variants` says of each version whether it has changes to list (`lists_changes`) and what it can be
+  compared with (`compare_with`); `change` says what it removed, in `removed`.
 - Changed: the text, the tables, a picture, the library's signs and the `compare` list are all marked from one
   comparison, so they cannot disagree. A class whose property now may hold several, or no longer may, is a class that
   changed, everywhere: `compare` says so too, where before only the table did.

@@ -185,6 +185,17 @@ fn a_change_made_looking_at_common_goes_into_draft_and_common_is_untouched() {
         (&json!("draft"), &json!(true), &json!(false))
     );
     assert_eq!(draft["changes"], 1);
+    // Each says whether it has changes to list, and what it can be compared with: common has
+    // none, and any version can be set beside any other.
+    let common = &variants["variants"][0];
+    assert_eq!(
+        (&common["lists_changes"], &common["compare_with"]),
+        (&json!(false), &json!(["draft"]))
+    );
+    assert_eq!(
+        (&draft["lists_changes"], &draft["compare_with"]),
+        (&json!(true), &json!(["common"]))
+    );
 }
 
 #[test]
@@ -681,19 +692,17 @@ fn offers_says_what_can_be_added_and_what_a_thing_may_be_given() {
     assert_eq!(of_model["values"], json!([]));
 
     // What was removed is offered back until it is put back.
-    clinic
-        .change(
-            MODEL,
-            "common",
-            json!({ "do": "remove-element", "id": "staff-nurses" }),
-        )
-        .unwrap();
+    let removal = json!({ "do": "remove-element", "id": "staff-nurses" });
+    let removed = clinic.change(MODEL, "common", removal).unwrap();
+    // The change says what it removed, so whoever had it selected knows it is gone.
+    assert_eq!(removed["removed"], "staff-nurses");
     assert_eq!(
         offers(MODEL, "draft", None)["removed"],
         json!(["staff-nurses"])
     );
     assert_eq!(offers(MODEL, "common", None)["removed"], json!([]));
-    clinic.model(json!({ "do": "put-back", "id": "staff-nurses" }));
+    let back = clinic.model(json!({ "do": "put-back", "id": "staff-nurses" }));
+    assert!(back["removed"].is_null(), "putting back removes nothing");
     assert_eq!(offers(MODEL, "draft", None)["removed"], json!([]));
 
     // A schema is offered its packages, what a property can hold, and a class's own properties.

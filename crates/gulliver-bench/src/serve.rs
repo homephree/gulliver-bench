@@ -23,8 +23,8 @@ use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
-use bench_core::{Bench, Command, Error};
-use serde_json::{Value, json};
+use bench_core::{Bench, Command, Error, ErrorKind, Refused};
+use serde_json::Value;
 use std::net::Ipv4Addr;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -46,7 +46,8 @@ struct Served {
 
 /// Why a request was turned away.
 ///
-/// Each is answered with its [status](Refusal::status), and its words as `{"error": "..."}`.
+/// Each is answered with its [status](Refusal::status), and with its kind and its words as
+/// `{"kind": "...", "error": "..."}`: what the bench's own [`Refused`] says.
 #[derive(Debug, thiserror::Error)]
 enum Refusal {
     /// The request's `Host` does not name this machine.
@@ -76,6 +77,15 @@ impl Refusal {
             Refusal::Unfinished(_) => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }
+
+    /// Returns what kind of failure this is, in the bench's own words for kinds.
+    fn kind(&self) -> ErrorKind {
+        match self {
+            Refusal::NotThisMachine | Refusal::NotJson(_) => ErrorKind::Invalid,
+            Refusal::Bench(error) => error.kind(),
+            Refusal::Unfinished(_) => ErrorKind::Internal,
+        }
+    }
 }
 
 /// Returns the HTTP status that says one of the bench's errors, by its kind.
@@ -88,7 +98,9 @@ impl Refusal {
 /// | the bench itself failed | `500 Internal Server Error` |
 fn status_of(error: &Error) -> StatusCode {
     match error {
-        Error::NoSuchCommand { .. } | Error::NotFound(_) => StatusCode::NOT_FOUND,
+        Error::NoSuchCommand { .. } | Error::NotFound(_) | Error::NoProject => {
+            StatusCode::NOT_FOUND
+        }
         Error::Invalid(_) => StatusCode::BAD_REQUEST,
         Error::Project(_) => StatusCode::CONFLICT,
         Error::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
@@ -97,7 +109,10 @@ fn status_of(error: &Error) -> StatusCode {
 
 impl IntoResponse for Refusal {
     fn into_response(self) -> Response {
-        let body = Json(json!({ "error": self.to_string() }));
+        let body = Json(Refused {
+            kind: self.kind(),
+            error: self.to_string(),
+        });
         (self.status(), body).into_response()
     }
 }
@@ -321,6 +336,8 @@ mod tests {
             "{}",
             answer.body
         );
+        // The kind is sent beside the words, so that nothing has to read the words to know it.
+        assert_eq!(answer.json()["kind"], "invalid");
     }
 
     #[tokio::test]
@@ -337,6 +354,7 @@ mod tests {
         let nobody = r#"{"target": "model:@corner-clinic", "id": "nobody"}"#;
         let answer = ask(request(Method::POST, "/call/thing", nobody)).await;
         assert_eq!(answer.status, StatusCode::NOT_FOUND);
+        assert_eq!(answer.json()["kind"], "not-found");
     }
 
     #[test]
@@ -346,6 +364,8 @@ mod tests {
         let no_command = Error::NoSuchCommand { name: words() };
         assert_eq!(said(no_command), StatusCode::NOT_FOUND);
         assert_eq!(said(Error::NotFound(words())), StatusCode::NOT_FOUND);
+        assert_eq!(said(Error::NoProject), StatusCode::NOT_FOUND);
+        assert_eq!(Refusal::from(Error::NoProject).kind(), ErrorKind::NoProject);
         assert_eq!(said(Error::Invalid(words())), StatusCode::BAD_REQUEST);
         assert_eq!(said(Error::Project(words())), StatusCode::CONFLICT);
         assert_eq!(
