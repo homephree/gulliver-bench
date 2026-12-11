@@ -11,11 +11,20 @@ pub fn demo() -> PathBuf {
 
 /// A copy of Corner Clinic that a test may do anything to. It is put two folders below the
 /// repository, as the original is, so that its library still finds PHASe beside the repository.
+/// Whatever a person has changed or shared in the example while trying the bench on it is theirs
+/// and no part of it, so `changes/` and `variants/` are not copied.
 pub fn copy(name: &str) -> PathBuf {
     fn all(from: &Path, to: &Path) {
         std::fs::create_dir_all(to).unwrap();
         for entry in std::fs::read_dir(from).unwrap().flatten() {
             let (path, target) = (entry.path(), to.join(entry.file_name()));
+            let someones = from == demo()
+                && ["changes", "variants"]
+                    .map(Path::new)
+                    .contains(&Path::new(&entry.file_name()));
+            if someones {
+                continue;
+            }
             if path.is_dir() {
                 all(&path, &target)
             } else {

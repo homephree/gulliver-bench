@@ -3,6 +3,16 @@
 The bench is versioned by [Semantic Versioning](https://semver.org). What counts as its public face, and when each
 number moves, is in CLAUDE.md under "Versions". Newest first.
 
+## 0.5.1 (2026-12-11)
+
+- Fixed: `change` refuses a change that changes nothing where it used to write a file for it: a `link` that is
+  already there, an `unlink` of a link that is not, and a `set-property` to what the element already says.
+- Tests: `tests/seeing.rs` sets every property and makes every link each element of Corner Clinic is offered, and
+  checks that the thing, the text, the table, the picture, the marks, the list of changes and the comparison all say
+  so; that a change shows in every view there is; and the same for what is added, removed and changed in a schema.
+- Tests: the copies of Corner Clinic the tests work on leave out `changes/` and `variants/`, which hold whatever a
+  person did while trying the bench on the example.
+
 ## 0.5.0 (2026-12-11)
 
 B3, sharing and comparing.

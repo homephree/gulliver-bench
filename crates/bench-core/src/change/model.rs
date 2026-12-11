@@ -72,6 +72,17 @@ impl Model<'_> {
         self.own(said).map(|(id, _)| id)
     }
 
+    /// Returns whether an element of the model already links to a thing by a property. An end
+    /// that is not the model's own is not looked into, and counts as not linked.
+    fn is_linked(&mut self, source: &str, property: &str, target: &str) -> bool {
+        let Ok((_, now)) = self.own(source) else {
+            return false;
+        };
+        let same =
+            |link: &thing::Linked| link.name == last(property) && last(&link.id) == last(target);
+        now.out.iter().any(same)
+    }
+
     /// Returns the id of a linked thing as this model writes it, when it is the model's own.
     fn own_id(&self, iri: &str) -> Option<String> {
         let id = kernel::short(iri);
@@ -205,6 +216,11 @@ impl Model<'_> {
                     )));
                 }
                 let (id, now) = self.own(id)?;
+                if said(&now, property) == sorted(values) {
+                    return Err(Error::Invalid(format!(
+                        "`{id}` already says that for `{property}`."
+                    )));
+                }
                 if has(&now, property) {
                     part.unset.push(UnsetPart {
                         id: id.clone(),
@@ -240,20 +256,35 @@ impl Model<'_> {
                 source,
                 property,
                 target,
-            } => part.links.push(LinkPart {
-                source: self.end(source)?,
-                property: property.clone(),
-                target: self.end(target)?,
-            }),
+            } => {
+                if self.is_linked(source, property, target) {
+                    return Err(Error::Invalid(format!(
+                        "`{source}` is already linked to `{target}` by `{property}`."
+                    )));
+                }
+                part.links.push(LinkPart {
+                    source: self.end(source)?,
+                    property: property.clone(),
+                    target: self.end(target)?,
+                });
+            }
             Operation::Unlink {
                 source,
                 property,
                 target,
-            } => part.unlink.push(LinkPart {
-                source: self.end(source)?,
-                property: property.clone(),
-                target: self.end(target)?,
-            }),
+            } => {
+                let (source, target) = (self.end(source)?, self.end(target)?);
+                if !self.is_linked(&source, property, &target) {
+                    return Err(Error::Invalid(format!(
+                        "`{source}` has no link to `{target}` by `{property}` to take away."
+                    )));
+                }
+                part.unlink.push(LinkPart {
+                    source,
+                    property: property.clone(),
+                    target,
+                });
+            }
             Operation::RemoveElement { id } => {
                 let (id, now) = self.own(id)?;
                 for link in &now.into {
@@ -275,6 +306,28 @@ impl Model<'_> {
 }
 
 /// Returns whether an element has a value for a property, named bare or as `label:name`.
+/// Returns the last part of a name: what follows its prefix, or the last part of an id in full.
+fn last(name: &str) -> &str {
+    name.rsplit([':', '#', '/']).next().unwrap_or(name)
+}
+
+/// Returns values in an order that does not depend on how they were given.
+fn sorted(values: &[String]) -> Vec<String> {
+    let mut values = values.to_vec();
+    values.sort();
+    values
+}
+
+/// Returns the values an element has for a property, in order.
+fn said(element: &ThingDetails, property: &str) -> Vec<String> {
+    let held = element.properties.iter();
+    let values: Vec<String> = held
+        .filter(|held| held.name == last(property))
+        .map(|held| held.value.clone())
+        .collect();
+    sorted(&values)
+}
+
 fn has(element: &ThingDetails, property: &str) -> bool {
     let name = property.rsplit(':').next().unwrap_or(property);
     element.properties.iter().any(|held| held.name == name)

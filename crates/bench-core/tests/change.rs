@@ -455,8 +455,10 @@ fn a_change_that_fails_the_check_is_kept_and_the_failure_is_shown_beside_it() {
 fn a_change_gulliver_cannot_read_is_not_kept() {
     let clinic = Clinic::open("unreadable");
     let before = files(&clinic.folder);
-    let no_such_link = json!({ "do": "unlink", "source": "svc-day-surgery", "property": "serves", "target": "staff-gps" });
-    let refused = clinic.change(MODEL, "common", no_such_link);
+    // The bench sees that the element has a description; only Gulliver sees that it is not this.
+    let no_such_value = json!({ "do": "take-value", "id": "staff-gps", "property": "description",
+                                "value": "Not what it says." });
+    let refused = clinic.change(MODEL, "common", no_such_value);
     assert!(
         matches!(&refused, Err(Error::Invalid(why)) if why.contains("the change was not made") && why.contains("matches nothing")),
         "{refused:?}"
@@ -492,6 +494,12 @@ fn a_change_that_is_no_change_is_refused_and_says_why() {
     assert!(refused(MODEL, "common", nobody).contains("`nobody` is not in"));
     let nothing = json!({ "do": "take-value", "id": "staff-nurses", "property": "description" });
     assert!(refused(MODEL, "common", nothing).contains("has no value for `description`"));
+    let said = json!({ "do": "set-property", "id": "staff-nurses", "property": "name",
+                       "values": ["Practice nurses"] });
+    assert!(refused(MODEL, "common", said).contains("already says that for `name`"));
+    let link = |does: &str, target: &str| json!({ "do": does, "source": "svc-day-surgery", "property": "serves", "target": target });
+    assert!(refused(MODEL, "common", link("link", "pop-carers")).contains("is already linked to"));
+    assert!(refused(MODEL, "common", link("unlink", "staff-gps")).contains("has no link to"));
     let not_removed = json!({ "do": "put-back", "id": "staff-gps" });
     assert!(refused(MODEL, "common", not_removed).contains("has not been removed"));
     let no_class = json!({ "do": "add-property", "class": "Nope", "name": "x", "range": "string" });
@@ -626,8 +634,9 @@ fn a_change_file_written_by_hand_is_followed() {
 
 #[test]
 fn corner_clinic_itself_is_never_changed_by_these_tests() {
-    assert!(!Path::new(&demo()).join("changes").exists());
-    assert!(!Path::new(&demo()).join("variants").exists());
+    // A person may have tried the bench on the example, and what they changed there is theirs.
+    // The tests work on copies, as their own person, and leave nothing of that person's here.
+    assert!(!Path::new(&demo()).join("changes").join(PERSON).exists());
 }
 
 #[test]
