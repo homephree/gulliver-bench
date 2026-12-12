@@ -196,6 +196,12 @@ Q1 and Q2 together are the phase as asked. Q3 is small once they are there.
    the selection is only classes, packages and link types, so the view also works in Gulliver without the bench.
    Recommended: not in this phase; the words are kept the same so it can be added.
 
+   **Decided, 2026-12-12: left as it is.** Gulliver 0.17.3 gave viewpoints a query, tests and a setting, so a
+   viewpoint can now say most of what a saved view says, but not a view about a named thing (`near`, `steps`), and
+   its words differ (`types` for `classes`; `source` and `target` for `leaves` and `arrives`). So the two stay
+   apart: where a schema brings viewpoints the bench offers them, as the filter has since Q1, and what a person
+   keeps is a saved view. **Keep** writes no viewpoint.
+
 ## 10. What is not known yet
 
 - **Whether Gulliver passes over `*.view.yaml` quietly.** A variant's folder is on the library path. If Gulliver
