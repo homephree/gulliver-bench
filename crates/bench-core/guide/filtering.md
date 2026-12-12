@@ -53,6 +53,11 @@ A viewpoint is a choice of classes, packages and kinds of link that someone has 
 library, as a `*.viewpoint.yaml` file. Gulliver reads them; the bench lists those that apply to what you are
 looking at, each with how many things it keeps. PHASe has one for each of its packages.
 
+## Ask
+
+Say what you want to see in your own words, and the bench has Claude Code find the filter that says it and keep
+it as a saved view. See *Asking for a view*.
+
 ## What is around them
 
 In a picture, things that are kept are often not linked to each other, and are easier to read in their setting.

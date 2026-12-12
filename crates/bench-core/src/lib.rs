@@ -4,6 +4,7 @@
 //! it the same way: `Bench::call`, with who is asking, a [`Command`] and its arguments.
 
 pub mod adopt;
+pub mod ask;
 pub mod change;
 pub mod check;
 pub mod commands;

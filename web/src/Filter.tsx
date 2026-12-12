@@ -6,6 +6,7 @@
 import { useEffect, useState } from "react";
 import {
   call,
+  type Asked,
   type End,
   type Filter as Filtering,
   type Form,
@@ -15,11 +16,13 @@ import {
   type Selected,
 } from "./bench";
 
-/// The three ways of saying a selection, in the order they are offered.
+/// The ways of saying a selection, in the order they are offered. The last is in words: the
+/// bench has an agent find the filter that says them, and keep it as a saved view.
 const WAYS = [
   { way: "form", title: "Boxes" },
   { way: "query", title: "SPARQL" },
   { way: "viewpoint", title: "Viewpoint" },
+  { way: "words", title: "Ask" },
 ] as const;
 type Way = (typeof WAYS)[number]["way"];
 
@@ -44,6 +47,8 @@ export function Filter({
   keptAs,
   onKeep,
   madeFrom,
+  request,
+  onAsk,
   onGuide,
 }: {
   target: string;
@@ -62,6 +67,10 @@ export function Filter({
   onKeep: (title: string) => void;
   /// The words the saved view on screen was made from, when it was made by asking.
   madeFrom: string | null;
+  /// What was last asked for in words, and how far the agent has got with it.
+  request: Asked | null;
+  /// Asks for a view in words.
+  onAsk: (words: string) => void;
   onGuide: (topic: string) => void;
 }) {
   // The title a view is being kept under, while the person is asked for it.
@@ -70,6 +79,8 @@ export function Filter({
   // The way being filled in. It becomes the filter only once it says something that can be asked.
   const [way, setWay] = useState<Way>(wayOf(filter.select));
   const [query, setQuery] = useState("query" in filter.select ? filter.select.query : "");
+  const [words, setWords] = useState("");
+  const asking = request?.stage === "asking";
   useEffect(() => {
     let stale = false;
     call<Selectable>("selectable", { target, variant })
@@ -161,7 +172,7 @@ export function Filter({
         className="help"
         title="How to: filtering"
         aria-label="The guide: filtering"
-        onClick={() => onGuide("filtering")}
+        onClick={() => onGuide(way === "words" ? "asking-for-a-view" : "filtering")}
       >
         ?
       </button>
@@ -192,6 +203,40 @@ export function Filter({
           <button disabled={!query.trim()} title="Keep the things the query names as ?e">
             Run
           </button>
+        </form>
+      )}
+      {way === "words" && (
+        <form
+          className="asked"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (words.trim() && !asking) onAsk(words.trim());
+          }}
+        >
+          <textarea
+            id="ask-words"
+            aria-label="What you want to see, in your own words"
+            rows={2}
+            placeholder="Say what you want to see: every service nobody owns"
+            value={words}
+            onChange={(e) => setWords(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && (e.metaKey || e.ctrlKey))
+                e.currentTarget.form?.requestSubmit();
+            }}
+          />
+          <button
+            id="ask-go"
+            disabled={!words.trim() || asking}
+            title="Claude Code finds the filter that says it, and keeps it as a view of your own"
+          >
+            Ask
+          </button>
+          <p id="ask-said" className="soft small" aria-live="polite">
+            {asking
+              ? "Asking Claude Code. It takes a minute or so, and the view opens when it is kept."
+              : request?.said}
+          </p>
         </form>
       )}
       {way === "viewpoint" && offered && (

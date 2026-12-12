@@ -3,6 +3,7 @@
 // page has no list of its own.
 
 import type {
+  Asked,
   Catalogue,
   CatalogueView,
   Filter as Filtering,
@@ -26,6 +27,8 @@ export function Toolbar({
   keptAs,
   onKeep,
   madeFrom,
+  request,
+  onAsk,
   onAdd,
   onGuide,
 }: {
@@ -46,6 +49,9 @@ export function Toolbar({
   onKeep: (title: string) => void;
   /// The words the saved view on screen was made from, when it was made by asking.
   madeFrom: string | null;
+  /// What was last asked for in words, and how far the agent has got with it.
+  request: Asked | null;
+  onAsk: (words: string) => void;
   /// The name of the thing a view that starts from one is starting from.
   from: string | null;
   onLook: (next: Look) => void;
@@ -175,6 +181,8 @@ export function Toolbar({
           keptAs={keptAs}
           onKeep={onKeep}
           madeFrom={madeFrom}
+          request={request}
+          onAsk={onAsk}
           onGuide={onGuide}
         />
       )}

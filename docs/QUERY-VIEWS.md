@@ -1,8 +1,8 @@
 # The next phase: views you make by asking
 
 **A design to work through, written 2026-12-12 at the owner's asking.** It follows [DESIGN.md](../DESIGN.md), keeps
-its rules, and uses its words. **Q1, Select, is built (0.13.0)**, **Q2, Keep (0.14.0)** and **Q3, Ask (0.15.0)**: §12 to
-§14 say what was built and where it differs from what is written here. Q4 is not begun. Of what section 9 leaves to the
+its rules, and uses its words. **Q1, Select, is built (0.13.0)**, **Q2, Keep (0.14.0)**, **Q3, Ask (0.15.0)** and **Q4, Ask in the
+window (0.16.0)**: §12 to §15 say what was built and where it differs from what is written here. Of what section 9 leaves to the
 owner, Q2 took the recommended answer to the first and the fourth; they can still be changed.
 
 ## 1. What is asked for
@@ -287,3 +287,35 @@ Built as §4 (the first way) says. It is small, as §8 expected:
 Where it is: `skills/making-a-view.md`; in the page `Filter.tsx`, `Workspace.tsx`; `tests/saving.rs`
 (`a_view_made_by_asking_runs_and_says_where_it_came_from`); the guide topics *Working with an agent* and *Saved
 views*.
+
+## 15. Q4 as built (0.16.0)
+
+The owner said to build it. §4 said a box in the window needs "a provider, a key, and somewhere to keep it". It was
+built so that it needs none of the three:
+
+- **The provider is Claude Code**, the program the person already has and is signed in to. The bench runs `claude`
+  once for a request, with no terminal (`--print`), and keeps no key and asks no model itself. Another program can
+  be named in `GULLIVER_BENCH_ASKER`; it is run the same way.
+- **It is Q3 again, started by the bench.** The agent is attached to this bench's own MCP face for the same person
+  (`--mcp-config`, `--strict-mcp-config`), told the request, the variant and what the person is looking at, and
+  told to follow the skill `making-a-view`.
+- **It is held to making a view.** No built-in tool (`--tools ""`), and of the bench's tools only those that read
+  and `save-view` (`--allowedTools`). It cannot change a model, share, adopt, or write a file.
+- **Two commands**, neither offered to an agent: `ask` starts the agent and answers at once with a number (or, with
+  `wait`, when it has finished); `asked` says how the request is going. The bench's one thread is not held while
+  the agent works.
+- **What was kept is not taken from what the agent says.** It is the person's own saved views that are new or
+  written again since the request began.
+- **In the page**: a fourth way in the filter row, **Ask**. While the agent works the row says so; when it has
+  kept a view the page opens it, in the variant it was kept in, with what the agent said at the foot.
+- **Limits**: five minutes, then the agent is stopped. It asks nothing back. An agent still at work when the bench
+  is closed is not stopped, and may keep its view afterwards.
+
+Tried with Claude Code itself, five times on Corner Clinic: four answered in 15 to 35 seconds, by boxes where
+boxes could say it and by a query where they could not; one took over three minutes, for a reason not found.
+
+Where it is: `ask.rs`; in the page `Filter.tsx`, `Workspace.tsx`; the program's `tests/program.rs`
+(`asked_in_words_the_bench_runs_an_agent_and_says_what_it_kept`, with a stand-in for the agent); the guide topic
+*Asking for a view*.
+
+Of §9, decisions 3 (around it, by default) and 5 (viewpoints as files) are still the owner's.

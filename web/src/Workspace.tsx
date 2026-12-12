@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Bar } from "./Bar";
 import {
   call,
+  type Asked,
   type Begun,
   type Catalogue,
   type Changed,
@@ -79,6 +80,8 @@ export function Workspace({ project, onStart }: { project: ProjectSummary; onSta
   // The saved view that what is on screen came from, and how many have been shown: a view shown
   // fills the toolbar in afresh.
   const [kept, setKept] = useState<Kept | null>(null);
+  // What was last asked for in words, and how far the agent has got with it.
+  const [request, setRequest] = useState<Asked | null>(null);
   const [shown, setShown] = useState(0);
   // Kept from one time to the next: what is folded in the library, the view the person chose (the
   // last, and the last of a schema and of a model), and what they were looking at.
@@ -273,6 +276,44 @@ export function Workspace({ project, onStart }: { project: ProjectSummary; onSta
       setNotice({ kind: "refused", why: String(e) });
     }
   };
+  // Asks for a view in words: the bench starts an agent, and says at once that it has.
+  const ask = async (words: string) => {
+    if (!look) return;
+    try {
+      setRequest(await call<Asked>("ask", { prompt: words, variant, target: look.target }));
+    } catch (e) {
+      setNotice({ kind: "refused", why: String(e) });
+    }
+  };
+  // What came of asking: the view the agent kept is shown, in the variant it was kept in.
+  const answered = async (now: Asked) => {
+    setRequest(now);
+    if (now.stage === "failed") setNotice({ kind: "refused", why: now.said });
+    const [made] = now.kept;
+    if (!made) return;
+    try {
+      const listed = await call<{ views: SavedView[] }>("saved-views", { variant: made.variant });
+      const saved = listed.views.find((view) => view.name === made.name);
+      if (made.variant === variant) read();
+      else setVariant(made.variant);
+      if (saved) await showView(saved);
+      setNotice({ kind: "done", says: now.said });
+    } catch (e) {
+      setProblem(String(e));
+    }
+  };
+  // While an agent is at work, the bench is asked every two seconds how it is going.
+  const waitingFor = request?.stage === "asking" ? request.id : null;
+  const whenAnswered = useRef(answered);
+  whenAnswered.current = answered;
+  useEffect(() => {
+    if (waitingFor === null) return;
+    const every = window.setInterval(async () => {
+      const now = await call<Asked>("asked", { id: waitingFor }).catch(() => null);
+      if (now && now.stage !== "asking") whenAnswered.current(now);
+    }, 2000);
+    return () => window.clearInterval(every);
+  }, [waitingFor]);
   const removeView = async (saved: SavedView) => {
     try {
       await call<Removed>("remove-view", { variant, name: saved.name });
@@ -408,6 +449,8 @@ export function Workspace({ project, onStart }: { project: ProjectSummary; onSta
             onFilter={filtered}
             keptAs={keptHere?.title ?? ""}
             madeFrom={keptHere?.prompt ?? null}
+            request={request}
+            onAsk={ask}
             onKeep={keep}
             onAdd={edit ? () => setChosen(null) : null}
             onGuide={(topic) => setGuide({ topic })}

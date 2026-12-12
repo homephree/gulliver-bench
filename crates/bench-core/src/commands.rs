@@ -25,6 +25,7 @@
 //! turns it into JSON, which is what every way in speaks, and the page's types are generated from
 //! the same structs (`tools/page-types.sh`).
 
+use crate::ask;
 use crate::compare::{self, Comparison, Said, Side};
 use crate::kernel::{Edition, Kernel, Reading};
 use crate::library::{OfLibrary, OfTarget};
@@ -55,6 +56,8 @@ pub struct Desk {
     common: Kernel,
     /// The variants that are loaded, each by whose reading of it and its name.
     variants: HashMap<(String, String), Kernel>,
+    /// What has been asked for in words, and how each request is going.
+    requests: ask::Requests,
 }
 
 impl Desk {
@@ -70,6 +73,7 @@ impl Desk {
             project,
             common,
             variants: HashMap::new(),
+            requests: ask::Requests::default(),
         })
     }
 
@@ -272,6 +276,13 @@ pub enum Command {
     SaveView,
     /// Takes away a saved view of your own. One that is the shared variant's or common's is left.
     RemoveView,
+    /// Asks for a view in words. The bench runs Claude Code, which this machine must have, to find
+    /// the filter that says it and keep it as a saved view of your own. It answers at once with
+    /// the request's number, or when the agent has finished if `wait` says so.
+    Ask,
+    /// How a request made with `ask` is going: still asking, answered with what was kept, or
+    /// failed and why.
+    Asked,
     /// How two versions differ, common or any variant with any other: every class and element
     /// added, removed or changed, with what changed in each, and what the check finds wrong in one
     /// and not in the other. `view` with `against` draws the same on a picture.
@@ -399,6 +410,8 @@ impl Command {
             Command::WriteText => schema_of::<texts::Write>(),
             Command::SavedViews => schema_of::<saved::OfVariant>(),
             Command::SaveView => schema_of::<saved::Save>(),
+            Command::Ask => schema_of::<ask::Ask>(),
+            Command::Asked => schema_of::<ask::Which>(),
             Command::RemoveView => schema_of::<saved::Remove>(),
             Command::Compare => schema_of::<compare::Ask>(),
             Command::Changes | Command::Undo => schema_of::<change::OfVariant>(),
@@ -438,9 +451,12 @@ impl Command {
     /// Returns how far the command reaches.
     pub fn reach(self) -> Reach {
         match self {
-            Command::Open | Command::Survey | Command::NewProject | Command::Reveal => {
-                Reach::Machine
-            }
+            Command::Open
+            | Command::Survey
+            | Command::NewProject
+            | Command::Reveal
+            | Command::Ask
+            | Command::Asked => Reach::Machine,
             _ => Reach::Project,
         }
     }
@@ -563,6 +579,13 @@ impl Command {
                 person,
                 &self.read(arguments)?,
             )),
+            C::Ask => {
+                let desk = opened(held)?;
+                let ask: ask::Ask = self.read(arguments)?;
+                desk.reading(person, &ask.variant)?;
+                json(desk.requests.ask(&desk.project, person, &ask))
+            }
+            C::Asked => json(opened(held)?.requests.asked(self.read(arguments)?)),
             C::Compare => json(compared(opened(held)?, person, &self.read(arguments)?)),
             C::Offers => {
                 let ask: offers::Ask = self.read(arguments)?;

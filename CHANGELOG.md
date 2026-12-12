@@ -3,6 +3,18 @@
 The bench is versioned by [Semantic Versioning](https://semver.org). What counts as its public face, and when each
 number moves, is in CLAUDE.md under "Versions". Newest first.
 
+## 0.16.0 (2026-12-12)
+
+Q4 of the phase after B8 (docs/QUERY-VIEWS.md): asking for a view in words, in the window.
+
+- Added: **Ask**, a fourth way in the filter row. Say what you want to see; the bench runs Claude Code, which
+  finds the filter that says it and keeps it as a saved view of your own, and the page opens it.
+- Added: the commands `ask` (starts an agent on a request; `wait` to have it answer when finished) and `asked`
+  (how a request is going). Neither is offered to an agent.
+- The bench asks no model itself and keeps no key: it needs Claude Code installed and signed in, or another
+  program named in `GULLIVER_BENCH_ASKER`. The agent is given only the tools that read, and `save-view`.
+- Added: the guide topic *Asking for a view*.
+
 ## 0.15.1 (2026-12-12)
 
 - Added: **a map without a legend**. A project that names no legend has a map whose bands are the packages, a

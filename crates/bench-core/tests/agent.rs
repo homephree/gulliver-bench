@@ -586,7 +586,9 @@ fn only_what_stays_in_the_project_is_for_an_agent() {
             Command::Open,
             Command::Survey,
             Command::NewProject,
-            Command::Reveal
+            Command::Reveal,
+            Command::Ask,
+            Command::Asked
         ]
     );
     // The table says so of each command.

@@ -91,6 +91,46 @@ export type Argument = {
 };
 
 /**
+ * What `ask` and `asked` answer: one request, and how far it has got.
+ */
+export type Asked = {
+  /**
+   * The request's number, which `asked` takes.
+   */
+  id: number;
+  /**
+   * The words that were asked.
+   */
+  prompt: string;
+  /**
+   * How far it has got.
+   */
+  stage: Stage;
+  /**
+   * What the agent said when it finished, or why it could not.
+   */
+  said: string;
+  /**
+   * The saved views it kept: the person's own that are new, or written again.
+   */
+  kept: Array<AskedView>;
+};
+
+/**
+ * A saved view the agent kept.
+ */
+export type AskedView = {
+  /**
+   * The variant it was kept in.
+   */
+  variant: string;
+  /**
+   * Its name, as `saved-views` lists it and `view` takes it as `saved`.
+   */
+  name: string;
+};
+
+/**
  * What `new-text` answers.
  */
 export type Begun = {
@@ -468,6 +508,8 @@ export type Command =
   | "saved-views"
   | "save-view"
   | "remove-view"
+  | "ask"
+  | "asked"
   | "compare"
   | "check"
   | "query"
@@ -1789,6 +1831,11 @@ export type Source = {
    */
   where: Owner | null;
 };
+
+/**
+ * How far a request has got.
+ */
+export type Stage = "asking" | "answered" | "failed";
 
 /**
  * What `stamp` answers.

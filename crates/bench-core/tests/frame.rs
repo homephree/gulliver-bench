@@ -10,13 +10,14 @@ mod common;
 use common::{PERSON, copy, demo, files};
 
 /// Arguments that make each command do its work on the project in `folder`, so a test can run the
-/// whole table. Two commands are left to tests of their own (`tests/using.rs`): `new-project`,
-/// which leaves the bench on another project, and `reveal`, which opens the file manager.
+/// whole table. Four commands are left to tests of their own: `new-project`, which leaves the
+/// bench on another project, and `reveal`, which opens the file manager (`tests/using.rs`); and
+/// `ask` and `asked`, which run an agent (the program's `tests/program.rs`).
 fn example(command: Command, folder: &Path) -> Vec<Value> {
     match command {
         Command::Open => vec![json!({ "project": folder })],
         Command::Survey => vec![json!({ "folder": folder })],
-        Command::NewProject | Command::Reveal => vec![],
+        Command::NewProject | Command::Reveal | Command::Ask | Command::Asked => vec![],
         Command::Find => vec![json!({ "text": "surgery" })],
         Command::Contents | Command::Views | Command::Selectable => vec![
             json!({ "target": "model:@corner-clinic" }),
@@ -489,6 +490,7 @@ fn the_guide_lists_its_topics_and_a_project_may_add_its_own() {
             "the-map",
             "filtering",
             "saved-views",
+            "asking-for-a-view",
             "selecting",
             "finding-your-way",
             "variants",

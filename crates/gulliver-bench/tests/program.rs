@@ -597,3 +597,89 @@ fn with_no_project_named_the_program_still_looks_at_a_folder_and_says_what_needs
     let (ok, table) = run(&["call", "commands"]);
     assert!(ok && table.contains("new-project"));
 }
+
+/// Copies the demo project into a folder of this test's own, without anybody's changes. The copy
+/// is as deep in the repository as the original, so its library still finds PHASe.
+#[cfg(unix)]
+fn demo_of_my_own(name: &str) -> std::path::PathBuf {
+    let target = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .parent()
+        .unwrap();
+    let mine = target.join(format!("corner-clinic-{name}"));
+    let _ = std::fs::remove_dir_all(&mine);
+    let copied = Command::new("rsync")
+        .args(["-a", "--exclude", "changes", "--exclude", "variants"])
+        .arg(format!("{}/", demo()))
+        .arg(&mine)
+        .status()
+        .unwrap();
+    assert!(copied.success());
+    mine
+}
+
+/// A program that stands for Claude Code: it writes down how it was run and what it was told, keeps
+/// a view through the bench as an agent would, and says a line.
+#[cfg(unix)]
+const STAND_IN: &str = r#"#!/bin/sh
+echo "$@" > "$STAND_IN_NOTES/options"
+cat > "$STAND_IN_NOTES/told"
+"$STAND_IN_BENCH" call save-view --project "$GULLIVER_BENCH_PROJECT" --as "$GULLIVER_BENCH_PERSON" \
+  '{"title": "Services", "prompt": "all the services",
+    "view": {"target": "model:@corner-clinic", "select": {"form": {"classes": ["Service"]}}}}' > /dev/null
+echo "Kept Services: the four services."
+"#;
+
+#[cfg(unix)]
+#[test]
+fn asked_in_words_the_bench_runs_an_agent_and_says_what_it_kept() {
+    use std::os::unix::fs::PermissionsExt;
+    let project = demo_of_my_own("asking");
+    let notes = project.join("notes");
+    std::fs::create_dir_all(&notes).unwrap();
+    let agent = notes.join("agent");
+    std::fs::write(&agent, STAND_IN).unwrap();
+    std::fs::set_permissions(&agent, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let ask = |agent: &std::path::Path| {
+        let asked =
+            json!({"prompt": "all the services", "wait": "yes", "target": "model:@corner-clinic"});
+        Command::new(PROGRAM)
+            .args(["call", "ask", &asked.to_string()])
+            .args(["--project", project.to_str().unwrap(), "--as", "ann"])
+            .env("GULLIVER_BENCH_ASKER", agent)
+            .env("STAND_IN_NOTES", &notes)
+            .env("STAND_IN_BENCH", PROGRAM)
+            .output()
+            .unwrap()
+    };
+
+    let out = ask(&agent);
+    let answer: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(answer["stage"], "answered", "{answer}");
+    assert_eq!(answer["said"], "Kept Services: the four services.");
+    // What was kept is what is new among the person's own views, whatever the agent says.
+    assert_eq!(
+        answer["kept"],
+        json!([{"variant": "draft", "name": "services"}])
+    );
+
+    // The agent was told the request and the skill, on its input, and given only the bench's tools
+    // that read and the one that keeps a view.
+    let read = |file: &str| std::fs::read_to_string(notes.join(file)).unwrap();
+    let told = read("told");
+    assert!(told.contains("The request: all the services") && told.contains("making-a-view"));
+    assert!(told.contains("model:@corner-clinic"));
+    let options = read("options");
+    assert!(options.contains("--strict-mcp-config") && options.contains("--tools  --allowedTools"));
+    assert!(
+        options.contains("mcp__bench__save-view") && options.contains("mcp__bench__selectable")
+    );
+    assert!(!options.contains("mcp__bench__change") && !options.contains("mcp__bench__adopt"));
+    assert!(options.contains(r#""args":["mcp""#) && options.contains(r#""--as","ann"]"#));
+
+    // With no program to ask, the bench says so and nothing is started.
+    let out = ask(&notes.join("nobody"));
+    assert!(!out.status.success());
+    let refused =
+        String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
+    assert!(refused.contains("could not be started"), "{refused}");
+}

@@ -19,6 +19,9 @@ serde_json.workspace = true
 serde-saphyr = "1.1.0"
 jiff = "1"
 walkdir = "2"
+which = "8"
+wait-timeout = "0.2"
+tempfile = "3"
 opener = { version = "0.8", features = ["reveal"] }
 ts-rs = "12"
 thiserror.workspace = true

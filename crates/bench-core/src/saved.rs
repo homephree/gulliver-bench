@@ -34,6 +34,9 @@ use ts_rs::TS;
 /// The folder a variant's saved views are in, as common's are in the project's.
 pub const VIEWS_FOLDER: &str = "views";
 
+/// How the name of a saved view's file ends.
+pub(crate) const VIEW_ENDING: &str = ".view.yaml";
+
 /// The saved views, as files that go with a version.
 const VIEWS: Sort = Sort {
     folder: VIEWS_FOLDER,

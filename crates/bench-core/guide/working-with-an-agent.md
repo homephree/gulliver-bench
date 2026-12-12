@@ -95,6 +95,8 @@ window, in the variant you named.
 
 The skill `making-a-view` is the method the agent follows. *Saved views* says what a saved view is.
 
+The window can do the same without your leaving it: **Filter**, then **Ask**. See *Asking for a view*.
+
 ## Asking a question in SPARQL
 
 `query` asks a schema or a model a question no view answers:

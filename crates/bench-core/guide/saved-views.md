@@ -34,7 +34,8 @@ Change anything, press **Keep as a view…** again and keep the same title: your
 
 ## Made by asking
 
-An agent can make a saved view from a request in words (see *Working with an agent*). Such a view keeps the words,
+An agent can make a saved view from a request in words: from the window's own **Ask** box (see *Asking for a
+view*), or from an agent you have connected yourself (see *Working with an agent*). Such a view keeps the words,
 and shows them under its filter as **Asked for as:**. They stay with it when you change it and keep it again.
 
 ## It shows what the version holds

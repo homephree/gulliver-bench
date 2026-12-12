@@ -25,6 +25,7 @@ pub const TOPICS: &[(&str, &str)] = topics![
     "the-map",
     "filtering",
     "saved-views",
+    "asking-for-a-view",
     "selecting",
     "finding-your-way",
     "variants",
