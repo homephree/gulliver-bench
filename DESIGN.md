@@ -367,7 +367,8 @@ Rules of construction, each held by a test.
 7. **A feature is a command, a test and a guide topic.** A test fails for a command the guide does not mention.
 
 **Later: serving and sign-in.** The same command table answered over HTTP behind a proxy, the person taken from the sign-in, and
-`changes/<person>/` kept on the server. Rules 1 to 3 are there so that this is an addition, not a rewrite.
+`changes/<person>/` kept on the server. Rules 1 to 3 are there so that this is an addition, not a rewrite. It is worked up,
+and not built, in [docs/SERVING.md](docs/SERVING.md).
 
 ## 9. The guide
 
@@ -1062,6 +1063,7 @@ Asked for and not placed in a step. Each is kept here until the owner places it.
 | asked | what | when it might come |
 |---|---|---|
 | 2026-12-12 | **Views made by asking**: a filter by boxes, by SPARQL or by a prompt, shown in any view and kept as a saved view in the person's own changes. | Q1, Select, built in 0.13.0: a filter on any view, by boxes, a query or a viewpoint. Q2, Keep, built in 0.14.0: saved views, in `views/` folders that go with a variant as texts do. Q3, Ask, built in 0.15.0: the skill `making-a-view`, and a saved view that says the words it was asked for as. Q4, Ask in the window, built in 0.16.0: an **Ask** box in the filter row; the bench runs Claude Code for the request and keeps no key. [docs/QUERY-VIEWS.md](docs/QUERY-VIEWS.md). Decided 2026-12-12: **Keep** writes no viewpoint; a schema's viewpoints are offered, and what a person keeps is a saved view. One decision is left for the owner: whether a new filter starts with what is around it |
+| 2026-12-12 | **A served bench**: a login, a cookie, more than one project; no push of changes, since the page follows the files. | Designed, not built: [docs/SERVING.md](docs/SERVING.md), steps S1 to S5, with six decisions for the owner. It takes sign-in, sessions and single sign-on as the Explorer decided them |
 | 2026-12-10 | **A project made by prompting**: point the bench at a folder of things (documents, sheets, models) and say what is wanted; the agent proposes the project file and its library, and the person agrees. | after B7, as a function of the agent; `new-project` (B2a) is what it would call |
 
 ### For Gulliver

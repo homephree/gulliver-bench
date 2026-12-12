@@ -1,0 +1,225 @@
+# The later phase: a served bench
+
+**Status: a design, not built (2026-12-12).** Nothing here is started until the owner says.
+
+DESIGN.md §8 ends: "Later: serving and sign-in. The same command table answered over HTTP behind a proxy, the person
+taken from the sign-in, and `changes/<person>/` kept on the server." This is that phase worked up. It takes what
+the Explorer decided for its server (`../gulliver-explorer/docs/SERVER.md`, `crates/explorer-server`) wherever that
+fits, and says where the bench differs.
+
+## 1. What is asked for
+
+The owner, 2026-12-12: the server works with a login, keeps a person signed in with a cookie, and serves more than
+one project. Change notification is in doubt, "since we can see what is happening on the files".
+
+So: several people, each in a browser, each signed in as themselves, each choosing among the projects they may
+open, each working in their own `changes/<person>/` on the server, sharing and adopting as at the desk.
+
+## 2. What is there already
+
+| needed | where it stands |
+|---|---|
+| The person is an argument of every command | Rule 2 of DESIGN.md §8. `Bench::call(person, command, arguments)`; no command finds out who is asking |
+| The command table over HTTP | `gulliver-bench serve`: `POST /call/{name}`, `POST /parts/{name}`, and the page's files |
+| Each person's work apart | `changes/<person>/`; the loaded libraries are kept by person and variant (`Desk.variants`) |
+| Calls taken one at a time | One thread owns a project; a call is a message to it. Two people cannot interleave a write |
+| A page that follows the files | The page asks `stamp` every few seconds and reads again when it moves |
+| Commands that reach beyond the project are marked | `Reach::Machine`: `open`, `survey`, `new-project`, `reveal`, `ask`, `asked` |
+
+What `serve` is not: it listens on the loopback address only, refuses a `Host` that is not this machine, answers
+every request as the one person the program was started for, and holds one project.
+
+## 3. What the Explorer decided, and what is taken
+
+| the Explorer decided | here |
+|---|---|
+| **A session is a random 256-bit token in a cookie** scripts cannot read: `HttpOnly`, `SameSite=Lax`, `Secure` when reached over https. The server keeps a hash of the token, so a copy of its records signs nobody in | Taken as it is |
+| **Sessions outlast a restart**, kept in SQLite through sqlx; nothing else is in the database, and the model never is | Taken. The file is in the server's own folder, not in any project |
+| **Two ways to sign in.** Single sign-on by OpenID Connect (authorisation code with PKCE, state and nonce; the `openidconnect` crate), which a deployment uses. Local accounts with Argon2 hashes, for development and tests | Taken |
+| **The provider says who someone is; the server decides who may come in**: only people listed in its configuration, only with a verified address | Taken. The list also gives each person the name of their folder |
+| **The server refuses to start with local accounts unless it listens on this machine only** | Taken |
+| **Five wrong tries lock an address for a minute** | Taken |
+| **Secrets come from the environment**, named in the configuration, never written in it | Taken |
+| **One YAML configuration file; an unknown setting is an error** | Taken |
+| **Every answer carries a content security policy** allowing only the server's own scripts and forbidding framing | Taken |
+| **A failure is JSON with a message and the status that says why** | The bench has this already (`Refusal`, `status_of`) |
+| **The page asks every few seconds whether anything changed.** No push | Taken: it is what the bench does too (§7) |
+| **Roles: reader and member; nobody changes anything** | Differs: here people change things, so roles say who may (§6) |
+| **One project for each deployment** (its architecture leaves "many teams in one" open) | Differs: many projects, as asked (§5) |
+| **Assistants call the Anthropic API with a key the server holds** | Not taken yet: the bench keeps no key (§9) |
+| **The server reads a workspace and never writes** | Differs: the bench writes, in its two places, as now |
+
+The Explorer's code is a source to read, not to copy as it stands: it is written to other rules than the bench's
+(CLAUDE.md), so `auth.rs`, `sso.rs`, `store.rs` and `config.rs` are written again here, with its
+tests carried over.
+
+## 4. The server
+
+A program that is the bench with no window: the same `bench-core`, the same page, the same command table.
+
+```
+gulliver-bench-server serve --config bench-server.yaml
+gulliver-bench-server hash-password            a local account's password, from standard input
+gulliver-bench-server check --config ...       reads the configuration and every project it names, and says what is wrong
+```
+
+```yaml
+# bench-server.yaml. Paths are relative to it.
+listen: 127.0.0.1:8790                # the proxy in front speaks https to the world
+public_url: https://bench.example.org # what people type; https, or http for localhost
+state: state                          # the server's own folder: sessions, and nothing of any project
+session_hours: 12
+
+sign_in:
+  single_sign_on:
+    issuer: https://login.example.org
+    client_id: gulliver-bench
+    client_secret_env: BENCH_CLIENT_SECRET
+  local: []                           # development and tests; refused unless listening on this machine only
+
+people:                               # who may come in at all
+  - name: kay                         # the folder under changes/, by the rule in project::person
+    email: kay@example.org
+
+projects:
+  - name: corner-clinic               # what the address says
+    file: /srv/projects/corner-clinic/bench.yaml
+    roles: { kay: steward, ann: author, lee: reader }
+```
+
+- **It listens behind a proxy** that ends https. `Secure` is set on the cookie when `public_url` is https.
+- **The `Host` check stays, turned round**: a request is answered only if its `Host` is `public_url`'s. A `POST`
+  must also carry an `Origin` that is `public_url`. With `SameSite=Lax` that is two closed doors against a page
+  from another site.
+- **`gulliver-bench serve` stays as it is**: one person, one project, this machine, no sign-in. It is for
+  development, and for a person who wants the page in a browser.
+- **Both use one router.** The handlers of `serve.rs` move to where both programs reach them; the server adds the
+  session and the project in front. So a command cannot be answered one way by the window and another by the
+  server (rule 1).
+
+## 5. More than one project
+
+- **A project is named in the configuration and nowhere else.** The address carries the name; the server looks the
+  name up. No request names a path, so nobody reaches a folder the configuration did not give.
+- **One bench for each project**, each with its own thread, opened the first time someone asks for it and let go
+  when nobody has for a while. A slow view in one project holds nobody up in another.
+- **`open`, `survey`, `new-project` and `reveal` are not answered by the server**: they reach across the
+  computer, which is right at a desk and wrong here. They are left out as `mcp` leaves them out, and `commands`
+  does not list them, so the page, which holds no rules, does not offer them. A project is added to a server by
+  whoever keeps its configuration.
+- **What a person sees first** is the projects they have a role in, each with its title and `about`. One project
+  only, and they go straight in.
+
+| address | answer |
+|---|---|
+| `GET /api/sign-in` | how this server signs people in |
+| `POST /api/session` · `GET /api/session` · `DELETE /api/session` | sign in with a local account · who is signed in · sign out |
+| `GET /auth/start` · `GET /auth/callback` | single sign-on: to the provider and back |
+| `GET /api/projects` | the projects this person may open, and their role in each |
+| `POST /p/{project}/call/{name}` | a command, for the signed-in person, in that project |
+| `POST /p/{project}/parts/{name}` | the same, answered in parts |
+| `GET` of anything else | the page |
+
+The page's files need no session; they hold no project's data. Everything else but sign-in answers 401 without one.
+
+## 6. Who may do what
+
+The person in a call is **the name the configuration gives the signed-in address**, and nothing a request says. That
+name is their folder, so it is checked once, when the configuration is read.
+
+Three roles, given for each project:
+
+| role | may |
+|---|---|
+| **reader** | read common and every shared variant, look at any view, filter, read texts. Writes nothing |
+| **author** | also make variants and changes of their own, keep views and texts, share, compact |
+| **steward** | also adopt a variant into common |
+
+- **Each command says the least role it needs**, in the command table, as each says its `Reach` today. The server
+  asks the table before it calls the bench. A test fails for a command with no answer, so a new command cannot
+  slip in open to everyone.
+- **The page is told the person's role** with the project, and draws what they may do. It still holds no rule: a
+  reader who asks for `change` anyway is refused by the server.
+- A person with no role in a project is told there is no such project (404), not that it is closed to them.
+
+At the desk nothing changes: the window and `call` ask as a steward of whatever is opened.
+
+## 7. Seeing what others do
+
+No push, no socket. The owner's doubt is borne out by what is there:
+
+- **A page already asks `stamp` every few seconds** and reads again when it moves. That works the same over a
+  network; it is how the Explorer's page stays live too.
+- **The stamp is of the files**, so it moves whoever changed them: another person sharing, a steward adopting, or
+  someone mending a file by hand on the server.
+- **What a person sees of others is what was shared or adopted**, never another's own changes. That is the design
+  (DESIGN.md §4.5), and no notification should breach it.
+
+What it costs: each open page asks every few seconds, and each ask has Gulliver look at the library's files. The
+Explorer measured 2 to 3 ms for that on about 320 elements. Ten people is nothing; a hundred on a large library is
+to be measured before it is promised.
+
+## 8. What changes in the bench itself
+
+Little, which is what rules 1 to 3 were for.
+
+1. **A role on each command** (§6), beside `Reach`.
+2. **The router shared** between `serve` and the server (§4).
+3. **The page learns where it is.** Three things it does today assume a desk: it opens with the last project or a
+   file chooser, it calls `/call/...` at the root, and it never asks who the person is. Served, it asks
+   `/api/session` and `/api/projects`, and calls under `/p/{project}/`. A sign-in screen is new.
+4. **Loaded libraries are let go.** `Desk.variants` keeps one for each person and variant looked at, for as long as
+   the program runs. At a desk that is one person; on a server it grows, so one not asked for in a while is dropped
+   and loaded again when wanted.
+5. **Nothing in `bench-core` learns about HTTP, cookies or sessions.**
+
+## 9. Left out of this phase
+
+- **Ask in a served page.** `ask` runs the Claude Code of whoever started the program, and is `Reach::Machine`, so
+  the server does not answer it. Giving it back means the server holding a key, as the Explorer's does
+  (`assistant.api_key_env`), which the bench has so far refused to do. A decision of its own, later.
+- **An agent's way in over the network.** `mcp` speaks to a program on the same machine. An agent working for a
+  signed-in person from elsewhere needs a token and MCP over HTTP.
+- **Git.** As now, the bench runs none (rule 6 of DESIGN.md §8; and decision 4 below).
+- **Postgres.** SQLite holds sessions; the Explorer's note stands that only the store changes if a deployment has
+  a database server.
+
+## 10. For the owner to decide
+
+1. **One program or two.** Decision 9 of DESIGN.md is "One program". A server on a machine with no screen should
+   not need the window's libraries, which the one program links. Recommended: a second program,
+   `gulliver-bench-server`, built from the same crates in the same repository, with the desk program unchanged. The
+   other choice is `gulliver-bench serve --config`, and a server that carries the window it never opens.
+2. **The roles.** Reader, author, steward, with compacting open to an author. Or compacting kept for a steward; or
+   two roles only.
+3. **Whether a reader may keep a view.** As drawn, a reader writes nothing, so a filter of theirs is gone when they
+   leave. Letting a reader keep views means a reader has a folder.
+4. **How a project's folder on the server meets its repository.** People's changes, shared variants and adopted
+   work are files on the server. The bench runs no git, so something else carries them to the repository and back:
+   a person who keeps the server, or a job. This is the largest thing the design does not settle, and it decides
+   whether someone can work on one project at a desk and on the server both.
+5. **Single sign-on against what.** The Explorer's has only met a stand-in provider. Which provider this meets
+   first decides what is tried for real.
+6. **Ask on the server** (§9): never, or with a key the server holds.
+
+## 11. What is not known yet
+
+- **Whether the stamp moves for a person when another shares** into a variant they are looking at. It should, being
+  of the files. To be tried first in S1 with two people.
+- **How long one person's slow view holds up the rest** of a project, since one thread owns it. Measured at a desk:
+  Northvale's largest views take about 0.2 s. To be measured with several pages open.
+- **What the stamp costs with many pages open** on a large library (§7).
+- **Whether the page compiled into a program with no window** can be the same embedded files, or is a folder beside
+  it as the Explorer's `web` setting is.
+
+## 12. Order of building
+
+Each step is usable and tested alone. A step is a command or address, a test and a guide topic, as always.
+
+| step | what | done when |
+|---|---|---|
+| **S1** | **The server program and many projects.** The configuration, the shared router, `/api/projects` and `/p/{project}/`, the page's project list. This machine only; the person is the one account in the configuration | Two projects are opened in one browser, and a change in one is not seen in the other |
+| **S2** | **Sign-in and the cookie.** Local accounts, sessions kept in `state`, sign in and out, the lock on wrong tries, the `Host` and `Origin` checks, the content security policy. The person in every call comes from the session | Two people in two browsers each see only their own changes, and each other's once shared; a session outlasts a restart; a request with no session gets 401 |
+| **S3** | **Roles.** Each command's least role in the table; the page drawn for the role | A reader is refused every command that writes; only a steward adopts; a test fails for a command with no role |
+| **S4** | **Single sign-on, and out onto a network.** OpenID Connect, `public_url`, behind a proxy. Listening beyond this machine is refused without it | The Explorer's stand-in provider tests pass here: the forged, expired, replayed and misdirected sign-in are refused; then one real provider |
+| **S5** | **Letting go and measuring.** Idle libraries and projects dropped; the measurements of §11; how to run it, in the guide | The numbers are written here, and a server left running a day holds no more than it did at the start |
