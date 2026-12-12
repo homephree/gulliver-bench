@@ -1,0 +1,29 @@
+# Northvale Home First, part: Delivery. INVENTED. The project that carries out the change, wave by wave: its stages, what it must
+# do and what it produces. What each stage puts into operation (new services, the systems behind them, the people and the ways of
+# working) and what it takes away from `northvale-today` is written in that stage's own file, stage-*.model.yaml, in date order.
+id: northvale-home-first
+schemas:
+  - default:@phase
+  - bcase:@phase-business-case
+  - nv:@northvale-profile
+imports: [today:@northvale-today]
+
+elements:
+  # ---- delivery ---------------------------------------------------------------------------------------------------------------------
+  - {id: proj-home-first, type: Project, properties: {name: ["Home First delivery"], description: ["Three waves by town, and the shared care record across all partners, from April 2027 to March 2029."]}, references: {produces: [out-teams-live, out-virtual-wards-live, out-record-live, out-discharge-live, out-zones-let]}}
+  - {id: stage-wave-1, type: "nv:Stage", properties: {"default:name": ["Wave 1: Eastmoor's four neighbourhoods"], starts: ["2027-04"], ends: ["2027-10"]}, references: {project: [proj-home-first], produces: [out-teams-live]}}
+  - {id: stage-wave-2, type: "nv:Stage", properties: {"default:name": ["Wave 2: Carrow and Ashby"], starts: ["2028-01"], ends: ["2028-09"]}, references: {project: [proj-home-first], produces: [out-virtual-wards-live, out-discharge-live]}}
+  - {id: stage-wave-3, type: "nv:Stage", properties: {"default:name": ["Wave 3: the Vale"], starts: ["2028-07"], ends: ["2029-03"]}, references: {project: [proj-home-first], produces: [out-zones-let]}}
+  - {id: stage-record, type: "nv:Stage", properties: {"default:name": ["Shared care record across all four organisations"], starts: ["2027-01"], ends: ["2028-03"]}, references: {project: [proj-home-first], produces: [out-record-live]}}
+  - {id: meth-test-and-learn, type: "nv:Method", properties: {"default:name": ["Build, test and learn in one neighbourhood before a wave scales"]}, references: {usedBy: [proj-home-first]}}
+
+  - {id: req-shared-plan, type: "nv:Requirement", properties: {"default:name": ["Every partner can read and add to one care plan"]}, references: {project: [proj-home-first], metBy: [out-record-live], arisesFrom: ["today:need-tell-once"]}}
+  - {id: req-two-hour, type: "nv:Requirement", properties: {"default:name": ["A response at home within two hours, day and night"]}, references: {project: [proj-home-first], metBy: [out-virtual-wards-live], arisesFrom: ["today:need-rapid-help"]}}
+  - {id: req-home-same-day, type: "nv:Requirement", properties: {"default:name": ["Home the day a person is medically ready, with care starting that day"]}, references: {project: [proj-home-first], metBy: [out-discharge-live, out-zones-let], arisesFrom: ["today:need-home-from-hospital"]}}
+  - {id: req-safe-monitoring, type: "nv:Requirement", properties: {"default:name": ["Remote monitoring of patients at home is clinically safe"]}, references: {project: [proj-home-first], metBy: [out-virtual-wards-live]}}
+
+  - {id: out-teams-live, type: Output, properties: {name: ["Twelve integrated neighbourhood teams live"]}}
+  - {id: out-virtual-wards-live, type: Output, properties: {name: ["180 virtual ward places and a round-the-clock crisis response live"]}}
+  - {id: out-record-live, type: Output, properties: {name: ["Shared care record live across all four organisations"]}}
+  - {id: out-discharge-live, type: Output, properties: {name: ["Discharge to assess live in every town"]}}
+  - {id: out-zones-let, type: Output, properties: {name: ["Home care contracts let in six zones, paid by outcome"]}}

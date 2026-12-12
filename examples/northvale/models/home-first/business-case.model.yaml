@@ -1,0 +1,94 @@
+# Northvale Home First, part: the business case. INVENTED. The outline business case for Home First in the Green Book's five cases, using
+# PHASe's business case profile, with the theory of change and the plans from Northvale's own profile. It records what bears on the architecture of the whole system and points at the
+# core elements in the other parts; the case's argument in words is the narrative (../narrative/).
+id: northvale-home-first
+schemas:
+  - default:@phase
+  - bcase:@phase-business-case
+  - nv:@northvale-profile
+imports: [today:@northvale-today]
+
+elements:
+  # ---- theory of change -------------------------------------------------------------------------------------------------------------
+  - {id: input-transition-money, type: "nv:Input", properties: {"default:name": ["One-off transition funding"]}}
+  - {id: input-joint-workforce, type: "nv:Input", properties: {"default:name": ["Staff from four organisations working as one team"]}}
+  - {id: input-record-product, type: "nv:Input", properties: {"default:name": ["A shared care record product and remote monitoring kits"]}}
+  - {id: input-clinical-time, type: "nv:Input", properties: {"default:name": ["Clinical leadership time in every neighbourhood"]}}
+  - id: toc-home-first
+    type: "nv:TheoryOfChange"
+    properties:
+      "default:name": ["How Home First turns teams and records into fewer admissions"]
+      assumptions:
+        - "Frail people can be found early enough, from shared data, for a plan to change what happens in a crisis."
+        - "A two-hour response at home is trusted by ambulance crews and general practitioners as an alternative to the emergency department."
+        - "Beds freed are closed, not refilled by other demand."
+        - "Enough staff can be recruited or redeployed to run twelve teams."
+    references:
+      programme: [prog-home-first]
+      inputs: [input-transition-money, input-joint-workforce, input-record-product, input-clinical-time]
+      outputs: [out-teams-live, out-virtual-wards-live, out-record-live, out-discharge-live, out-zones-let]
+
+  # ---- the commercial model ---------------------------------------------------------------------------------------------------------
+  - {id: ss-alliance, type: "nv:SourcingStrategy", properties: {"default:name": ["An alliance agreement between the four providers for neighbourhood care: shared targets, shared risk, one budget"], category: ["Service"], approach: ["Hybrid"]}, references: {option: [opt-home-first]}}
+  - {id: ss-home-care-zones, type: "nv:SourcingStrategy", properties: {"default:name": ["Let home care in six zones on five-year contracts paid by outcome"], category: ["Service"], approach: ["Buy"]}, references: {option: [opt-home-first]}}
+  - {id: ss-record, type: "nv:SourcingStrategy", properties: {"default:name": ["Buy the shared care record as a regional product with neighbouring systems"], category: ["Software"], approach: ["Buy"]}, references: {option: [opt-home-first]}}
+  - {id: ss-monitoring, type: "nv:SourcingStrategy", properties: {"default:name": ["Lease remote monitoring kits and platform as a managed service"], category: ["Infrastructure"], approach: ["Buy"]}, references: {option: [opt-home-first]}}
+  - {id: ss-workforce, type: "nv:SourcingStrategy", properties: {"default:name": ["Grow our own: joint posts, rotations and a Northvale care academy"], category: ["People"], approach: ["Build"]}, references: {option: [opt-home-first]}}
+
+  # ---- management plans -------------------------------------------------------------------------------------------------------------
+  - {id: plan-change, type: "nv:Plan", properties: {"default:name": ["Home First change management plan"], kind: ["ChangeManagement"]}, references: {programme: [prog-home-first]}}
+  - {id: plan-benefits, type: "nv:Plan", properties: {"default:name": ["Home First benefits realisation plan"], kind: ["BenefitsRealisation"]}, references: {programme: [prog-home-first]}}
+  - {id: plan-evaluation, type: "nv:Plan", properties: {"default:name": ["Independent evaluation of waves 1 and 2"], kind: ["MonitoringAndEvaluation"]}, references: {programme: [prog-home-first]}}
+  - {id: plan-risk, type: "nv:Plan", properties: {"default:name": ["Home First risk management plan"], kind: ["RiskManagement"]}, references: {programme: [prog-home-first]}}
+
+  # ---- the five cases ---------------------------------------------------------------------------------------------------------------
+  - id: case-strategic
+    type: "bcase:StrategicCase"
+    properties: {name: ["Home First strategic case"]}
+    references:
+      needs: ["today:need-stay-home", "today:need-rapid-help", "today:need-tell-once", "today:need-home-from-hospital", "today:need-fair-access"]
+      objectives: [obj-bed-days, obj-delayed, obj-care-plans, obj-spend-shift, obj-eastmoor]
+      outcomes: [out-crises-at-home, out-fewer-admissions, out-shorter-stays, out-living-at-home, out-narrower-gap]
+  - id: case-economic
+    type: "bcase:EconomicCase"
+    properties:
+      name: ["Home First economic case"]
+      appraisal:
+        - "Home First has the highest net present social value of the three options over ten years, and a benefit-cost ratio of 1.6. Cash releasing benefits meet recurrent costs from 2030/31 only if Ward 22 and 20 step-down beds close; without the closures the ratio falls to 1.1. The hospital-led option is cheaper to start but its benefit-cost ratio is 0.9, and it does nothing for the home care market."
+    references:
+      constraints: [con-transition-cap, con-capital-cap, con-recurrent-neutral, con-nurses]
+      options: [opt-do-minimum, opt-hospital-led, opt-home-first]
+      preferredOption: [opt-home-first]
+      benefits: [ben-bed-days, ben-beds-released, ben-ed, ben-independence]
+  - id: case-commercial
+    type: "bcase:CommercialCase"
+    properties: {name: ["Home First commercial case"]}
+    references:
+      strategies: [ss-alliance, ss-home-care-zones, ss-record, ss-monitoring, ss-workforce]
+      risks: [risk-providers, risk-record-unused]
+  - id: case-financial
+    type: "bcase:FinancialCase"
+    properties: {name: ["Home First financial case"]}
+    references:
+      costs: [cost-hf-transition, cost-hf-digital-capital, cost-hf-teams, cost-hf-hospital-at-home, cost-hf-home-care, cost-hf-digital-run]
+      budgets: [bud-transform, bud-pooled-run, bud-digital-maintain]
+  - id: case-management
+    type: "bcase:ManagementCase"
+    properties: {name: ["Home First management case"]}
+    references:
+      owners: ["today:owner-partnership-ceo", owner-programme-board, owner-frailty-lead, owner-safety-officer, "today:owner-partnership-board"]
+      controls: [ctl-wave-gates, ctl-workforce-plan, ctl-close-by-rule, ctl-market-engagement, ctl-safety-case, ctl-adoption]
+      milestones: [ms-eastmoor-live, ms-ward-22, ms-all-live]
+      risks: [risk-workforce, risk-double-running, risk-beds-refill, risk-providers, risk-deterioration, risk-record-unused]
+  - id: bc-home-first
+    type: "bcase:BusinessCase"
+    properties: {name: ["Home First: Outline Business Case"], stage: ["OBC"], document: ["Northvale Health and Care Partnership, Home First, Outline Business Case (invented)"]}
+    references:
+      programme: [prog-home-first]
+      project: [proj-home-first]
+      approvals: [dec-approve-obc]
+      strategicCase: [case-strategic]
+      economicCase: [case-economic]
+      commercialCase: [case-commercial]
+      financialCase: [case-financial]
+      managementCase: [case-management]

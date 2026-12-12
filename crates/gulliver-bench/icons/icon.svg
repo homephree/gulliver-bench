@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="1024" height="1024">
+  <!-- The bench's icon: a window with its bar. Every size the three systems want is made from this
+       file by `tauri icon` (tools/package.sh says how). -->
+  <rect width="128" height="128" fill="#3b6ea5"/>
+  <rect x="10" y="10" width="108" height="108" fill="#eef4fb"/>
+  <rect x="24" y="34" width="80" height="10" fill="#3b6ea5"/>
+</svg>

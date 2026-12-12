@@ -104,6 +104,21 @@ export type Begun = {
 };
 
 /**
+ * How much a picture may hold before it is folded or listed.
+ */
+export type Budget = {
+  /**
+   * The most boxes a picture is drawn with.
+   */
+  things: number;
+  /**
+   * The most links a picture is drawn with. Links are what make a picture hard to read, so
+   * this is the smaller.
+   */
+  links: number;
+};
+
+/**
  * What `views` answers: the views there are of one target, each with what a person can set about
  * it. The page draws its selectors from this, and holds no list of its own.
  */
@@ -120,6 +135,11 @@ export type Catalogue = {
    * The views of a target of this kind. The first is the one a target opens in.
    */
   views: Array<CatalogueView>;
+  /**
+   * How much a picture may hold. One with more is drawn folded, every container shut, or is
+   * listed as tables where that is not enough; its answer says so, as `over`.
+   */
+  budget: Budget;
 };
 
 /**
@@ -840,6 +860,11 @@ export type Hit = {
 export type How = "merged" | "new" | "replaced";
 
 /**
+ * What was done with a picture that was over the budget.
+ */
+export type Kept = "folded" | "listed";
+
+/**
  * One colour of a picture, and what it stands for.
  */
 export type Key = {
@@ -1095,6 +1120,28 @@ export type Only = "before" | "after";
 export type Outcome = "adopted" | "ready" | "tests-unmet" | "not-the-same" | "not-read";
 
 /**
+ * What a view says when its picture was over the budget.
+ */
+export type Over = {
+  /**
+   * How many boxes there are to draw, with nothing shut.
+   */
+  things: number;
+  /**
+   * How many links there are to draw, with nothing shut.
+   */
+  links: number;
+  /**
+   * What was done about it.
+   */
+  kept: Kept;
+  /**
+   * The same as a line for a person, with what they can do.
+   */
+  says: string;
+};
+
+/**
  * One thing a fold would overrule: something the shared variant says, put there by someone
  * else, that the person's changes say otherwise.
  */
@@ -1232,6 +1279,14 @@ export type Picture = {
    * The ids of the containers that can be drawn shut, as `shut` takes them.
    */
   containers: Array<string>;
+  /**
+   * The ids of the containers that are drawn shut: those asked for, or those the view chose.
+   */
+  shut: Array<string>;
+  /**
+   * What was done to the picture, where it was over the budget: see `views`.
+   */
+  over: Over | null;
   /**
    * The ids of the boxes that are only groupings (a package, a class, a band), not things to
    * select.
@@ -1610,6 +1665,11 @@ export type Tables = {
    * The tables, in the order of their names.
    */
   tables: Array<TableOf>;
+  /**
+   * Set where this stands in for a picture that was over the budget and is listed instead: a
+   * table for each package or class, each thing with how many links go in and out.
+   */
+  over: Over | null;
   /**
    * Which version this is of, and what it is set beside. Rows say what became of them.
    */

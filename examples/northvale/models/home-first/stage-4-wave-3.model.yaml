@@ -1,0 +1,28 @@
+# Northvale Home First, stage: Wave 3: the Vale (July 2028 to March 2029). INVENTED.
+# Home care is let in six zones and paid by outcome; home care bought by the hour ends.
+# What arrives with this stage is written here, with every fact that leans on it, so that the model still stands with this file and the
+# later stages switched off: that is the state of Northvale before the stage (docs/ONE-PROJECT.md, Time as layers).
+id: northvale-home-first
+schemas:
+  - default:@phase
+  - bcase:@phase-business-case
+  - nv:@northvale-profile
+imports: [today:@northvale-today]
+
+retract:
+  # home care bought by the hour is replaced by zones paid by outcome (str-home-care-reform)
+  - today:svc-home-care
+
+elements:
+  - {id: svc-home-care-zones, type: Service, properties: {name: ["Home care in six zones, paid by outcome"]}, references: {serves: ["today:pop-frail-older"], realisedBy: ["today:sys-social-care-record"]}}
+  # how sure we are that each will be as drawn here, and why
+  - {id: conf-home-care-zones, type: "nv:Confidence", properties: {"default:name": ["The home care market is fragile and no provider has yet bid on these terms."], level: ["Low"]}, references: {of: [svc-home-care-zones]}}
+
+relationships:
+  - {id: rel-out-zones-delivers, type: "nv:delivers", source: out-zones-let, target: svc-home-care-zones}
+
+# Facts about things declared elsewhere that hold once this stage is done.
+links:
+  - {source: svc-home-care-zones, property: ownedBy, target: "today:owner-dass"}
+  - {source: bud-pooled-run, property: "nv:funds", target: svc-home-care-zones}
+  - {source: cost-hf-home-care, property: "nv:paysFor", target: svc-home-care-zones}

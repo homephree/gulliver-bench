@@ -1,0 +1,43 @@
+# Northvale today, part: Operations. INVENTED. What is run now: the services, the systems behind them, and the staff who run them.
+# Four organisations run them: Northvale General Hospital (acute), Vale Community and Mental Health (community services), Northvale and
+# Eastmoor councils (adult social care), and the nine primary care networks of general practice. Each keeps its own record.
+id: northvale-today
+schemas:
+  - default:@phase
+  - nv:@northvale-profile
+
+elements:
+  # ---- services -------------------------------------------------------------------------------------------------------------------------
+  - {id: svc-ed, type: Service, properties: {name: ["Emergency department, Northvale General"], description: ["About 128,000 attendances a year; one in four of those aged over 75 is admitted."]}, references: {serves: [pop-northvale], realisedBy: [sys-hospital-record]}}
+  - {id: svc-acute-medicine, type: Service, properties: {name: ["Acute medical admission"], description: ["Average stay for an emergency admission over 75: 11.4 days."]}, references: {realisedBy: [sys-hospital-record]}}
+  - {id: svc-escalation-ward, type: Service, properties: {name: ["Winter escalation ward (Ward 22)"], description: ["28 beds opened every winter since 2021 and, since 2024, all year round. Staffed largely by agency nurses."]}}
+  - {id: svc-step-down-beds, type: Service, properties: {name: ["Step-down beds at Carrow Community Hospital"], description: ["36 beds for people leaving acute care who are not yet ready to go home."]}, references: {serves: [pop-frail-older]}}
+  - {id: svc-district-nursing, type: Service, properties: {name: ["District nursing"], description: ["Eight teams organised by town, not by practice."]}, references: {serves: [pop-frail-older], realisedBy: [sys-community-record]}}
+  - {id: svc-home-care, type: Service, properties: {name: ["Commissioned home care"], description: ["About 14,000 hours a week from 140 small providers, bought by the hour. 1,100 hours a week are unfilled at any time."]}, references: {serves: [pop-frail-older], realisedBy: [sys-social-care-record]}}
+  - {id: svc-general-practice, type: Service, properties: {name: ["General practice"], description: ["52 practices in nine primary care networks."]}, references: {serves: [pop-northvale], realisedBy: [sys-gp-record]}}
+  - {id: svc-discharge-hub, type: Service, properties: {name: ["Hospital discharge hub"], description: ["Arranges care for people leaving Northvale General."]}}
+
+  # ---- processes --------------------------------------------------------------------------------------------------------------------------
+  - {id: proc-ed-admission, type: Process, properties: {name: ["A frail person in crisis is taken to the emergency department and admitted"], description: ["The default route at night and at weekends, when no community response is available."]}, references: {implements: [svc-ed], performedBy: [staff-ed]}}
+  - {id: proc-assess-in-bed, type: Process, properties: {name: ["Care needs are assessed while the person waits in a hospital bed"], description: ["The assessment, the funding decision and the start of home care happen one after another, each with its own queue."]}, references: {implements: [svc-discharge-hub], performedBy: [staff-social-workers]}}
+
+  # ---- systems and the software in them ---------------------------------------------------------------------------------------------------
+  - {id: sys-hospital-record, type: System, properties: {name: ["Northvale General patient record system"]}, references: {operatedBy: [staff-geriatricians]}}
+  - {id: sys-community-record, type: System, properties: {name: ["Community services record system"]}, references: {operatedBy: [staff-district-nurses]}}
+  - {id: sys-gp-record, type: System, properties: {name: ["General practice record systems"]}, references: {operatedBy: [staff-gps]}}
+  - {id: sys-social-care-record, type: System, properties: {name: ["Adult social care case management system"]}, references: {operatedBy: [staff-home-care-workers]}}
+  - {id: sw-hospital-epr, type: "nv:Software", properties: {"default:name": ["Northvale General EPR"]}, references: {partOf: [sys-hospital-record]}}
+  - {id: sw-community-record, type: "nv:Software", properties: {"default:name": ["Community services record"]}, references: {partOf: [sys-community-record]}}
+  - {id: sw-gp-record, type: "nv:Software", properties: {"default:name": ["General practice clinical systems"]}, references: {partOf: [sys-gp-record]}}
+  - {id: sw-social-care-record, type: "nv:Software", properties: {"default:name": ["Social care case management"]}, references: {partOf: [sys-social-care-record]}}
+
+  # ---- staff ------------------------------------------------------------------------------------------------------------------------------
+  - {id: staff-ed, type: Staff, properties: {name: ["Emergency department clinicians"]}}
+  - {id: staff-geriatricians, type: Staff, properties: {name: ["Geriatricians and the acute frailty team"]}}
+  - {id: staff-district-nurses, type: Staff, properties: {name: ["District nurses"]}}
+  - {id: staff-home-care-workers, type: Staff, properties: {name: ["Home care workers"], description: ["About 2,300 people; annual turnover 34 per cent."]}}
+  - {id: staff-social-workers, type: Staff, properties: {name: ["Adult social workers"]}}
+  - {id: staff-gps, type: Staff, properties: {name: ["General practitioners and practice teams"]}}
+
+  # ---- an incident that shaped the case ---------------------------------------------------------------------------------------------------
+  - {id: inc-january-2025, type: "nv:Incident", properties: {"default:name": ["January 2025: the emergency department at 140 per cent of capacity for nine days"], "default:description": ["Ambulances held outside for up to six hours; 31 people over 75 waited more than 24 hours for a bed."]}, references: {disrupts: [svc-ed]}}

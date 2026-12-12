@@ -4,8 +4,8 @@
 # program's answers, the page builds (which type-checks it against them), the code is formatted
 # (Prettier for the page, rustfmt for the program), the program builds with no warnings and clippy
 # has nothing to say, the documentation is whole (everything public says what it is, and every link
-# in it leads somewhere), every test passes, and Gulliver's own check and Corner Clinic's tests pass on
-# the demo.
+# in it leads somewhere), every test passes, and Gulliver's own check and each example's tests pass on
+# the two examples, Corner Clinic and Northvale.
 #
 # To format before checking: `cargo fmt`, and `npm run format` in web/. Only the bench's own crates are held to
 # rustfmt here: Gulliver, beside it, is somebody else's to format.
@@ -41,10 +41,11 @@ RUSTDOCFLAGS="-D warnings" cargo doc -j 4 --workspace --no-deps --document-priva
 step "the tests"
 RUSTFLAGS="-D warnings" cargo test -j 4 --workspace --no-fail-fast
 
-step "Corner Clinic, by Gulliver itself"
+step "the examples, by Gulliver itself"
 gulliver=../gulliver/target/release/gulliver
 if [ -x "$gulliver" ]; then
   (cd examples/corner-clinic && "../../$gulliver" check @corner-clinic > /dev/null && "../../$gulliver" test @corner-clinic --tests tests --format text | tail -1)
+  (cd examples/northvale && for id in today home-first hospital-led do-minimum; do "../../$gulliver" check "@northvale-$id" > /dev/null; done && "../../$gulliver" test @northvale-home-first --tests tests --format text | tail -1)
 else
   echo "skipped: $gulliver is not built"
 fi

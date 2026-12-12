@@ -32,7 +32,7 @@ On a schema:
 - **Describe** the selected class.
 
 A thing that comes from a model or schema this one imports is changed there, not here; the bench says so. Taking a
-class or a property away from a schema is not offered yet.
+class or a property away from a schema is not offered.
 
 ## The list of changes
 

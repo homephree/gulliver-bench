@@ -1,0 +1,30 @@
+# Northvale Home First, stage: The shared care record (January 2027 to March 2028). INVENTED.
+# One record that every partner reads and adds to. The neighbourhood service comes to rest on it once it is live.
+# What arrives with this stage is written here, with every fact that leans on it, so that the model still stands with this file and the
+# later stages switched off: that is the state of Northvale before the stage (docs/ONE-PROJECT.md, Time as layers).
+id: northvale-home-first
+schemas:
+  - default:@phase
+  - bcase:@phase-business-case
+  - nv:@northvale-profile
+imports: [today:@northvale-today]
+
+elements:
+  - {id: sys-shared-care-record, type: System, properties: {name: ["Northvale shared care record"]}, references: {operatedBy: [staff-neighbourhood-teams]}}
+  - {id: sw-shared-care-record, type: "nv:Software", properties: {"default:name": ["Regional shared care record product"]}, references: {partOf: [sys-shared-care-record]}}
+  # how sure we are that each will be as drawn here, and why
+  - {id: conf-shared-care-record, type: "nv:Confidence", properties: {"default:name": ["The product is proven elsewhere; four organisations using it day to day is the risk."], level: ["Medium"]}, references: {of: [sys-shared-care-record]}}
+
+relationships:
+  - {id: rel-out-record-delivers, type: "nv:delivers", source: out-record-live, target: sys-shared-care-record}
+
+# Facts about things declared elsewhere that hold once this stage is done.
+links:
+  - {source: proj-home-first, property: delivers, target: sys-shared-care-record}
+  - {source: svc-neighbourhood-care, property: realisedBy, target: sys-shared-care-record}
+  - {source: sys-shared-care-record, property: ownedBy, target: owner-programme-board}
+  - {source: sys-shared-care-record, property: compliesWith, target: std-information-sharing}
+  - {source: case-commercial, property: "bcase:sources", target: sys-shared-care-record}
+  - {source: bud-digital-maintain, property: "nv:funds", target: sys-shared-care-record}
+  - {source: cost-hf-digital-run, property: "nv:paysFor", target: sys-shared-care-record}
+  - {source: cost-hf-digital-capital, property: "nv:paysFor", target: sys-shared-care-record}

@@ -1,0 +1,55 @@
+# Packages the program for macOS, Windows and Linux (DESIGN.md §12, B8), as tools/package.sh does on one machine.
+# It is run by hand: Actions, "Package", "Run workflow", on the branch or tag to package. What each system made is
+# kept with the run for a fortnight, to download and hand on. Nothing is published, and nothing is signed.
+#
+# The program is built against Gulliver, a checkout beside this one, as on a developer's machine. The tests are
+# not run here: they need PHASe beside the repository as well, and are tools/check.sh's to run.
+name: Package
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [macos-latest, windows-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.system }}
+    steps:
+      - name: This repository
+        uses: actions/checkout@v4
+        with:
+          path: gulliver-bench
+      - name: Gulliver, beside it
+        uses: actions/checkout@v4
+        with:
+          repository: homephree/gulliver
+          path: gulliver
+      - name: What Tauri needs on Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev rpm
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Package
+        shell: bash
+        working-directory: gulliver-bench
+        run: tools/package.sh
+      - name: Keep what was made
+        uses: actions/upload-artifact@v4
+        with:
+          name: gulliver-bench-${{ runner.os }}
+          retention-days: 14
+          if-no-files-found: error
+          path: |
+            gulliver-bench/target/release/bundle/dmg/*.dmg
+            gulliver-bench/target/release/bundle/nsis/*.exe
+            gulliver-bench/target/release/bundle/deb/*.deb
+            gulliver-bench/target/release/bundle/rpm/*.rpm

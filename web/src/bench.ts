@@ -122,5 +122,6 @@ export interface Look {
   view: string;
   set: Record<string, string | boolean>;
   focus: string | null;
-  shut: string[];
+  /// The containers the person asked to have shut. Null until they say: the view chooses.
+  shut: string[] | null;
 }

@@ -1,0 +1,25 @@
+# Northvale today, part: Interest. Northvale is INVENTED: the place, the organisations, the people and every figure.
+# `northvale-today` is the health and care system as it is (2026): who lives there, what they need, what is going wrong.
+# `northvale-home-first` (../home-first/) imports it and is the change. Parts of one id are unioned; a part is a file you can open on its own.
+id: northvale-today
+schemas:
+  - default:@phase
+
+elements:
+  # ---- populations ------------------------------------------------------------------------------------------------------------------------
+  - {id: pop-northvale, type: Population, properties: {name: ["The people of Northvale"], description: ["About 620,000 people in three towns (Ashby, Carrow, Eastmoor) and the rural Vale between them."]}}
+  - {id: pop-frail-older, type: Population, properties: {name: ["Older people living with frailty"], description: ["About 14,500 people aged 75 and over with moderate or severe frailty. They are 9 per cent of the 75-plus population and account for two in five emergency bed days."]}, references: {needs: [need-stay-home, need-rapid-help, need-tell-once, need-home-from-hospital, pref-home-care]}}
+  - {id: pop-carers, type: Population, properties: {name: ["Unpaid carers"], description: ["About 61,000 people who look after a relative or neighbour without pay; a quarter of them are over 65 themselves."]}, references: {needs: [need-carer-support]}}
+  - {id: pop-eastmoor, type: Population, properties: {name: ["People of Eastmoor"], description: ["The most deprived of the three towns. Healthy life expectancy is nine years shorter than in the Vale, and emergency admission rates for over-75s are 38 per cent higher."]}, references: {needs: [need-fair-access]}}
+  - {id: pop-care-workforce, type: Population, properties: {name: ["The health and care workforce"], description: ["About 31,000 people across the hospital, community services, general practice, social care and the voluntary sector."]}, references: {needs: [need-sustainable-work]}}
+
+  # ---- needs and preferences --------------------------------------------------------------------------------------------------------------
+  - {id: need-stay-home, type: Need, properties: {name: ["To stay well and independent at home for as long as possible"]}}
+  - {id: need-rapid-help, type: Need, properties: {name: ["Help at home within hours when a crisis starts, not a trip to the emergency department"]}}
+  - {id: need-tell-once, type: Need, properties: {name: ["To tell their story once, to people who can already see their care plan"]}}
+  - {id: need-home-from-hospital, type: Need, properties: {name: ["To leave hospital as soon as they are medically ready"]}}
+  - {id: need-carer-support, type: Need, properties: {name: ["Support and a break for the people who care for them"]}}
+  - {id: need-fair-access, type: Need, properties: {name: ["The same access to care in Eastmoor as in the Vale"]}}
+  - {id: need-sustainable-work, type: Need, properties: {name: ["Workloads and roles that people can sustain and want to stay in"]}}
+  - {id: pref-home-care, type: Need, properties: {name: ["Most older people would rather be cared for at home than in a hospital bed"], description: ["Four in five said so in the Northvale listening exercise of 2025."]}}
+  - {id: auth-personal-budget, type: Policy, properties: {name: ["A person eligible for care can take it as a personal budget and choose who provides it"]}}

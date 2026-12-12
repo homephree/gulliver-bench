@@ -1,0 +1,139 @@
+# What Northvale needs that PHASe's core, mixins and business case profile do not have. Kept here, in the example, on purpose:
+# this example depends on as little of PHASe as it can, so that PHASe can keep changing without breaking it. PHASe 0.7.0 moved a
+# number of classes out of its core (stages, requirements, components, incidents, contingency) and dropped some from its business
+# case profile (the theory of change, plans). Northvale's narrative cites elements of those kinds, so they are declared here.
+# If a class here proves generally useful, it goes to PHASe through PHASe's own process, not by this file growing.
+id: northvale-profile
+namespace: "https://humphries.tech/bench/schema/northvale-profile#"
+package: Northvale   # for the classes below that extend Element directly; the others inherit their core class's concern
+imports: [phase:@phase]
+
+classes:
+  # ---- sourcing and money -----------------------------------------------------------------------------------------------------------
+  - name: SourcingStrategy
+    extends: "phase:Strategy"
+    description: "How one thing the programme needs is to be got: what it is, and whether it is bought, built or both."
+    properties:
+      - {name: category, range: SourcingCategory, required: true, description: "What is being sourced."}
+      - {name: approach, range: SourcingApproach, required: true, description: "Buy, build or a mix of both."}
+      - {name: option, range: "phase:Option", description: "The option it belongs to."}
+  - name: Budget
+    extends: "phase:Condition"
+    description: "A limit on what may be spent, and what it pays for."
+    properties:
+      - {name: purpose, range: BudgetPurpose, required: true, description: "Changing the system, running services, or maintaining systems."}
+      - {name: funds, range: "phase:Element", multivalued: true, description: "What it pays for: projects, services or systems."}
+
+  # PHASe's core holds money as text. These give it a number, so that a picture or a question can add it up.
+  - name: Cost
+    extends: "phase:Cost"
+    description: "A cost with its figure."
+    properties:
+      - {name: amount, range: decimal, required: true, description: "Millions of pounds, 2026/27 prices."}
+      - {name: basis, range: MoneyBasis, required: true}
+      - {name: paysFor, range: "phase:Element", multivalued: true, description: "What the money is spent on: a service or a system. (PHASe hangs a cost on the option that incurs it; a map coloured by money needs it on the thing.)"}
+  - name: Benefit
+    extends: "phase:Benefit"
+    description: "A benefit with its figure, and whether it releases cash."
+    properties:
+      - {name: amount, range: decimal, required: true, description: "Millions of pounds a year, 2026/27 prices."}
+      - {name: basis, range: MoneyBasis, required: true}
+      - {name: cash, range: CashTreatment, required: true, description: "Whether the money can be taken out of a budget."}
+  - name: Cap
+    extends: "phase:Condition"
+    description: "A limit on spending, with its figure."
+    properties:
+      - {name: amount, range: decimal, required: true, description: "Millions of pounds, 2026/27 prices."}
+      - {name: basis, range: MoneyBasis, required: true}
+  - name: Contingency
+    extends: "phase:Cost"
+    description: "Provision held against what may go wrong: money, or something kept in reserve."
+    properties:
+      - {name: covers, range: "phase:Cost", multivalued: true, description: "The costs it is held against."}
+
+  # ---- delivery ---------------------------------------------------------------------------------------------------------------------
+  - name: Stage
+    extends: "phase:Element"
+    description: "A part of a project that is carried out together: here, a wave."
+    properties:
+      - {name: project, range: "phase:Project", description: "The project it is a stage of."}
+      - {name: produces, range: "phase:Output", multivalued: true, description: "What the stage produces."}
+      - {name: starts, range: string, description: "When the stage starts, written 2027-04. (PHASe keeps no dates on stages; a roadmap needs them.)"}
+      - {name: ends, range: string, description: "When the stage ends, written 2027-10."}
+  - name: Method
+    extends: "phase:Element"
+    description: "A way of working that a project follows."
+    properties:
+      - {name: usedBy, range: "phase:Project", multivalued: true, description: "A project that follows it."}
+  - name: Requirement
+    extends: "phase:Element"
+    description: "Something an output must do."
+    properties:
+      - {name: project, range: "phase:Project", description: "The project that specifies it."}
+      - {name: arisesFrom, range: "phase:Need", multivalued: true, description: "The need it comes from."}
+      - {name: metBy, range: "phase:Output", multivalued: true, description: "An output that meets it."}
+
+  # ---- operations -------------------------------------------------------------------------------------------------------------------
+  - name: Software
+    extends: "phase:System"
+    description: "A piece of software within a system."
+    properties:
+      - {name: partOf, range: "phase:System", description: "The system it is part of."}
+  - name: Incident
+    extends: "phase:Element"
+    description: "Something that went wrong in operation."
+    properties:
+      - {name: disrupts, range: "phase:Service", multivalued: true, description: "A service it disrupted."}
+
+  - name: Confidence
+    extends: "phase:Element"
+    description: "How sure we are that something will be as the target draws it. Its name says why."
+    properties:
+      - {name: of, range: "phase:Element", multivalued: true, description: "What it is a judgement of."}
+      - {name: level, range: ConfidenceLevel, required: true}
+
+  # ---- evidence ---------------------------------------------------------------------------------------------------------------------
+  - name: Result
+    extends: "phase:Element"
+    description: "What an analysis found."
+    properties:
+      - {name: basedOn, range: "phase:Evidence", multivalued: true, description: "The evidence that was analysed."}
+      - {name: concludes, range: "phase:Claim", multivalued: true, description: "The claim the analysis speaks to."}
+
+  # ---- the business case's supporting material --------------------------------------------------------------------------------------
+  - name: TheoryOfChange
+    extends: "phase:Element"
+    description: "How a programme's inputs are expected to become its outcomes, and what that assumes."
+    properties:
+      - {name: programme, range: "phase:Programme", description: "The programme it explains."}
+      - {name: assumptions, range: string, multivalued: true, description: "What must hold for the change to follow."}
+      - {name: inputs, range: Input, multivalued: true, description: "What goes in."}
+      - {name: outputs, range: "phase:Output", multivalued: true, description: "What the inputs are turned into."}
+  - name: Input
+    extends: "phase:Element"
+    description: "Something a programme needs to start from."
+  - name: Plan
+    extends: "phase:Element"
+    description: "A management plan of a programme."
+    properties:
+      - {name: programme, range: "phase:Programme", description: "The programme it is a plan for."}
+      - {name: kind, range: PlanKind, required: true}
+
+relationships:
+  - name: meets
+    source: ["phase:Option"]
+    target: ["phase:Need"]
+    description: "A need an option would meet. PHASe's core lets a programme, a service or an objective address a need, but not an option; comparing options by the needs they meet needs this."
+  - name: delivers
+    source: ["phase:Output"]
+    target: ["phase:Service", "phase:System"]
+    description: "What an output puts into operation: the thread from Delivery to Operations. (PHASe's core has this for a project and a system only.)"
+
+enums:
+  - {name: SourcingCategory, values: [Software, Infrastructure, Service, People]}
+  - {name: SourcingApproach, values: [Buy, Build, Hybrid]}
+  - {name: BudgetPurpose, values: [Transform, Run, Maintain]}
+  - {name: MoneyBasis, values: [Once, PerYear]}
+  - {name: CashTreatment, values: [Cash, PartCash, NotCash]}
+  - {name: ConfidenceLevel, values: [High, Medium, Low]}
+  - {name: PlanKind, values: [ChangeManagement, BenefitsRealisation, MonitoringAndEvaluation, RiskManagement]}

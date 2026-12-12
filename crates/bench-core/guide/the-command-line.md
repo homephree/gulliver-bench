@@ -14,11 +14,15 @@ gulliver-bench path/to/bench.yaml       the window, on that project
 gulliver-bench call NAME [ARGUMENTS]    one command, answered as JSON
 gulliver-bench render TARGET [VIEW]      a view as SVG, or as Markdown when it is words, on standard output or into the file `--out` names
 gulliver-bench mcp bench.yaml           the commands as tools for an agent
-gulliver-bench serve bench.yaml         the window's page in a browser on this computer, for development
+gulliver-bench serve bench.yaml         the window's page in a browser on this computer
 gulliver-bench help                     this, and the list of commands
 ```
 
-`--project FILE` names the project for `call`. `--as NAME` says who is asking. `--port N` moves `serve`.
+`--project FILE` names the project for `call`. `--as NAME` says who is asking. `--port N` moves `serve`; `--port 0`
+has it take any port that is free, and it says which.
+
+`gulliver-bench` here is the program itself. Where it is once installed, and how to have it answer to that name in
+a terminal, is in *Installing the program*.
 
 ## The commands
 
@@ -30,8 +34,8 @@ gulliver-bench help                     this, and the list of commands
 | `new-project` | makes a `folder` into a project and opens it; takes `title`, `about` and `library`. *Opening a project* says how |
 | `library` | every schema and model with its files, the tests, and any file that could not be read; may take `variant`, as `contents`, `views`, `view`, `thing`, `find` and `offers` may |
 | `contents` | one schema's classes or one model's elements, by package; takes `target` |
-| `views` | the views there are of a `target`, and what can be set about each |
-| `view` | one view of a `target`: words, tables, a picture as SVG, or the matrix as a grid. *Views* says what it takes |
+| `views` | the views there are of a `target`, what can be set about each, and how much a picture may hold |
+| `view` | one view of a `target`: words, tables, a picture as SVG, or the matrix as a grid. A picture too large to read is folded, or listed as tables. *Views* says what it takes |
 | `thing` | one class or element: its properties, which file says each, its links out and in; takes `target` and `id` |
 | `find` | things anywhere on the library whose name or id holds `text` |
 | `reveal` | shows a `file` of the project in the computer's file manager |
@@ -92,8 +96,8 @@ gulliver-bench render model:@corner-clinic text > corner-clinic.md
 ## In a browser
 
 `gulliver-bench serve bench.yaml` puts the window's page at `http://127.0.0.1:8796`, for any browser on this computer.
-It is for development. It listens to this computer only, and answers only a request that names it as `localhost` or
-`127.0.0.1`.
+It is the same page as the window's, and is in the program. It listens to this computer only, and answers only a
+request that names it as `localhost` or `127.0.0.1`: it is not a server for a team.
 
 The commands are there as well, for anything that speaks HTTP. A command is a `POST` to `/call/` and its name, with
 its arguments as a JSON body:

@@ -30,6 +30,9 @@ or in a project's `.mcp.json`:
 }
 ```
 
+`gulliver-bench` is the program itself: where it is once installed is in *Installing the program*. Give its
+whole path as the command if a terminal does not know it by name.
+
 `--as` says whose changes the agent writes. Give it your own name to have it work in your variants; give it a
 name of its own (`--as claude`) to keep its work apart until it shares it.
 

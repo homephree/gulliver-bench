@@ -301,7 +301,7 @@ function Workspace({ project, onStart }: { project: ProjectSummary; onStart: () 
           catalogue.views.some((v) => v.name === name && (!v.focus || select));
         const view = [liked.last, liked[catalogue.kind]].find(fits) ?? catalogue.views[0].name;
         setLook((now) =>
-          now?.target === target ? now : { target, view, set: {}, focus: select, shut: [] },
+          now?.target === target ? now : { target, view, set: {}, focus: select, shut: null },
         );
         setChosen(select);
         setReading(null);
@@ -381,7 +381,7 @@ function Workspace({ project, onStart }: { project: ProjectSummary; onStart: () 
       ...(against ? { against } : {}),
       ...look.set,
       ...(view?.focus && look.focus ? { focus: look.focus } : {}),
-      ...(look.shut.length ? { shut: look.shut } : {}),
+      ...(look.shut ? { shut: look.shut } : {}),
     };
     // A text arrives in reading order, section by section, and is drawn as it does. Anything
     // else arrives whole.
@@ -481,16 +481,25 @@ function Workspace({ project, onStart }: { project: ProjectSummary; onStart: () 
     setLook(null);
     setChosen(null);
   };
+  // What is shut starts from what the picture on screen says is: the view may have chosen it.
+  const shutNow = drawn?.shown?.kind === "picture" ? drawn.shown.shut : [];
   const toggle = (id: string) =>
     look &&
     setLook({
       ...look,
-      shut: look.shut.includes(id) ? look.shut.filter((shut) => shut !== id) : [...look.shut, id],
+      shut: shutNow.includes(id) ? shutNow.filter((shut) => shut !== id) : [...shutNow, id],
     });
+  const openAll = () => look && setLook({ ...look, shut: [] });
   const around = () =>
     look &&
     selected.thing &&
-    setLook({ ...look, view: selected.thing.around, set: {}, shut: [], focus: selected.thing.id });
+    setLook({
+      ...look,
+      view: selected.thing.around,
+      set: {},
+      shut: null,
+      focus: selected.thing.id,
+    });
   // A view that starts from one thing starts from what is selected, when nothing was said. The
   // view a person chooses is kept, to be where the next schema or model opens.
   const looked = (next: Look) => {
@@ -732,6 +741,7 @@ function Workspace({ project, onStart }: { project: ProjectSummary; onStart: () 
             fresh={drawn?.of ?? ""}
             onChoose={setChosen}
             onToggle={toggle}
+            onAll={openAll}
           />
           <Properties
             selected={selected.thing}

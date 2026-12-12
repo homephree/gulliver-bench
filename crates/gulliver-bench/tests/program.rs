@@ -30,27 +30,30 @@ fn call(arguments: &[&str]) -> (bool, String, String) {
 struct Serving {
     program: Child,
     port: u16,
+    /// What the program says, kept open so that it can go on saying it.
+    _said: BufReader<std::process::ChildStderr>,
 }
 
 impl Serving {
-    /// Starts `gulliver-bench serve` on a port nothing else has, and waits until it is listening.
+    /// Starts `gulliver-bench serve` on whatever port the system gives it, and reads which from
+    /// the line the program says once it is listening.
     fn start() -> Serving {
-        let free = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
-        let port = free.local_addr().unwrap().port();
-        drop(free);
-        let program = Command::new(PROGRAM)
-            .args(["serve", &demo(), "--as", "ann", "--port", &port.to_string()])
-            .stderr(Stdio::null())
+        let mut program = Command::new(PROGRAM)
+            .args(["serve", &demo(), "--as", "ann", "--port", "0"])
+            .stderr(Stdio::piped())
             .spawn()
             .unwrap();
-        let serving = Serving { program, port };
-        for _ in 0..100 {
-            if std::net::TcpStream::connect(("127.0.0.1", port)).is_ok() {
-                return serving;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(50));
+        let mut said = BufReader::new(program.stderr.take().unwrap());
+        let mut listening = String::new();
+        said.read_line(&mut listening).unwrap();
+        let after = listening.split("http://127.0.0.1:").nth(1);
+        let port = after.and_then(|rest| rest.split_whitespace().next());
+        let port = port.and_then(|port| port.parse().ok());
+        Serving {
+            program,
+            port: port.unwrap_or_else(|| panic!("the program did not say its port: {listening}")),
+            _said: said,
         }
-        panic!("the program did not begin to listen on port {port}");
     }
 
     /// Returns the address of a path on the server.
@@ -176,7 +179,8 @@ fn an_agent_is_offered_the_table_as_tools_whose_schemas_say_what_each_takes() {
     let properties = &takes["properties"];
     assert_eq!(properties["target"]["type"], "string");
     assert!(properties["names"]["type"].to_string().contains("boolean"));
-    assert_eq!(properties["shut"]["type"], "array");
+    // What may be left unsaid says so: not said, the view chooses what is shut.
+    assert_eq!(properties["shut"]["type"], json!(["array", "null"]));
     let layouts = properties["layout"].to_string();
     assert!(
         layouts.contains("\"mrtree\"") && layouts.contains("\"rectpacking\""),
@@ -502,6 +506,58 @@ fn render_writes_the_picture_that_view_answers_with() {
     );
     let (ok, _, problem) = run(&[]);
     assert!(!ok && problem.contains("<TARGET>"), "{problem}");
+}
+
+/// Northvale, the large example, which these tests only read.
+fn northvale() -> String {
+    format!("{}/../../examples/northvale", env!("CARGO_MANIFEST_DIR"))
+}
+
+#[test]
+fn a_large_model_is_rendered_folded_and_all_of_it_when_asked() {
+    let run = |arguments: &[&str]| {
+        let out = Command::new(PROGRAM)
+            .args(["render", "model:@northvale-home-first", "flow"])
+            .args(arguments)
+            .args(["--project", &northvale(), "--as", "ann"])
+            .output()
+            .unwrap();
+        (
+            out.status.success(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+    let boxes = |svg: &str| svg.matches("data-element=").count();
+    // With nothing said, every package is one box.
+    let (ok, folded, _) = run(&[]);
+    assert!(ok && folded.contains("data-element=\"package::Operations\""));
+    // Asked for all of it, it is all drawn.
+    let (ok, whole, _) = run(&[r#"{"shut": []}"#]);
+    assert!(ok && boxes(&whole) > 10 * boxes(&folded));
+    // With nothing to fold it is listed, which `render` does not write, and says how to draw.
+    let (ok, _, problem) = run(&[r#"{"group": ""}"#]);
+    assert!(
+        !ok && problem.contains("Listed, not drawn") && problem.contains(r#"{"shut": []}"#),
+        "{problem}"
+    );
+}
+
+#[test]
+fn the_page_a_browser_is_given_is_the_one_in_the_program() {
+    let serving = Serving::start();
+    let get = |path: &str| ureq::get(&serving.url(path)).call();
+    let mut page = get("/").unwrap();
+    let page = page.body_mut().read_to_string().unwrap();
+    // The page names its script, and the program has that too, and says what it is.
+    let script = page.split('"').find(|part| part.ends_with(".js"));
+    let script = script.expect("the page names its script");
+    let answered = get(script.trim_start_matches('.')).unwrap();
+    let kind = answered.headers().get("content-type").unwrap();
+    assert_eq!(kind.to_str().unwrap(), "text/javascript");
+    // What is no file of the page is not found.
+    let missing = get("/no-such-file.js").unwrap_err();
+    assert!(matches!(missing, ureq::Error::StatusCode(404)), "{missing}");
 }
 
 #[test]

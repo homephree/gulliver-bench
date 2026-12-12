@@ -18,6 +18,7 @@ A project is a folder. This is what is in it.
 | `variants/` | Shared variants, one folder each. | the bench, when a variant is shared or compacted |
 | `changes/<your name>/` | Your own changes, one folder for each variant you are working on. | the bench, when you change something or compact |
 | `guide/` | The project's own topics for this guide, one Markdown file each. Optional. | you |
+| `skills/` | The project's own skills for an agent, one Markdown file each. Optional; see *Working with an agent*. | you |
 
 The project's first page shows the same list for the project that is open, and says which are there.
 

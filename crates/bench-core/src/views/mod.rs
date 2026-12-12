@@ -28,12 +28,13 @@
 //! How a picture is made, in [`view`]:
 //!
 //! ```text
-//! the call ──▶ Settings ──▶ the view's function ──▶ grouped ──▶ coloured ──▶ shut ──▶ placed and drawn
-//!              controls.rs   one module a view       reshape.rs   colour.rs    reshape.rs   bench-view
+//! the call ──▶ Settings ──▶ the view's function ──▶ grouped ──▶ coloured ──▶ held ──▶ placed and drawn
+//!              controls.rs   one module a view       reshape.rs   colour.rs    budget.rs    bench-view
 //! ```
 
 mod around;
 mod beside;
+mod budget;
 mod catalogue;
 mod class_map;
 mod colour;
@@ -56,6 +57,7 @@ mod versions;
 mod whole;
 
 pub use beside::Beside;
+pub use budget::{BUDGET, Budget, Kept, Over};
 pub use catalogue::{Catalogue, CatalogueView, Form, catalogue};
 pub use controls::{CatalogueControl, Choice, Control, Start};
 pub use matrix::{Cell, Grid};
@@ -73,6 +75,7 @@ use crate::library::{Kind, Target};
 use crate::project::Project;
 use crate::variant::Variant;
 use bench_view::{Change, Direction, Graph, Layout, Options, Shape, Tone};
+use budget::{Asked, Held, Listing};
 use controls::{Colour, Group, Reach, Setting, Settings};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -232,9 +235,10 @@ pub struct Ask {
     /// class.
     pub colour: Option<Colour>,
     /// The ids of the containers to draw shut, as one box each. The answer's `containers` lists
-    /// what can be.
-    #[serde(default)]
-    pub shut: Vec<String>,
+    /// what can be. Not said, the view chooses: none, unless the picture is over the budget that
+    /// `views` reports, when it is every one. `[]` draws everything open, whatever its size. Ids
+    /// that name no container of this picture say nothing of it.
+    pub shut: Option<Vec<String>>,
     /// Whether each box lists its properties.
     pub properties: Option<bool>,
     /// Whether the links are drawn.
@@ -265,7 +269,7 @@ impl Ask {
             group: None,
             nest: None,
             colour: None,
-            shut: Vec::new(),
+            shut: None,
             properties: None,
             links: None,
             extends: None,
@@ -433,6 +437,10 @@ pub struct Picture {
     pub choices: BTreeMap<Control, Vec<Choice>>,
     /// The ids of the containers that can be drawn shut, as `shut` takes them.
     pub containers: Vec<String>,
+    /// The ids of the containers that are drawn shut: those asked for, or those the view chose.
+    pub shut: Vec<String>,
+    /// What was done to the picture, where it was over the budget: see `views`.
+    pub over: Option<Over>,
     /// The ids of the boxes that are only groupings (a package, a class, a band), not things to
     /// select.
     pub groups: Vec<String>,
@@ -517,7 +525,7 @@ pub fn view(
         Show::Picture(_) => {
             let mut scene = Scene::of(project, kernel, ask)?;
             scene.before = beside.map(|beside| beside.picture(comparison));
-            Shown::Picture(picture(scene)?)
+            picture(scene)?
         }
         Show::Text(words) => {
             let whole = in_full(kernel, target)?;
@@ -635,8 +643,9 @@ fn marks_key() -> Vec<Key> {
     ]
 }
 
-/// Makes a picture: resolves the view, then groups, colours, shuts, places and draws it.
-fn picture(mut scene: Scene) -> Result<Picture, Error> {
+/// Makes a picture: resolves the view, then groups and colours it, holds it to the budget, and
+/// places and draws it. A picture that is too much to draw even folded is answered as tables.
+fn picture(mut scene: Scene) -> Result<Shown, Error> {
     let Show::Picture(resolve) = scene.view.show else {
         return Err(Error::Internal(
             "a view that is not a picture was drawn".into(),
@@ -692,14 +701,32 @@ fn picture(mut scene: Scene) -> Result<Picture, Error> {
             groups.push(node.id.clone());
         }
     });
-    let shown = reshape::collapsed(graph, &scene.ask.shut);
+    let title = format!("{} of {}", scene.view.title, target.id);
+    let asked = Asked {
+        shut: scene.ask.shut.as_deref(),
+        options: &scene.options,
+        containers: &containers,
+    };
+    let (shown, shut, over) = match budget::held(graph, &asked) {
+        Held::Drawn { graph, shut, over } => (graph, shut, over),
+        Held::Listed { graph, over } => {
+            let listing = Listing {
+                target: target.to_string(),
+                view: scene.view.name,
+                title,
+                row: target.kind.thing(),
+                under: if by_package { &scene.package } else { &classes },
+            };
+            return Ok(Shown::Tables(listing.of(&graph, over)));
+        }
+    };
     let placed = bench_view::placed(&shown, &scene.options)
         .map_err(|problem| Error::Internal(problem.to_string()))?;
     let (things, links) = counted(&placed.shapes);
-    Ok(Picture {
+    Ok(Shown::Picture(Picture {
         target: target.to_string(),
         view: scene.view.name,
-        title: format!("{} of {}", scene.view.title, target.id),
+        title,
         svg: bench_view::draw::svg(&placed),
         width: placed.width,
         height: placed.height,
@@ -708,9 +735,11 @@ fn picture(mut scene: Scene) -> Result<Picture, Error> {
         key,
         choices: scene.choices,
         containers,
+        shut,
+        over,
         groups,
         versions: Versions::default(),
-    })
+    }))
 }
 
 /// Counts the things and the links among a picture's shapes. A container that is only a grouping

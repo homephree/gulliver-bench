@@ -1,0 +1,32 @@
+# Northvale Home First, stage: Wave 1: Eastmoor's four neighbourhoods (April to October 2027). INVENTED.
+# The neighbourhood teams, the people in them, and the intelligence that tells them who is frail.
+# What arrives with this stage is written here, with every fact that leans on it, so that the model still stands with this file and the
+# later stages switched off: that is the state of Northvale before the stage (docs/ONE-PROJECT.md, Time as layers).
+id: northvale-home-first
+schemas:
+  - default:@phase
+  - bcase:@phase-business-case
+  - nv:@northvale-profile
+imports: [today:@northvale-today]
+
+elements:
+  - {id: svc-neighbourhood-care, type: Service, properties: {name: ["Integrated neighbourhood care"], description: ["Twelve teams, each responsible for a list of about 50,000 people and for knowing which of them are frail."]}, references: {serves: ["today:pop-frail-older", "today:pop-carers"], addresses: ["today:need-stay-home", "today:need-carer-support"], realisedBy: [sys-population-health]}}
+  - {id: proc-find-and-plan, type: Process, properties: {name: ["Find people living with frailty and plan their care with them before a crisis"]}, references: {implements: [svc-neighbourhood-care], performedBy: [staff-care-coordinators]}}
+  - {id: proc-huddle, type: Process, properties: {name: ["Daily neighbourhood huddle on the people at highest risk"]}, references: {implements: [svc-neighbourhood-care], performedBy: [staff-neighbourhood-teams]}}
+  - {id: staff-neighbourhood-teams, type: Staff, properties: {name: ["Integrated neighbourhood team members"]}}
+  - {id: staff-care-coordinators, type: Staff, properties: {name: ["Care coordinators"], description: ["A new role employed jointly by the council and community services: one named person for each frail person and their carer."]}}
+  - {id: sys-population-health, type: System, properties: {name: ["Population health intelligence"]}}
+  - {id: sw-population-health, type: "nv:Software", properties: {"default:name": ["Population health analytics"]}, references: {partOf: [sys-population-health]}}
+  # how sure we are that each will be as drawn here, and why
+  - {id: conf-neighbourhood-care, type: "nv:Confidence", properties: {"default:name": ["The Eastmoor pilot ran for a year with the teams in place."], level: ["High"]}, references: {of: [svc-neighbourhood-care]}}
+  - {id: conf-population-health, type: "nv:Confidence", properties: {"default:name": ["The analytics are bought; the data sharing behind them is new."], level: ["Medium"]}, references: {of: [sys-population-health]}}
+
+relationships:
+  - {id: rel-out-teams-delivers, type: "nv:delivers", source: out-teams-live, target: svc-neighbourhood-care}
+
+# Facts about things declared elsewhere that hold once this stage is done.
+links:
+  - {source: proj-home-first, property: delivers, target: sys-population-health}
+  - {source: svc-neighbourhood-care, property: ownedBy, target: "today:owner-community-ceo"}
+  - {source: cost-hf-teams, property: "nv:paysFor", target: svc-neighbourhood-care}
+  - {source: bud-pooled-run, property: "nv:funds", target: svc-neighbourhood-care}

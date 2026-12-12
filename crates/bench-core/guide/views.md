@@ -55,8 +55,26 @@ elements sit in the package of their class, as in the list on the left. Things w
 under *No package*.
 
 Double-click a container to draw it **shut**, as one box that says how many things it holds; its links become the
-box's. Double-click again to open it. **Shut all** and **Open all** do every container at once. In a large model,
-shut everything and open the one package you are reading.
+box's. Double-click again to open it. **Shut all** and **Open all** do every container at once.
+
+## A large model
+
+A picture is drawn to be read, and one with hundreds of links is not. So the bench counts what a picture would
+hold, and where that is more than a picture is read with (150 links, or 400 things) it does not draw it as it
+stands:
+
+- **It is drawn folded**: every package, or whatever the things are grouped by, shut as one box, with one link
+  between two boxes standing for all the links between what they hold. Double-click the package you are reading
+  to open it, and leave the rest shut.
+- **Where there is nothing to fold, or folding is not enough, it is listed**: the things in tables, by package
+  or class, each with how many links go into it and out of it. Select one and press **Look around it**.
+
+A line at the top of the picture says which was done, with how much there was to draw. **Draw all of it** beside
+it draws everything, however much: it is your choice, and the bench does as you say. A picture you have opened or
+shut anything in is drawn as you left it.
+
+The views to read a large model by are the **text**, the **overview**, and **Neighbourhood** and **Trace** from one
+thing.
 
 ## What else can be set
 
@@ -81,8 +99,10 @@ where you put it.
 
 ## From the command line
 
-`views` lists the views of a target with everything that can be set, and the form each takes: a picture, a grid,
-words or tables. `view` answers one; a picture comes as SVG. `gulliver-bench render` writes the SVG out, and with no
+`views` lists the views of a target with everything that can be set, the form each takes (a picture, a grid,
+words or tables), and how much a picture may hold, as `budget`. `view` answers one; a picture comes as SVG, says
+which containers are `shut`, and says in `over` if it was folded for its size. `shut` says which containers to
+shut, and `"shut": []` draws everything open, however much there is. `gulliver-bench render` writes the SVG out, and with no
 view named draws the first that is a picture:
 
 ```

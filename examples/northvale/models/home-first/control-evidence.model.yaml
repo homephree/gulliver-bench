@@ -1,0 +1,61 @@
+# Northvale Home First, part: Control, and Evidence and Research. INVENTED. Who answers for the programme and decides on it, the risks and the
+# controls that mitigate them, the standards it is held to, and the claims the case rests on, with the evidence for and against each.
+# The contested claims are kept deliberately: an executive should be able to see where the case is strong and where it is a bet.
+id: northvale-home-first
+schemas:
+  - default:@phase
+  - bcase:@phase-business-case
+  - nv:@northvale-profile
+imports: [today:@northvale-today]
+
+elements:
+  # ---- owners and decisions ---------------------------------------------------------------------------------------------------------
+  - {id: owner-programme-board, type: Owner, properties: {name: ["Home First programme board"]}}
+  - {id: owner-frailty-lead, type: Owner, properties: {name: ["Clinical lead for frailty"]}}
+  - {id: owner-safety-officer, type: Owner, properties: {name: ["Clinical safety officer"]}}
+  - {id: dec-approve-obc, type: Decision, properties: {name: ["Approve the Home First outline business case and proceed to procurement"]}, references: {ownedBy: ["today:owner-partnership-board"], decidesOn: [bc-home-first]}}
+  - {id: dec-pool-fund, type: Decision, properties: {name: ["Pool the money for Home First services in one fund under a joint agreement"]}, references: {ownedBy: ["today:owner-partnership-board"], decidesOn: [bud-pooled-run]}}
+  - {id: dec-close-ward-22, type: Decision, properties: {name: ["Close Ward 22 when bed days stay below 190,000 a year for two quarters"]}, references: {ownedBy: ["today:owner-hospital-board"], decidesOn: [cons-ward-22-closes], informedBy: ["today:meas-bed-days"]}}
+
+  # ---- risks and controls -----------------------------------------------------------------------------------------------------------
+  - {id: risk-workforce, type: Risk, properties: {name: ["Not enough nurses and care workers to staff the teams"]}, references: {threatens: [proj-home-first], mitigatedBy: [ctl-workforce-plan, ctl-wave-gates], ownedBy: ["today:owner-dass"]}}
+  - {id: risk-double-running, type: Risk, properties: {name: ["Double running lasts longer than two years"]}, references: {threatens: [proj-home-first], mitigatedBy: [ctl-wave-gates]}}
+  - {id: risk-beds-refill, type: Risk, properties: {name: ["Avoided bed days do not become savings because the beds refill"]}, references: {threatens: [proj-home-first, out-fewer-admissions], mitigatedBy: [ctl-close-by-rule]}}
+  - {id: risk-providers, type: Risk, properties: {name: ["Home care providers do not bid for outcome-based zones"]}, references: {threatens: [proj-home-first], mitigatedBy: [ctl-market-engagement]}}
+  - {id: risk-deterioration, type: Risk, properties: {name: ["A patient deteriorating on a virtual ward is missed"]}, references: {threatens: [proj-home-first], mitigatedBy: [ctl-safety-case], ownedBy: [owner-safety-officer]}}
+  - {id: risk-record-unused, type: Risk, properties: {name: ["Staff do not use the shared care record"]}, references: {threatens: [proj-home-first], mitigatedBy: [ctl-adoption]}}
+  - {id: ctl-wave-gates, type: Control, properties: {name: ["No wave starts until the previous wave's measures have held for a quarter"]}}
+  - {id: ctl-workforce-plan, type: Control, properties: {name: ["Joint workforce plan: rotational posts and a Northvale care academy"]}}
+  - {id: ctl-close-by-rule, type: Control, properties: {name: ["Beds close by rule, when the measures hold, not by date"]}}
+  - {id: ctl-market-engagement, type: Control, properties: {name: ["Market engagement and a two-year transition price for providers"]}}
+  - {id: ctl-safety-case, type: Control, properties: {name: ["A clinical safety case and hazard log for every virtual ward pathway"]}}
+  - {id: ctl-adoption, type: Control, properties: {name: ["Clinical champions, and record use reported weekly by team"]}}
+
+  # ---- standards --------------------------------------------------------------------------------------------------------------------
+  - {id: std-clinical-safety, type: Standard, properties: {name: ["Clinical risk management for the deployment of health IT"]}, references: {ownedBy: [owner-safety-officer]}}
+  - {id: std-information-sharing, type: Standard, properties: {name: ["Northvale partnership information sharing agreement"]}}
+  - {id: qual-pilot-safety, type: Measure, properties: {name: ["Eastmoor pilot safety review: no serious incident attributable to remote monitoring"]}}
+
+  # ---- claims and evidence ----------------------------------------------------------------------------------------------------------
+  - {id: claim-vw-avoids, type: Claim, properties: {name: ["Virtual wards for frailty avoid admissions rather than delay them"]}}
+  - {id: claim-teams-reduce-ed, type: Claim, properties: {name: ["Integrated neighbourhood teams reduce emergency attendances"]}}
+  - {id: claim-d2a-shortens, type: Claim, properties: {name: ["Assessing at home shortens hospital stays without raising readmissions"]}}
+  - {id: claim-workforce, type: Claim, properties: {name: ["The workforce for twelve teams can be found within three years"]}}
+  - {id: claim-beds-close, type: Claim, properties: {name: ["Avoided bed days can be turned into closed beds"]}}
+  - {id: ev-eastmoor-pilot, type: Evidence, properties: {name: ["Eastmoor frailty pilot, 2025"], description: ["412 people over nine months: 23 per cent fewer emergency admissions than a matched group in Carrow."]}, references: {supports: [claim-vw-avoids]}}
+  - {id: ev-evaluations, type: Evidence, properties: {name: ["Published evaluations of virtual wards"], description: ["Mixed: small average effects on admissions, strongest for frailty, weakest where the ward is run from the hospital."]}, references: {contradicts: [claim-vw-avoids]}}
+  - {id: ev-carrow-d2a, type: Evidence, properties: {name: ["Carrow discharge to assess trial, 2024"], description: ["Stays down 2.1 days on average; readmissions within 30 days unchanged."]}, references: {supports: [claim-d2a-shortens]}}
+  - {id: ev-vacancies, type: Evidence, properties: {name: ["Regional vacancy data, 2026"], description: ["11 per cent of registered nurse posts vacant; care worker turnover 34 per cent a year."]}, references: {contradicts: [claim-workforce]}}
+  - {id: ev-ward-22-reopened, type: Evidence, properties: {name: ["Ward 22 closed in summer 2023 and reopened within six weeks"]}, references: {contradicts: [claim-beds-close]}}
+  - {id: ev-teams-elsewhere, type: Evidence, properties: {name: ["Integrated team programmes in comparable areas"], description: ["Reductions in emergency attendances of 3 to 8 per cent after two years, where teams worked from a shared list."]}, references: {supports: [claim-teams-reduce-ed]}}
+  - {id: res-pilot-analysis, type: "nv:Result", properties: {"default:name": ["Partnership analysts' review of the Eastmoor pilot"], "default:description": ["The effect holds after adjusting for age, frailty score and deprivation; the sample is too small to rule out an effect half as large."]}, references: {basedOn: [ev-eastmoor-pilot], concludes: [claim-vw-avoids]}}
+
+# Facts about elements declared elsewhere (another part of this id, or northvale-today).
+links:
+  - {source: proj-home-first, property: ownedBy, target: "today:owner-partnership-ceo"}
+  - {source: prog-home-first, property: ownedBy, target: "today:owner-partnership-ceo"}
+  - {source: ben-bed-days, property: evidencedBy, target: claim-vw-avoids}
+  - {source: ben-bed-days, property: evidencedBy, target: claim-beds-close}
+  - {source: ben-beds-released, property: evidencedBy, target: claim-d2a-shortens}
+  - {source: ben-ed, property: evidencedBy, target: claim-teams-reduce-ed}
+  - {source: opt-home-first, property: evidencedBy, target: claim-workforce}

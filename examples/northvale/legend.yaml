@@ -1,0 +1,26 @@
+# The bands of Northvale's map, top to bottom: from the people to what serves them.
+# A class sits in the first band that lists it; a class no band lists is left off the map.
+title: Northvale's care, as a map
+name: name
+abreast: 6
+bands:
+  - title: People
+    classes: [Population]
+  - title: What they need
+    classes: [Need]
+  - title: Services
+    classes: [Service]
+  - title: Who does the work
+    classes: [Process, Staff]
+  - title: Systems
+    classes: [System, Software]
+# What each link is called in the text, where its own name does not read well.
+links:
+  needs: needs
+  serves: is for
+  addresses: meets
+  implements: carries out
+  performedBy: is done by
+  realisedBy: rests on
+  operatedBy: is run by
+  partOf: is part of

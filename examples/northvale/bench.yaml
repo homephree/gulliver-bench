@@ -1,0 +1,12 @@
+# The project file of Northvale, the large invented project the bench is tried on at size (DESIGN.md §10).
+# Paths are relative to this file.
+title: Northvale Home First
+about: >-
+  A health and care system of 620,000 people, as it is today and as a five-year programme to make care at home the
+  default would change it. Invented throughout: the place, the organisations, the people and every figure. It is large
+  on purpose: four models, the largest of some two hundred things with over three hundred links between them, a
+  business case, and a board paper in eight texts.
+library: gulliver.yaml     # Gulliver's library file: what common is
+variants: variants         # shared variants, one folder each
+changes: changes           # each person's own changes, in a folder under their name
+legend: legend.yaml

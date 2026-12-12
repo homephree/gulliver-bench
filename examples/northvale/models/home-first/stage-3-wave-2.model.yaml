@@ -1,0 +1,52 @@
+# Northvale Home First, stage: Wave 2: Carrow and Ashby (January to September 2028). INVENTED.
+# Care in a crisis moves home: virtual wards, the two-hour response and discharge to assess. Ward 22 closes and assessment
+# leaves the hospital bed.
+# What arrives with this stage is written here, with every fact that leans on it, so that the model still stands with this file and the
+# later stages switched off: that is the state of Northvale before the stage (docs/ONE-PROJECT.md, Time as layers).
+id: northvale-home-first
+schemas:
+  - default:@phase
+  - bcase:@phase-business-case
+  - nv:@northvale-profile
+imports: [today:@northvale-today]
+
+retract:
+  # Ward 22 closes (cons-ward-22-closes); its accountability goes with it
+  - today:svc-escalation-ward
+  # assessment moves out of the hospital bed (str-discharge-to-assess)
+  - today:proc-assess-in-bed
+
+elements:
+  - {id: svc-hospital-at-home, type: Service, properties: {name: ["Hospital at home (virtual wards)"], description: ["Up to 180 people at a time treated at home with remote monitoring and daily review."]}, references: {serves: ["today:pop-frail-older"], realisedBy: [sys-remote-monitoring]}}
+  - {id: svc-crisis-response, type: Service, properties: {name: ["Two-hour urgent community response"]}, references: {serves: ["today:pop-frail-older"], addresses: ["today:need-rapid-help"], realisedBy: [sys-shared-care-record]}}
+  - {id: svc-discharge-to-assess, type: Service, properties: {name: ["Discharge to assess"]}, references: {serves: ["today:pop-frail-older"], addresses: ["today:need-home-from-hospital"]}}
+  - {id: proc-step-up, type: Process, properties: {name: ["Step care up at home when a crisis starts"]}, references: {implements: [svc-crisis-response], performedBy: [staff-virtual-ward]}}
+  - {id: proc-assess-at-home, type: Process, properties: {name: ["Home the day they are ready; needs assessed at home within 48 hours"]}, references: {implements: [svc-discharge-to-assess], performedBy: ["today:staff-social-workers"]}}
+  - {id: staff-virtual-ward, type: Staff, properties: {name: ["Virtual ward clinicians"]}}
+  - {id: sys-remote-monitoring, type: System, properties: {name: ["Remote monitoring platform"]}, references: {operatedBy: [staff-virtual-ward]}}
+  - {id: sw-remote-monitoring, type: "nv:Software", properties: {"default:name": ["Remote monitoring service and kits"]}, references: {partOf: [sys-remote-monitoring]}}
+  # how sure we are that each will be as drawn here, and why
+  - {id: conf-hospital-at-home, type: "nv:Confidence", properties: {"default:name": ["The pilot treated 40 people at a time; the plan is 180."], level: ["Medium"]}, references: {of: [svc-hospital-at-home, sys-remote-monitoring]}}
+  - {id: conf-crisis-response, type: "nv:Confidence", properties: {"default:name": ["It depends on staff the system does not yet have at night."], level: ["Medium"]}, references: {of: [svc-crisis-response]}}
+  - {id: conf-discharge-to-assess, type: "nv:Confidence", properties: {"default:name": ["It runs in one town already."], level: ["High"]}, references: {of: [svc-discharge-to-assess]}}
+
+relationships:
+  - {id: rel-out-vw-delivers-hah, type: "nv:delivers", source: out-virtual-wards-live, target: svc-hospital-at-home}
+  - {id: rel-out-vw-delivers-crisis, type: "nv:delivers", source: out-virtual-wards-live, target: svc-crisis-response}
+  - {id: rel-out-discharge-delivers, type: "nv:delivers", source: out-discharge-live, target: svc-discharge-to-assess}
+
+# Facts about things declared elsewhere that hold once this stage is done.
+links:
+  - {source: proj-home-first, property: delivers, target: sys-remote-monitoring}
+  - {source: risk-deterioration, property: threatens, target: svc-hospital-at-home}
+  - {source: qual-pilot-safety, property: tracks, target: svc-hospital-at-home}
+  - {source: svc-hospital-at-home, property: ownedBy, target: owner-frailty-lead}
+  - {source: sys-remote-monitoring, property: compliesWith, target: std-clinical-safety}
+  - {source: case-commercial, property: "bcase:sources", target: sys-remote-monitoring}
+  - {source: bud-pooled-run, property: "nv:funds", target: svc-hospital-at-home}
+  - {source: bud-pooled-run, property: "nv:funds", target: svc-crisis-response}
+  - {source: bud-digital-maintain, property: "nv:funds", target: sys-remote-monitoring}
+  - {source: cost-hf-hospital-at-home, property: "nv:paysFor", target: svc-hospital-at-home}
+  - {source: cost-hf-hospital-at-home, property: "nv:paysFor", target: svc-crisis-response}
+  - {source: cost-hf-digital-run, property: "nv:paysFor", target: sys-remote-monitoring}
+  - {source: cost-hf-digital-capital, property: "nv:paysFor", target: sys-remote-monitoring}

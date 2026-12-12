@@ -1,0 +1,13 @@
+# Northvale, the option not taken: Do minimum. INVENTED. A bigger discharge team and care home beds bought as they are needed
+# (opt-do-minimum in northvale-home-first, where its costs and benefits are). It treats the symptom in the hospital and changes
+# nothing upstream. A small model of its own, so that it can be put on the same map as today and the target.
+id: northvale-do-minimum
+schemas:
+  - default:@phase
+  - nv:@northvale-profile
+imports: [today:@northvale-today]
+
+elements:
+  - {id: svc-spot-beds, type: Service, properties: {name: ["Care home beds bought as they are needed"], description: ["For people who are ready to leave hospital and have nowhere to go."]}, references: {serves: ["today:pop-frail-older"], addresses: ["today:need-home-from-hospital"]}}
+  - {id: staff-discharge-team, type: Staff, properties: {name: ["Enlarged hospital discharge team"]}}
+  - {id: proc-find-a-bed, type: Process, properties: {name: ["Find a care home bed for each person who is waiting"]}, references: {implements: [svc-spot-beds], performedBy: [staff-discharge-team]}}

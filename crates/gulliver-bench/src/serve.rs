@@ -1,4 +1,4 @@
-//! The window's page served to a browser on this machine, for development and for tests. It is the
+//! The window's page served to a browser on this machine. It is the
 //! same page and the same command table as the window, reached over HTTP in place of Tauri's
 //! bridge.
 //!
@@ -6,11 +6,15 @@
 //! |---|---|
 //! | `POST /call/{name}`, the arguments as a JSON body | `200` and the command's answer, as JSON |
 //! | `POST /parts/{name}`, the same | `200` and the answer in parts, each a line of JSON, sent as the bench has it ready |
-//! | `GET` of anything else | that file of the built page; `/` is its `index.html` |
+//! | `GET` of anything else | that file of the page; `/` is its `index.html` |
 //!
 //! A request that is turned away gets the status that says why, and `{"error": "..."}` as its
 //! body. [`Refusal`] lists the reasons, and [`status_of`] gives the status of each kind of error
 //! the bench has.
+//!
+//! The page is the one compiled into this program, which is the one the window shows, so the
+//! program serves it wherever it is put. [`PAGE_SETTING`] names a folder to serve a page from
+//! instead: one built since the program was.
 //!
 //! The server listens on the loopback address only, and answers only a request whose `Host` names
 //! this machine. Serving people on a network, with sign-in, is the later phase (DESIGN.md §8) and
@@ -18,11 +22,12 @@
 
 use axum::body::{Body, Bytes};
 use axum::extract::{Path, Request, State};
+use axum::http::Uri;
 use axum::http::uri::Authority;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
-use axum::routing::post;
+use axum::routing::{get, post};
 use axum::{Json, Router};
 use bench_core::{Bench, Command, Error, ErrorKind, Part, Refused};
 use futures_util::{StreamExt, stream};
@@ -30,12 +35,73 @@ use serde_json::Value;
 use std::net::Ipv4Addr;
 use std::path::PathBuf;
 use std::sync::Arc;
+use tauri::utils::mime_type::MimeType;
 use tokio::net::TcpListener;
-use tower_http::services::ServeDir;
 use tower_http::set_header::SetResponseHeaderLayer;
 
-/// The setting that says where the built page is, when it is not where this program was built.
+/// The setting that names a folder to serve the page from, in place of the page compiled in.
 const PAGE_SETTING: &str = "GULLIVER_BENCH_WEB";
+
+/// Where the page's files come from.
+#[derive(Clone)]
+pub enum Page {
+    /// Compiled into this program, as the window has them.
+    CompiledIn(Arc<tauri::Context>),
+    /// A folder of files, read as each is asked for.
+    Folder(PathBuf),
+}
+
+impl Page {
+    /// Returns the page to serve: the folder [`PAGE_SETTING`] names, or else the page compiled
+    /// into the program, which `compiled_in` holds.
+    pub fn of(compiled_in: tauri::Context) -> Page {
+        match std::env::var_os(PAGE_SETTING) {
+            Some(folder) => Page::Folder(PathBuf::from(folder)),
+            None => Page::CompiledIn(Arc::new(compiled_in)),
+        }
+    }
+
+    /// Returns one file of the page: what is in it, and what kind of thing it is.
+    fn file(&self, path: &str) -> Option<(String, Vec<u8>)> {
+        let said = match self {
+            Page::CompiledIn(context) => context.assets().get(&path.into())?.into_owned(),
+            Page::Folder(folder) => {
+                std::fs::read(folder.join(path.trim_start_matches('/'))).ok()?
+            }
+        };
+        Some((MimeType::parse(&said, path), said))
+    }
+
+    /// Checks that the page is there to serve.
+    fn built(&self) -> Result<(), String> {
+        let missing = match self {
+            _ if self.file(INDEX).is_some() => return Ok(()),
+            Page::CompiledIn(_) => "this program was built without its page".to_string(),
+            Page::Folder(folder) => format!("{} has no index.html", folder.display()),
+        };
+        Err(format!(
+            "the page is not built: {missing}. Run tools/build-web.sh, and build the program again."
+        ))
+    }
+}
+
+/// The file of the page that `/` is.
+const INDEX: &str = "/index.html";
+
+/// Answers a file of the page.
+async fn file_of_the_page(State(page): State<Page>, uri: Uri) -> Response {
+    let path = match uri.path() {
+        "/" => INDEX,
+        other => other,
+    };
+    if path.split('/').any(|part| part == "..") {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    match page.file(path) {
+        Some((kind, said)) => ([(header::CONTENT_TYPE, kind)], said).into_response(),
+        None => StatusCode::NOT_FOUND.into_response(),
+    }
+}
 
 /// What every request is answered from.
 #[derive(Clone)]
@@ -214,10 +280,10 @@ fn names_this_machine(headers: &HeaderMap) -> bool {
         .is_some_and(|host| matches!(host.host(), "localhost" | "127.0.0.1"))
 }
 
-/// Builds the routes: the command table under `/call/`, and the built page's files everywhere else.
+/// Builds the routes: the command table under `/call/`, and the page's files everywhere else.
 ///
 /// The browser is told to keep nothing, so a page built again is the page shown.
-fn router(served: Served, page: &std::path::Path) -> Router {
+fn router(served: Served, page: Page) -> Router {
     let keep_nothing = SetResponseHeaderLayer::overriding(
         header::CACHE_CONTROL,
         HeaderValue::from_static("no-store"),
@@ -225,24 +291,20 @@ fn router(served: Served, page: &std::path::Path) -> Router {
     Router::new()
         .route("/call/{name}", post(call))
         .route("/parts/{name}", post(parts))
-        .fallback_service(ServeDir::new(page))
+        .fallback_service(get(file_of_the_page).with_state(page))
         .layer(keep_nothing)
         .layer(middleware::from_fn(only_this_machine))
         .with_state(served)
 }
 
-/// Returns where the built page's files are: where [`PAGE_SETTING`] says, or else where
-/// `tools/build-web.sh` put them when this program was built.
-fn page_directory() -> PathBuf {
-    let built = concat!(env!("CARGO_MANIFEST_DIR"), "/../../web/dist");
-    std::env::var_os(PAGE_SETTING).map_or_else(|| PathBuf::from(built), PathBuf::from)
-}
-
 /// Listens on this machine's loopback address and answers requests until the program is stopped.
+/// Port 0 asks the system for any port that is free; the line that says where the page is says
+/// which it gave.
 async fn listen(routes: Router, person: &str, port: u16) -> Result<(), String> {
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port))
         .await
         .map_err(|e| format!("cannot listen on port {port}: {e}"))?;
+    let port = listener.local_addr().map_or(port, |at| at.port());
     eprintln!(
         "Gulliver Bench, for {person}, at http://127.0.0.1:{port}  \
          (this machine only; stop with Ctrl-C)"
@@ -252,21 +314,15 @@ async fn listen(routes: Router, person: &str, port: u16) -> Result<(), String> {
         .map_err(|e| format!("the server stopped: {e}"))
 }
 
-/// Serves the page and the command table at `http://127.0.0.1:{port}`, for `person`, until the
+/// Serves `page` and the command table at `http://127.0.0.1:{port}`, for `person`, until the
 /// program is stopped.
 ///
 /// # Errors
 ///
 /// Returns what went wrong, in words for whoever started the program: the page has not been built,
 /// the port cannot be listened on, or the server stopped.
-pub fn serve(bench: Bench, person: &str, port: u16) -> Result<(), String> {
-    let page = page_directory();
-    if !page.join("index.html").is_file() {
-        return Err(format!(
-            "the page is not built: {} has no index.html. Run tools/build-web.sh.",
-            page.display()
-        ));
-    }
+pub fn serve(bench: Bench, person: &str, port: u16, page: Page) -> Result<(), String> {
+    page.built()?;
     let served = Served {
         bench: Arc::new(bench),
         person: person.into(),
@@ -275,7 +331,7 @@ pub fn serve(bench: Bench, person: &str, port: u16) -> Result<(), String> {
         .enable_all()
         .build()
         .map_err(|e| format!("the server could not start: {e}"))?
-        .block_on(listen(router(served, &page), person, port))
+        .block_on(listen(router(served, page), person, port))
 }
 
 #[cfg(test)]
@@ -336,7 +392,7 @@ mod tests {
             person: "ann".into(),
         };
 
-        let response = router(served, &page)
+        let response = router(served, Page::Folder(page))
             .oneshot(request)
             .await
             .expect("an answer");

@@ -18,6 +18,7 @@ macro_rules! topics {
 /// The program's topics, in reading order.
 pub const TOPICS: &[(&str, &str)] = topics![
     "what-this-is",
+    "installing",
     "opening-a-project",
     "the-library-and-packages",
     "views",

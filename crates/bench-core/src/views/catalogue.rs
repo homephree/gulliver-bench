@@ -2,6 +2,7 @@
 //! it. It is [`VIEWS`](super::VIEWS) as the page reads it.
 
 use super::View;
+use super::budget::{BUDGET, Budget};
 use super::controls::CatalogueControl;
 use crate::library::{Kind, Target};
 use serde::Serialize;
@@ -18,6 +19,9 @@ pub struct Catalogue {
     pub kind: Kind,
     /// The views of a target of this kind. The first is the one a target opens in.
     pub views: Vec<CatalogueView>,
+    /// How much a picture may hold. One with more is drawn folded, every container shut, or is
+    /// listed as tables where that is not enough; its answer says so, as `over`.
+    pub budget: Budget,
 }
 
 /// One view a target can be shown in.
@@ -72,5 +76,6 @@ pub fn catalogue(target: &Target) -> Catalogue {
         target: target.to_string(),
         kind: target.kind,
         views: View::of_kind(target.kind).map(listed).collect(),
+        budget: BUDGET,
     }
 }

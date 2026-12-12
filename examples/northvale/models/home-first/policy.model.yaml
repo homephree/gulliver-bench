@@ -1,0 +1,40 @@
+# Northvale Home First, part: Policy. INVENTED. `northvale-home-first` is a change set on `northvale-today`: it imports today and adds the
+# strategy, the programme, its business case and the services it puts in place, and retracts what the change removes (see operations).
+# This part holds the strategic movers' answer: what we will achieve (objectives), how (strategies), and what follows (consequences).
+id: northvale-home-first
+schemas:
+  - default:@phase
+  - bcase:@phase-business-case
+  - nv:@northvale-profile
+imports: [today:@northvale-today]
+
+elements:
+  # ---- objectives: SMART, so each has a basis and a time limit ----------------------------------------------------------------------
+  - {id: obj-bed-days, type: "bcase:BusinessCaseObjective", properties: {name: ["Cut emergency bed days for over-75s by 15 per cent, to 178,500 a year, by March 2029"], statedAs: ["Outcome"], targetDate: ["2029-03-31"]}, references: {addresses: ["today:need-stay-home"]}}
+  - {id: obj-delayed, type: "bcase:BusinessCaseObjective", properties: {name: ["Fewer than 40 people a day medically fit and still in hospital, by March 2028"], statedAs: ["Outcome"], targetDate: ["2028-03-31"]}, references: {addresses: ["today:need-home-from-hospital"]}}
+  - {id: obj-care-plans, type: "bcase:BusinessCaseObjective", properties: {name: ["Four in five over-65s with two or more long-term conditions have a shared care plan, by March 2028"], statedAs: ["Output"], targetDate: ["2028-03-31"]}, references: {addresses: ["today:need-tell-once"]}}
+  - {id: obj-spend-shift, type: "bcase:BusinessCaseObjective", properties: {name: ["Move 3 points of combined spend into community and primary care, to 14 per cent, by March 2030"], statedAs: ["Outcome"], targetDate: ["2030-03-31"]}}
+  - {id: obj-eastmoor, type: "bcase:BusinessCaseObjective", properties: {name: ["Halve the Eastmoor gap in over-75 emergency admissions, by March 2030"], statedAs: ["Outcome"], targetDate: ["2030-03-31"]}, references: {addresses: ["today:need-fair-access"]}}
+
+  # ---- strategies: the five moves ---------------------------------------------------------------------------------------------------
+  - {id: str-neighbourhoods, type: Strategy, properties: {name: ["Integrated neighbourhood teams"], description: ["Twelve teams, each serving about 50,000 people: general practice, district nurses, a social worker, therapists, a pharmacist, a care coordinator and a voluntary sector link, working from one list of the people they are responsible for."]}, references: {achieves: [obj-bed-days, obj-eastmoor, obj-spend-shift], remediates: ["today:prob-frailty-admissions", "today:prob-spend-locked"], leadsTo: [cons-caseloads-rise, cons-gp-coordination]}}
+  - {id: str-hospital-at-home, type: Strategy, properties: {name: ["Hospital at home"], description: ["Virtual wards for frailty and a crisis response that reaches a person's home within two hours, day and night."]}, references: {achieves: [obj-bed-days], remediates: ["today:prob-frailty-admissions"], leadsTo: [cons-ward-22-closes]}}
+  - {id: str-discharge-to-assess, type: Strategy, properties: {name: ["Home first discharge"], description: ["A person goes home the day they are medically ready, and their longer-term needs are assessed there, not from a hospital bed."]}, references: {achieves: [obj-delayed], remediates: ["today:prob-delayed-discharge"], leadsTo: [cons-step-down-reduced]}}
+  - {id: str-home-care-reform, type: Strategy, properties: {name: ["Home care paid for outcomes, in zones"], description: ["Six zones, a few providers in each on five-year contracts, paid for keeping people independent rather than by the hour."]}, references: {achieves: [obj-delayed], remediates: ["today:prob-home-care-market", "today:prob-delayed-discharge"], leadsTo: [cons-providers-consolidate]}}
+  - {id: str-one-record, type: Strategy, properties: {name: ["One shared care record"], description: ["A record and care plan every partner can see and add to, and population health intelligence that finds people before they reach a crisis."]}, references: {achieves: [obj-care-plans], remediates: ["today:prob-fragmented-records"]}}
+  - {id: int-eastmoor-first, type: Intervention, properties: {name: ["Start in Eastmoor"], description: ["The first wave goes where need is greatest, not where the change is easiest."]}, references: {achieves: [obj-eastmoor], remediates: ["today:prob-inequality"]}}
+
+  # ---- consequences: what follows, wanted or not ------------------------------------------------------------------------------------
+  - {id: cons-ward-22-closes, type: Outcome, properties: {name: ["Ward 22 closes for good"]}}
+  - {id: cons-step-down-reduced, type: Outcome, properties: {name: ["Carrow step-down beds fall from 36 to 16"]}}
+  - {id: cons-caseloads-rise, type: Outcome, properties: {name: ["District nursing caseloads rise by a third before the teams are fully staffed"]}}
+  - {id: cons-gp-coordination, type: Outcome, properties: {name: ["General practice takes on coordinating care for its frailest patients"]}}
+  - {id: cons-providers-consolidate, type: Outcome, properties: {name: ["The home care market consolidates from 140 providers to about 20"]}}
+
+# Facts about elements declared elsewhere (another part of this id, or northvale-today).
+links:
+  - {source: "today:meas-bed-days", property: tracks, target: obj-bed-days}
+  - {source: "today:meas-delayed", property: tracks, target: obj-delayed}
+  - {source: "today:meas-care-plans", property: tracks, target: obj-care-plans}
+  - {source: "today:meas-community-share", property: tracks, target: obj-spend-shift}
+  - {source: "today:meas-eastmoor-gap", property: tracks, target: obj-eastmoor}

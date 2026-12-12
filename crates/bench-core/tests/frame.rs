@@ -470,6 +470,7 @@ fn the_guide_lists_its_topics_and_a_project_may_add_its_own() {
         names,
         [
             "what-this-is",
+            "installing",
             "opening-a-project",
             "the-library-and-packages",
             "views",

@@ -1,0 +1,41 @@
+# Northvale today, part: Policy and Control. INVENTED. The problems the system faces, the policy it works under, who is accountable,
+# and the measures by which it watches itself, each with its 2025/26 baseline.
+id: northvale-today
+schemas:
+  - default:@phase
+
+elements:
+  # ---- policy -----------------------------------------------------------------------------------------------------------------------------
+  - {id: pol-national-shifts, type: Policy, properties: {name: ["National direction: hospital to community, analogue to digital, treatment to prevention"], description: ["The direction set for the NHS in England, paraphrased: more care delivered in neighbourhoods, records that follow the person, and effort moved upstream."]}}
+  - {id: pol-partnership-strategy, type: Policy, properties: {name: ["Northvale Health and Care Partnership strategy, 2025 to 2035"], description: ["Agreed by all four organisations in March 2025. Its first commitment: care at home is the default, and a hospital bed is the exception."]}}
+
+  # ---- problems: the strategic movers -----------------------------------------------------------------------------------------------------
+  - {id: prob-frailty-admissions, type: Problem, properties: {name: ["Emergency admissions of frail older people keep rising"], description: ["Up 6 per cent a year for four years. Over-75s use 210,000 emergency bed days a year, two in five of them people living with frailty."]}}
+  - {id: prob-delayed-discharge, type: Problem, properties: {name: ["People who are well enough to leave hospital cannot"], description: ["On an average day 118 people in Northvale General are medically fit to leave and waiting, most of them for home care or an assessment."]}}
+  - {id: prob-fragmented-records, type: Problem, properties: {name: ["Four records, no shared care plan"], description: ["Only 22 per cent of over-65s with two or more long-term conditions have a care plan that every service involved can see."]}}
+  - {id: prob-home-care-market, type: Problem, properties: {name: ["The home care market is fragile"], description: ["140 small providers paid by the hour; 1,100 hours a week unfilled; three providers left the market in 2025."]}}
+  - {id: prob-inequality, type: Problem, properties: {name: ["Eastmoor gets less care, later"], description: ["Emergency admission rates for over-75s are 38 per cent higher in Eastmoor than in the Vale, and planned community contact is 20 per cent lower."]}}
+  - {id: prob-spend-locked, type: Problem, properties: {name: ["Money is locked in hospital beds"], description: ["Of a combined health and care spend of 1.9 billion pounds, 52 per cent is acute hospital care and 11 per cent community care. The escalation ward alone costs 4.2 million pounds a year."]}}
+
+  # ---- owners -----------------------------------------------------------------------------------------------------------------------------
+  - {id: owner-partnership-board, type: Owner, properties: {name: ["Northvale Health and Care Partnership board"], description: ["The leaders of the four organisations, the two council leaders, and two lay members."]}}
+  - {id: owner-partnership-ceo, type: Owner, properties: {name: ["Chief executive of the Health and Care Partnership"]}}
+  - {id: owner-hospital-board, type: Owner, properties: {name: ["Northvale General Hospital board"]}}
+  - {id: owner-dass, type: Owner, properties: {name: ["Director of Adult Social Services, Northvale and Eastmoor councils"]}}
+  - {id: owner-community-ceo, type: Owner, properties: {name: ["Chief executive, Vale Community and Mental Health"]}}
+
+  # ---- measures, with today's baseline ----------------------------------------------------------------------------------------------------
+  - {id: meas-bed-days, type: Measure, properties: {name: ["Emergency bed days used by people over 75, per year"], description: ["Baseline 2025/26: 210,000."]}, references: {tracks: [svc-acute-medicine]}}
+  - {id: meas-delayed, type: Measure, properties: {name: ["People in hospital who are medically fit to leave, average per day"], description: ["Baseline 2025/26: 118."]}, references: {tracks: [svc-discharge-hub]}}
+  - {id: meas-care-plans, type: Measure, properties: {name: ["Share of over-65s with two or more long-term conditions who have a shared care plan"], description: ["Baseline 2025/26: 22 per cent."]}}
+  - {id: meas-community-share, type: Measure, properties: {name: ["Community and primary care share of combined health and care spend"], description: ["Baseline 2025/26: 11 per cent."]}}
+  - {id: meas-eastmoor-gap, type: Measure, properties: {name: ["Gap in over-75 emergency admission rates, Eastmoor against the Vale"], description: ["Baseline 2025/26: 38 per cent higher."]}}
+
+# Facts about elements declared elsewhere (another part of this id, or northvale-today).
+links:
+  - {source: svc-ed, property: ownedBy, target: owner-hospital-board}
+  - {source: svc-acute-medicine, property: ownedBy, target: owner-hospital-board}
+  - {source: svc-home-care, property: ownedBy, target: owner-dass}
+  - {source: svc-district-nursing, property: ownedBy, target: owner-community-ceo}
+  - {source: svc-step-down-beds, property: ownedBy, target: owner-community-ceo}
+  - {source: svc-escalation-ward, property: ownedBy, target: owner-hospital-board}

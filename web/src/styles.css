@@ -459,6 +459,25 @@ main tr.absent th code {
   cursor: default;
   user-select: text;
 }
+#over {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  max-width: calc(100% - 20px);
+  margin: 0;
+  padding: 5px 9px;
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 13px;
+  cursor: default;
+}
+#over button {
+  margin-left: 6px;
+}
+#grid.under-a-line {
+  padding-top: 56px;
+}
 #canvas > .waiting {
   position: absolute;
   left: 20px;

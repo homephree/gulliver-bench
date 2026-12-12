@@ -86,7 +86,7 @@ enum Form {
         #[arg(value_name = "PROJECT")]
         project: Option<PathBuf>,
     },
-    /// The window's page in a browser on this machine, for development.
+    /// The window's page in a browser on this machine.
     Serve {
         /// The project file, or the folder it is in.
         #[arg(value_name = "PROJECT")]
@@ -246,6 +246,11 @@ impl Rendered {
     fn picture(answer: &Value) -> Result<Rendered, Error> {
         let svg = answer["svg"].as_str().ok_or_else(|| {
             let title = answer["title"].as_str().unwrap_or("this view");
+            if let Some(over) = answer["over"]["says"].as_str() {
+                return Error::Invalid(format!(
+                    "{title}: {over} To have `render` draw all of it, add '{{\"shut\": []}}'."
+                ));
+            }
             Error::Invalid(format!(
                 "{title} is neither a picture nor a text, and `render` writes those. \
                  `gulliver-bench call view` answers it."
@@ -464,7 +469,7 @@ fn window(common: &Common, asked: Option<PathBuf>) -> Outcome {
             choose,
             save_picture
         ])
-        .run(tauri::generate_context!())
+        .run(page())
         .map_err(|e| format!("the window could not be opened: {e}"))?;
     Ok(())
 }
@@ -474,6 +479,12 @@ fn command_line() -> Cli {
     let commands = format!("The commands, for `call`:\n{}", commands::listed());
     let matches = Cli::command().after_help(commands).get_matches();
     Cli::from_arg_matches(&matches).unwrap_or_else(|problem| problem.exit())
+}
+
+/// Returns what Tauri compiled into this program: the window's configuration, and the page,
+/// which the window shows and `serve` gives a browser.
+fn page() -> tauri::Context {
+    tauri::generate_context!()
 }
 
 fn main() {
@@ -500,9 +511,10 @@ fn main() {
         Some(Form::Mcp { project }) => common
             .bench(project)
             .and_then(|bench| Ok(mcp::serve(bench, &common.person()?)?)),
-        Some(Form::Serve { project, port }) => common
-            .bench(project)
-            .and_then(|bench| Ok(serve::serve(bench, &common.person()?, port)?)),
+        Some(Form::Serve { project, port }) => common.bench(project).and_then(|bench| {
+            let page = serve::Page::of(page());
+            Ok(serve::serve(bench, &common.person()?, port, page)?)
+        }),
     };
     if let Err(problem) = outcome {
         eprintln!("{problem}");

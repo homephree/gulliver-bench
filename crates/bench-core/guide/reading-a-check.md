@@ -41,4 +41,5 @@ there. The bench removes the file it wrote and says what Gulliver said.
 
 ## Common's tests
 
-Common's own tests, in `tests/`, are run when a variant is adopted into common. That comes in a later step.
+Common's own tests, in `tests/`, are another thing: questions with the answers the agreed model must give. They
+are run when a variant is adopted into common, and every one must hold: see *Adopting a variant*.

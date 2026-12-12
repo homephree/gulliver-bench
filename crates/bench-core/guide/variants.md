@@ -26,10 +26,12 @@ window moves to it and says so. From then on you are in a variant like any other
 **New variant** asks for a name and a line saying what the variant is for, and makes its folder. The name is the
 folder's name, so it is letters, digits, `-`, `_` and `.`.
 
-## What is not here yet
+## What becomes of a variant
 
-Compacting a long variant and adopting one into common come in later steps of the build. Sharing and comparing are
-here: see **Sharing a variant** and **Comparing**.
+- **Editing** says how changes are made, listed and undone.
+- **Sharing a variant** moves your changes to where everyone on the project reads them.
+- **Compacting a variant** makes a long list of changes short again.
+- **Adopting a variant** folds a shared variant into common, and **Comparing** shows how any two versions differ.
 
 ## From the command line
 

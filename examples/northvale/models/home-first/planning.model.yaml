@@ -1,0 +1,69 @@
+# Northvale Home First, part: Planning and Investment. INVENTED. The programme, the outcomes it is to bring about and the benefits they lead to,
+# the three options weighed, what each costs and yields, the limits, and the money it falls in. Amounts are pounds at 2026/27 prices.
+id: northvale-home-first
+schemas:
+  - default:@phase
+  - bcase:@phase-business-case
+  - nv:@northvale-profile
+imports: [today:@northvale-today]
+
+elements:
+  # ---- the programme and its outcomes -----------------------------------------------------------------------------------------------
+  - {id: prog-home-first, type: Programme, properties: {name: ["Home First"], description: ["Northvale's five-year programme to make care at home the default and a hospital bed the exception."]}, references: {hasOutcome: [out-crises-at-home, out-fewer-admissions, out-shorter-stays, out-living-at-home, out-narrower-gap], hasMilestone: [ms-eastmoor-live, ms-ward-22, ms-all-live], hasOption: [opt-do-minimum, opt-hospital-led, opt-home-first], limitedBy: [con-recurrent-neutral], addresses: ["today:need-stay-home"], hasProject: [proj-home-first], delivers: [str-neighbourhoods, str-hospital-at-home, str-discharge-to-assess, str-home-care-reform, str-one-record, int-eastmoor-first]}}
+  - {id: out-crises-at-home, type: Outcome, properties: {name: ["More crises are managed at home"]}, references: {leadsTo: [out-fewer-admissions, out-living-at-home]}}
+  - {id: out-fewer-admissions, type: Outcome, properties: {name: ["Fewer emergency admissions of frail older people"]}, references: {yields: [ben-bed-days, ben-ed], leadsTo: [out-narrower-gap]}}
+  - {id: out-shorter-stays, type: Outcome, properties: {name: ["People leave hospital as soon as they are ready"]}, references: {yields: [ben-beds-released]}}
+  - {id: out-living-at-home, type: Outcome, properties: {name: ["More people still living at home a year after a crisis"]}, references: {yields: [ben-independence]}}
+  - {id: out-narrower-gap, type: Outcome, properties: {name: ["Eastmoor's admissions gap narrows"]}}
+  - {id: ms-eastmoor-live, type: Milestone, properties: {name: ["Eastmoor's four neighbourhoods live, October 2027"], date: ["2027-10"]}}
+  - {id: ms-ward-22, type: Milestone, properties: {name: ["Ward 22 closed for two consecutive quarters, 2028"], date: ["2028"]}}
+  - {id: ms-all-live, type: Milestone, properties: {name: ["All twelve neighbourhoods live, March 2029"], date: ["2029-03"]}}
+
+  # ---- the options ------------------------------------------------------------------------------------------------------------------
+  - {id: opt-do-minimum, type: Option, properties: {name: ["Do minimum: a bigger discharge team and spot-purchased beds"], description: ["Treats the symptom in the hospital; changes nothing upstream."], status: ["rejected"]}, references: {incurs: [cost-dm-team, cost-dm-beds], yields: [ben-dm-delays]}}
+  - {id: opt-hospital-led, type: Option, properties: {name: ["Hospital-led: virtual wards run from Northvale General"], description: ["Faster to start and clinically familiar; leaves social care, general practice and the home care market as they are."], status: ["rejected"]}, references: {incurs: [cost-hl-setup, cost-hl-run], yields: [ben-hl-bed-days], limitedBy: [con-nurses]}}
+  - {id: opt-home-first, type: Option, properties: {name: ["Home First: integrated neighbourhood teams with hospital at home (preferred)"], description: ["All five moves together, wave by wave, starting in Eastmoor."], status: ["preferred"]}, references: {incurs: [cost-hf-transition, cost-hf-digital-capital, cost-hf-teams, cost-hf-hospital-at-home, cost-hf-home-care, cost-hf-digital-run], yields: [ben-bed-days, ben-beds-released, ben-ed, ben-independence], limitedBy: [con-transition-cap, con-capital-cap, con-recurrent-neutral, con-nurses]}}
+
+  # ---- costs ------------------------------------------------------------------------------------------------------------------------
+  - {id: cost-dm-team, type: "nv:Cost", properties: {"default:name": ["Enlarged discharge team"], "default:description": ["3.1 million pounds a year."], amount: ["3.1"], basis: ["PerYear"]}}
+  - {id: cost-dm-beds, type: "nv:Cost", properties: {"default:name": ["Spot-purchased care home beds"], "default:description": ["5.6 million pounds a year, and rising with prices."], amount: ["5.6"], basis: ["PerYear"]}}
+  - {id: cost-hl-setup, type: "nv:Cost", properties: {"default:name": ["Hospital-led virtual ward set-up"], "default:description": ["6 million pounds, once."], amount: ["6"], basis: ["Once"]}}
+  - {id: cost-hl-run, type: "nv:Cost", properties: {"default:name": ["Hospital-led virtual ward running"], "default:description": ["12 million pounds a year."], amount: ["12"], basis: ["PerYear"]}}
+  - {id: cost-hf-transition, type: "nv:Cost", properties: {"default:name": ["Transition and double running"], "default:description": ["11 million pounds over two years: new teams in post before beds close."], amount: ["11"], basis: ["Once"]}}
+  - {id: cost-hf-digital-capital, type: "nv:Cost", properties: {"default:name": ["Shared care record and remote monitoring set-up"], "default:description": ["4 million pounds of capital, once."], amount: ["4"], basis: ["Once"]}}
+  - {id: cost-hf-teams, type: "nv:Cost", properties: {"default:name": ["Neighbourhood teams, above today's community spend"], "default:description": ["9 million pounds a year."], amount: ["9"], basis: ["PerYear"]}}
+  - {id: cost-hf-hospital-at-home, type: "nv:Cost", properties: {"default:name": ["Virtual wards and the two-hour crisis response"], "default:description": ["7 million pounds a year."], amount: ["7"], basis: ["PerYear"]}}
+  - {id: cost-hf-home-care, type: "nv:Cost", properties: {"default:name": ["Home care paid by outcome, above today's rates"], "default:description": ["3 million pounds a year."], amount: ["3"], basis: ["PerYear"]}}
+  - {id: cost-hf-digital-run, type: "nv:Cost", properties: {"default:name": ["Shared care record and monitoring, running"], "default:description": ["2 million pounds a year."], amount: ["2"], basis: ["PerYear"]}}
+
+  # ---- benefits ---------------------------------------------------------------------------------------------------------------------
+  - {id: ben-dm-delays, type: "nv:Benefit", properties: {"default:name": ["Delayed discharges fall to about 90 a day"], "default:description": ["Worth about 4 million pounds a year; no effect on admissions."], amount: ["4"], basis: ["PerYear"], cash: ["PartCash"]}}
+  - {id: ben-hl-bed-days, type: "nv:Benefit", properties: {"default:name": ["Bed days avoided by hospital-led virtual wards"], "default:description": ["About 8 million pounds a year."], amount: ["8"], basis: ["PerYear"], cash: ["Cash"]}}
+  - {id: ben-bed-days, type: "nv:Benefit", properties: {"default:name": ["Emergency bed days avoided"], "default:description": ["31,500 bed days a year by 2029: 16 million pounds a year, cash releasing once Ward 22 and 20 step-down beds close."], amount: ["16"], basis: ["PerYear"], cash: ["Cash"]}}
+  - {id: ben-beds-released, type: "nv:Benefit", properties: {"default:name": ["Beds released by faster discharge"], "default:description": ["78 fewer people a day waiting: 9 million pounds a year, of which 60 per cent is cash releasing."], amount: ["9"], basis: ["PerYear"], cash: ["PartCash"]}}
+  - {id: ben-ed, type: "nv:Benefit", properties: {"default:name": ["Fewer emergency department attendances"], "default:description": ["About 6,000 fewer a year: 2 million pounds a year, not cash releasing."], amount: ["2"], basis: ["PerYear"], cash: ["NotCash"]}}
+  - {id: ben-independence, type: "nv:Benefit", properties: {"default:name": ["More years lived independently at home"], "default:description": ["Not cash releasing. Valued in the economic case at 6 million pounds a year of quality-adjusted life."], amount: ["6"], basis: ["PerYear"], cash: ["NotCash"]}}
+
+  # ---- limits and provision ---------------------------------------------------------------------------------------------------------
+  - {id: con-transition-cap, type: "nv:Cap", properties: {"default:name": ["One-off transition funding is capped at 16.5 million pounds"], amount: ["16.5"], basis: ["Once"]}}
+  - {id: con-capital-cap, type: "nv:Cap", properties: {"default:name": ["Digital capital is capped at 5 million pounds"], amount: ["5"], basis: ["Once"]}}
+  - {id: con-recurrent-neutral, type: Condition, properties: {name: ["Recurrent costs must be met from recurrent savings by 2030/31"]}}
+  - {id: con-nurses, type: Condition, properties: {name: ["No more than 120 extra registered nurses can be recruited in the region over three years"]}}
+  - {id: cont-general, type: "nv:Contingency", properties: {"default:name": ["Contingency of 10 per cent on the one-off costs: 1.5 million pounds"]}, references: {covers: [cost-hf-transition, cost-hf-digital-capital]}}
+  - {id: cont-step-down, type: "nv:Contingency", properties: {"default:name": ["Keep 16 step-down beds open a further year if a wave is late"]}, references: {covers: [cost-hf-transition]}}
+
+  # ---- the money it falls in --------------------------------------------------------------------------------------------------------
+  - {id: bud-transform, type: "nv:Budget", properties: {"default:name": ["Home First transformation fund"], purpose: ["Transform"]}, references: {funds: [proj-home-first]}}
+  - {id: bud-pooled-run, type: "nv:Budget", properties: {"default:name": ["Pooled health and care fund for Home First services"], purpose: ["Run"]}}
+  - {id: bud-digital-maintain, type: "nv:Budget", properties: {"default:name": ["Partnership digital maintain budget"], purpose: ["Maintain"]}}
+
+relationships:
+  - {id: rel-hf-addresses-stay-home, type: "nv:meets", source: opt-home-first, target: "today:need-stay-home"}
+  - {id: rel-hf-addresses-rapid, type: "nv:meets", source: opt-home-first, target: "today:need-rapid-help"}
+  - {id: rel-hf-addresses-tell-once, type: "nv:meets", source: opt-home-first, target: "today:need-tell-once"}
+  - {id: rel-hf-addresses-home, type: "nv:meets", source: opt-home-first, target: "today:need-home-from-hospital"}
+  - {id: rel-hf-addresses-fair, type: "nv:meets", source: opt-home-first, target: "today:need-fair-access"}
+  - {id: rel-hf-addresses-carers, type: "nv:meets", source: opt-home-first, target: "today:need-carer-support"}
+  - {id: rel-hl-addresses-rapid, type: "nv:meets", source: opt-hospital-led, target: "today:need-rapid-help"}
+  - {id: rel-hl-addresses-home, type: "nv:meets", source: opt-hospital-led, target: "today:need-home-from-hospital"}
+  - {id: rel-dm-addresses-home, type: "nv:meets", source: opt-do-minimum, target: "today:need-home-from-hospital"}

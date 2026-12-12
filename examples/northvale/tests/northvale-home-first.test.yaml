@@ -1,0 +1,113 @@
+# Tests particular to the Northvale Home First example. Each is a question an executive (or a reviewer) would ask, with the answer the
+# model must give. They are also the fixture for anticipated questions in Gulliver Explorer (docs/PLAN.md §3). Run from the repository root:
+#   gulliver test @northvale-home-first --tests examples/northvale/northvale.test.yaml
+# PHASe's own tests also hold (see tools/check-all.sh): ../phase/tests/model/any-model.test.yaml for both ids, and business-case.test.yaml for Home First.
+id: northvale-home-first
+about: "examples/northvale/README.md"
+tests:
+  - id: model-is-sound
+    check: true
+    expect: {accepted: true}
+
+  # ---- what changes ---------------------------------------------------------------------------------------------------------------
+  - id: what-services-run-after-home-first
+    description: "The services once Home First is done: today's, less the escalation ward and hourly home care, plus five new ones."
+    query: |
+      SELECT ?name WHERE { ?s a ?t . ?t rdfs:subClassOf* default:Service . ?s default:name ?name } ORDER BY ?name
+    expect:
+      rows:
+        - ["Acute medical admission"]
+        - ["Discharge to assess"]
+        - ["District nursing"]
+        - ["Emergency department, Northvale General"]
+        - ["General practice"]
+        - ["Home care in six zones, paid by outcome"]
+        - ["Hospital at home (virtual wards)"]
+        - ["Hospital discharge hub"]
+        - ["Integrated neighbourhood care"]
+        - ["Step-down beds at Carrow Community Hospital"]
+        - ["Two-hour urgent community response"]
+  - id: nothing-is-left-pointing-at-a-retracted-element
+    description: "Retracting a service or process takes its own references with it, and nothing that remains points at what was retracted: every reference ends at an element."
+    query: |
+      SELECT ?from ?p WHERE { ?s ?p ?o ; default:name ?from . FILTER(isIRI(?o) && ?p != rdf:type) FILTER NOT EXISTS { ?o default:name ?n } }
+    expect: {empty: true}
+
+  # ---- the strategic movers -------------------------------------------------------------------------------------------------------
+  - id: every-problem-has-a-strategy
+    description: "Each problem the partnership faces is remediated by at least one strategy or intervention."
+    query: |
+      SELECT ?name WHERE { ?p a default:Problem ; default:name ?name . FILTER NOT EXISTS { [] default:remediates ?p } }
+    expect: {empty: true}
+  - id: every-strategy-achieves-an-objective
+    description: "Each strategic move or intervention achieves an objective. Sourcing strategies are strategies too, but they serve an option, not an objective, so they are left out."
+    query: |
+      SELECT ?name WHERE { ?s a ?t . ?t rdfs:subClassOf* default:Intervention . ?s default:name ?name . FILTER NOT EXISTS { ?s nv:option ?o }
+        FILTER NOT EXISTS { ?s default:achieves [] } }
+    expect: {empty: true}
+  - id: every-objective-is-tracked-by-a-measure-with-a-baseline
+    description: "Each objective has a measure, and the measure states where it stands today."
+    query: |
+      SELECT ?name WHERE { ?o a bcase:BusinessCaseObjective ; default:name ?name .
+        FILTER NOT EXISTS { ?m default:tracks ?o . ?m default:description ?d . FILTER(STRSTARTS(?d, "Baseline")) } }
+    expect: {empty: true}
+  - id: eastmoor-goes-first
+    description: "The inequality problem is answered by starting in Eastmoor, and the first wave is Eastmoor's."
+    query: |
+      SELECT ?intervention ?stage WHERE { ?i default:remediates ?p . ?p default:name "Eastmoor gets less care, later" .
+        ?i default:name ?intervention . ?s nv:project [] ; default:name ?stage . FILTER(STRSTARTS(?stage, "Wave 1")) }
+    expect:
+      rows:
+        - ["Start in Eastmoor", "Wave 1: Eastmoor's four neighbourhoods"]
+
+  # ---- where the case is a bet ----------------------------------------------------------------------------------------------------
+  - id: which-claims-are-contested
+    description: "The claims that some evidence contradicts: the three an executive should press on."
+    query: |
+      SELECT ?claim WHERE { [] default:contradicts ?c . ?c default:name ?claim } ORDER BY ?claim
+    expect:
+      rows:
+        - ["Avoided bed days can be turned into closed beds"]
+        - ["The workforce for twelve teams can be found within three years"]
+        - ["Virtual wards for frailty avoid admissions rather than delay them"]
+  - id: which-benefits-rest-on-contested-claims
+    description: "The preferred option's benefits that rest on a contested claim, and on which."
+    query: |
+      SELECT DISTINCT ?benefit WHERE { ?e a bcase:EconomicCase ; bcase:benefits ?b . ?b default:name ?benefit .
+        ?b default:evidencedBy ?c . [] default:contradicts ?c } ORDER BY ?benefit
+    expect:
+      rows:
+        - ["Emergency bed days avoided"]
+  - id: every-contested-claim-matters
+    description: "Each contested claim is one that a benefit or the preferred option rests on; otherwise the contest would not belong in the case."
+    query: |
+      SELECT ?claim WHERE { [] default:contradicts ?c . ?c default:name ?claim .
+        FILTER NOT EXISTS { [] default:evidencedBy ?c } }
+    expect: {empty: true}
+
+  # ---- the commercial model -------------------------------------------------------------------------------------------------------
+  - id: what-is-bought-and-what-is-built
+    query: |
+      SELECT ?category ?approach WHERE { ?c a bcase:CommercialCase ; bcase:strategies ?s . ?s nv:category ?category ; nv:approach ?approach } ORDER BY ?category ?approach
+    expect:
+      rows:
+        - [Infrastructure, Buy]
+        - [People, Build]
+        - [Service, Buy]
+        - [Service, Hybrid]
+        - [Software, Buy]
+  - id: every-service-has-an-accountable-owner
+    description: "Each service in the future system has an owner who answers for it."
+    query: |
+      SELECT ?name WHERE { ?s a ?t . ?t rdfs:subClassOf* default:Service . ?s default:name ?name . FILTER NOT EXISTS { ?s default:ownedBy [] } } ORDER BY ?name
+    expect: {empty: true}
+    xfail: "Known gap, kept on purpose for the example: the partners have not yet agreed who answers for discharge to assess, the crisis response, the discharge hub and general practice's part."
+  - id: the-options-in-order-of-ambition
+    query: |
+      SELECT ?option (COUNT(DISTINCT ?n) AS ?needsMet) WHERE { ?e a bcase:EconomicCase ; bcase:options ?o . ?o default:name ?option .
+        ?a a nv:meets ; gul:source ?o ; gul:target ?n } GROUP BY ?option ORDER BY ?needsMet
+    expect:
+      rows:
+        - ["Do minimum: a bigger discharge team and spot-purchased beds", "1"]
+        - ["Hospital-led: virtual wards run from Northvale General", "2"]
+        - ["Home First: integrated neighbourhood teams with hospital at home (preferred)", "6"]

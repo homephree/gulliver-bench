@@ -1,0 +1,14 @@
+# Northvale, the option not taken: Hospital-led. INVENTED. What Northvale would run if virtual wards were set up from Northvale
+# General and nothing else changed (opt-hospital-led in northvale-home-first, where its costs and benefits are). A small model of
+# its own, so that it can be put on the same map as today and the target and the difference seen.
+id: northvale-hospital-led
+schemas:
+  - default:@phase
+  - nv:@northvale-profile
+imports: [today:@northvale-today]
+
+elements:
+  - {id: svc-hospital-virtual-ward, type: Service, properties: {name: ["Virtual wards run from Northvale General"], description: ["Hospital consultants look after people at home with remote monitoring. Social care, general practice and home care stay as they are."]}, references: {serves: ["today:pop-frail-older"], addresses: ["today:need-rapid-help", "today:need-home-from-hospital"], realisedBy: [sys-hospital-monitoring, "today:sys-hospital-record"]}}
+  - {id: staff-hospital-virtual-ward, type: Staff, properties: {name: ["Hospital virtual ward nurses and consultants"]}}
+  - {id: sys-hospital-monitoring, type: System, properties: {name: ["Remote monitoring, run by the hospital"]}, references: {operatedBy: [staff-hospital-virtual-ward]}}
+  - {id: proc-early-supported-discharge, type: Process, properties: {name: ["Send people home early onto a virtual ward"]}, references: {implements: [svc-hospital-virtual-ward], performedBy: [staff-hospital-virtual-ward]}}

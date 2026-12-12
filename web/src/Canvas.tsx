@@ -64,6 +64,7 @@ export function Canvas({
   fresh,
   onChoose,
   onToggle,
+  onAll,
 }: {
   shown: Shown | null;
   problem: string;
@@ -75,12 +76,15 @@ export function Canvas({
   fresh: string;
   onChoose: (id: string) => void;
   onToggle: (id: string) => void;
+  /// Asks for all of a picture that was folded or listed for its size.
+  onAll: () => void;
 }) {
   const pane = useRef<HTMLDivElement>(null),
     stage = useRef<HTMLDivElement>(null);
   const at = useRef({ dx: 0, dy: 0, scale: 1 }),
     fitted = useRef("");
   const picture = shown?.kind === "picture" ? shown : null;
+  const over = shown?.kind === "picture" || shown?.kind === "tables" ? shown.over : null;
 
   const place = useCallback(() => {
     if (stage.current)
@@ -92,10 +96,13 @@ export function Canvas({
     if (!svg || !box) return;
     const w = Number(svg.getAttribute("width")),
       h = Number(svg.getAttribute("height"));
-    // The foot of the pane is kept clear for what the colours mean.
-    const high = Math.max(box.height - 46, 100),
+    // The foot of the pane is kept clear for what the colours mean, and its head for the line
+    // that says a picture was folded, when there is one.
+    const line = pane.current?.querySelector<HTMLElement>("#over");
+    const head = line ? line.offsetHeight + 16 : 0;
+    const high = Math.max(box.height - 46 - head, 100),
       scale = Math.min(box.width / w, high / h, 1.4) * 0.97;
-    at.current = { scale, dx: (box.width - w * scale) / 2, dy: (high - h * scale) / 2 };
+    at.current = { scale, dx: (box.width - w * scale) / 2, dy: head + (high - h * scale) / 2 };
     place();
   }, [place]);
 
@@ -271,9 +278,17 @@ export function Canvas({
         </div>
       )}
       {shown?.kind === "tables" && (
-        <div id="grid">
+        <div id="grid" className={over ? "under-a-line" : undefined}>
           <Tables tables={shown} chosen={chosen} onChoose={onChoose} />
         </div>
+      )}
+      {over && (
+        <p id="over" className={over.kept}>
+          {over.says}{" "}
+          <button id="draw-all" title="Draw every thing and every link" onClick={onAll}>
+            Draw all of it
+          </button>
+        </p>
       )}
       {problem && <p className="problem">{problem}</p>}
       {waiting && <p className="soft waiting">Drawing…</p>}

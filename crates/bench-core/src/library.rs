@@ -63,6 +63,16 @@ pub enum Kind {
     Model,
 }
 
+impl Kind {
+    /// Returns the word for one of the things a target of this kind holds: `class` or `element`.
+    pub fn thing(self) -> &'static str {
+        match self {
+            Kind::Schema => "class",
+            Kind::Model => "element",
+        }
+    }
+}
+
 /// A schema or a model on the library: what a command is asked about.
 ///
 /// A target is written with its kind, `schema:@id` or `model:@id`, and that is how it is read from

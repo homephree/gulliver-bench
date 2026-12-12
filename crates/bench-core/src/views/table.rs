@@ -2,6 +2,7 @@
 //! and each link; a schema's properties as rows, a table for each class.
 
 use super::Versions;
+use super::budget::Over;
 use super::text::{Names, link_name};
 use super::whole::Whole;
 use super::{Show, View};
@@ -37,6 +38,9 @@ pub struct Tables {
     pub row: &'static str,
     /// The tables, in the order of their names.
     pub tables: Vec<TableOf>,
+    /// Set where this stands in for a picture that was over the budget and is listed instead: a
+    /// table for each package or class, each thing with how many links go in and out.
+    pub over: Option<Over>,
     /// Which version this is of, and what it is set beside. Rows say what became of them.
     pub versions: Versions,
 }
@@ -88,6 +92,7 @@ fn tables(whole: &Whole, target: &Target) -> Tables {
         title: format!("{} of {}", VIEW.title, target.id),
         row,
         tables,
+        over: None,
         versions: Versions::default(),
     }
 }

@@ -36,7 +36,7 @@ export function Toolbar({
           id="view"
           value={look.view}
           title={view?.about}
-          onChange={(e) => onLook({ ...look, view: e.target.value, set: {}, shut: [] })}
+          onChange={(e) => onLook({ ...look, view: e.target.value, set: {}, shut: null })}
         >
           {catalogue.views.map((v) => (
             <option key={v.name} value={v.name} title={v.about}>
@@ -101,7 +101,7 @@ export function Toolbar({
             </button>
             <button
               title="Draw every container open"
-              disabled={!look.shut.length}
+              disabled={!picture?.shut.length}
               onClick={() => onLook({ ...look, shut: [] })}
             >
               Open all
