@@ -178,12 +178,12 @@ impl BoxLook {
     /// the outline of whichever of those it is, and nothing else.
     pub fn of(shape: &PlacedBox) -> BoxLook {
         let tone = Tone::of(shape.tone);
-        let shut = shape.holds.is_some();
+        let lid = Lid::of(shape);
         let plain = Stroke::solid(tone.line, OUTLINE_WIDTH);
         let (fill, outline) = match shape.mark {
-            Some(Mark::Full(change)) => (Marking::of(change).wash, marked_outline(change, shut)),
+            Some(Mark::Full(change)) => (Marking::of(change).wash, marked_outline(change, lid)),
             _ if shape.faded => (FADED_FILL, faded_outline()),
-            _ if shut => (tone.fill, plain.dashed(SHUT_DASHES)),
+            _ if lid == Lid::Shut => (tone.fill, plain.dashed(SHUT_DASHES)),
             _ => (WHITE, plain),
         };
         let outline = match shape.mark {
@@ -207,12 +207,28 @@ impl BoxLook {
 
 /// The outline of a marked box: heavier, and in its mark's colour. One that was removed is dotted;
 /// a shut container that was added or changed stays dashed, as a shut container is.
-fn marked_outline(mark: Change, shut: bool) -> Stroke {
+fn marked_outline(mark: Change, lid: Lid) -> Stroke {
     let outline = Stroke::solid(Marking::of(mark).line, MARKED_WIDTH);
-    match mark {
-        Change::Removed => outline.dashed(REMOVED_BOX_DASHES),
-        Change::Added | Change::Changed if shut => outline.dashed(SHUT_DASHES),
-        Change::Added | Change::Changed => outline,
+    match (mark, lid) {
+        (Change::Removed, _) => outline.dashed(REMOVED_BOX_DASHES),
+        (Change::Added | Change::Changed, Lid::Shut) => outline.dashed(SHUT_DASHES),
+        (Change::Added | Change::Changed, Lid::Open) => outline,
+    }
+}
+
+/// Whether a box is a container drawn shut, standing for what it holds, or a box like any other.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Lid {
+    Open,
+    Shut,
+}
+
+impl Lid {
+    fn of(shape: &PlacedBox) -> Lid {
+        match shape.holds {
+            Some(_) => Lid::Shut,
+            None => Lid::Open,
+        }
     }
 }
 

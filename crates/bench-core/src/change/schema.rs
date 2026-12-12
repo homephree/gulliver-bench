@@ -4,10 +4,132 @@
 //!
 //! Taking a class or a property away is not offered here yet (DESIGN.md §4.3).
 
-use super::{Operation, gathered, parts_of, yaml};
+use super::{gathered, parts_of, yaml};
 use crate::Error;
 use crate::kernel::{self, ClassPart, Kernel, LinkTypePart, ListPart, PropertyPart, SchemaPart};
 use crate::library::Target;
+use schemars::JsonSchema;
+use serde::Deserialize;
+use strum::{IntoStaticStr, VariantNames};
+
+/// One edit of a schema. Its classes are named by id, by the last part of the id, or by name.
+#[derive(Debug, Clone, Deserialize, JsonSchema, IntoStaticStr, VariantNames)]
+#[serde(tag = "do", rename_all = "kebab-case", deny_unknown_fields)]
+#[strum(serialize_all = "kebab-case")]
+pub enum SchemaOperation {
+    /// Schema: adds a class.
+    AddClass {
+        /// The new class's name.
+        name: String,
+        /// The package it sits in.
+        package: Option<String>,
+        /// The classes it is a kind of.
+        #[serde(default)]
+        extends: Vec<String>,
+        /// What the class is for.
+        description: Option<String>,
+    },
+    /// Schema: adds a property to a class.
+    AddProperty {
+        /// The class.
+        class: String,
+        /// The new property's name.
+        name: String,
+        /// What it holds: `string`, `integer`, `boolean`, `decimal`, `date`, `datetime`, a class
+        /// or a list of allowed values.
+        range: String,
+        /// Whether every element of the class must have it.
+        #[serde(default)]
+        required: bool,
+        /// Whether it may have more than one value.
+        #[serde(default)]
+        multivalued: bool,
+        /// What the property is for.
+        description: Option<String>,
+    },
+    /// Schema: sets what a property of a class allows, in place of what it allowed.
+    Allow {
+        /// The class.
+        class: String,
+        /// The property's name.
+        property: String,
+        /// What it holds, as for `add-property`.
+        range: String,
+        /// Whether every element of the class must have it.
+        #[serde(default)]
+        required: bool,
+        /// Whether it may have more than one value.
+        #[serde(default)]
+        multivalued: bool,
+    },
+    /// Schema: adds a link type, a kind of link with a name of its own.
+    AddLinkType {
+        /// The new link type's name.
+        name: String,
+        /// The classes a link of this type may leave.
+        source: Vec<String>,
+        /// The classes it may arrive at.
+        target: Vec<String>,
+        /// What the link type is for.
+        description: Option<String>,
+    },
+    /// Schema: adds a value to a list of allowed values.
+    AddAllowedValue {
+        /// The list's name.
+        list: String,
+        /// The new value.
+        value: String,
+    },
+    /// Schema: says what a class or a link type is for.
+    Describe {
+        /// The class or link type.
+        name: String,
+        /// What it is for.
+        description: String,
+    },
+}
+
+impl SchemaOperation {
+    /// Returns the class, link type or list the operation is done to.
+    pub(super) fn subject(&self) -> &str {
+        match self {
+            Self::AddClass { name, .. }
+            | Self::AddLinkType { name, .. }
+            | Self::Describe { name, .. } => name,
+            Self::AddProperty { class, .. } | Self::Allow { class, .. } => class,
+            Self::AddAllowedValue { list, .. } => list,
+        }
+    }
+
+    /// Returns the class the operation brings into being, when it does.
+    pub(super) fn adds(&self) -> Option<&str> {
+        match self {
+            Self::AddClass { name, .. } => Some(name),
+            _ => None,
+        }
+    }
+
+    /// Says what the operation does, as a person would.
+    pub(super) fn says(&self) -> String {
+        match self {
+            Self::AddClass { name, .. } => format!("adds the class `{name}`"),
+            Self::AddProperty { class, name, .. } => {
+                format!("adds the property `{name}` to `{class}`")
+            }
+            Self::Allow {
+                class,
+                property,
+                range,
+                ..
+            } => format!("sets `{property}` of `{class}` to allow {range}"),
+            Self::AddLinkType { name, .. } => format!("adds the link type `{name}`"),
+            Self::AddAllowedValue { list, value } => {
+                format!("adds \"{value}\" to the allowed values `{list}`")
+            }
+            Self::Describe { name, .. } => format!("describes `{name}`"),
+        }
+    }
+}
 
 /// A schema as its files write it.
 struct Schema<'a> {
@@ -75,25 +197,22 @@ impl Schema<'_> {
     }
 
     /// Writes an operation into a part of the schema.
-    fn apply(&self, operation: &Operation, part: &mut SchemaPart) -> Result<(), Error> {
+    fn apply(&self, operation: &SchemaOperation, part: &mut SchemaPart) -> Result<(), Error> {
+        use SchemaOperation as Does;
         match operation {
-            Operation::AddClass {
+            Does::AddClass {
                 name,
                 package,
                 extends,
                 description,
-            } => {
-                if self.class(name).next().is_some() {
-                    return Err(self.taken("class", name));
-                }
-                part.classes.push(ClassPart {
-                    extends: extends.clone(),
-                    package: package.clone(),
-                    description: description.clone(),
-                    ..again(name)
-                });
-            }
-            Operation::AddProperty {
+            } => self.add_class(
+                name,
+                package.as_deref(),
+                extends,
+                description.as_deref(),
+                part,
+            ),
+            Does::AddProperty {
                 class,
                 name,
                 range,
@@ -101,13 +220,6 @@ impl Schema<'_> {
                 multivalued,
                 description,
             } => {
-                let class = self.own_class(class)?;
-                if self.has_property(&class, name) {
-                    return Err(Error::Invalid(format!(
-                        "`{class}` already has a property named `{name}`. `allow` sets what it \
-                         allows."
-                    )));
-                }
                 let property = PropertyPart {
                     name: name.clone(),
                     range: range.clone(),
@@ -115,82 +227,156 @@ impl Schema<'_> {
                     multivalued: *multivalued,
                     description: description.clone(),
                 };
-                part.classes.push(ClassPart {
-                    properties: vec![property],
-                    ..again(&class)
-                });
+                self.add_property(class, property, part)
             }
-            Operation::Allow {
+            Does::Allow {
                 class,
                 property,
                 range,
                 required,
                 multivalued,
-            } => {
-                let class = self.own_class(class)?;
-                let Some(now) = self.property(&class, property) else {
-                    return Err(Error::NotFound(format!(
-                        "`{class}` declares no property named `{property}`. `add-property` adds \
-                         one; a property it inherits is changed on the class that declares it."
-                    )));
-                };
-                let property = PropertyPart {
-                    range: range.clone(),
-                    required: *required,
-                    multivalued: *multivalued,
-                    ..now.clone()
-                };
-                part.classes.push(ClassPart {
-                    properties: vec![property],
-                    ..again(&class)
-                });
-            }
-            Operation::AddLinkType {
+            } => self.allow(class, property, range, *required, *multivalued, part),
+            Does::AddLinkType {
                 name,
                 source,
                 target,
                 description,
-            } => {
-                if self.link_type(name).is_some() {
-                    return Err(self.taken("link type", name));
-                }
-                part.relationships.push(LinkTypePart {
-                    name: name.clone(),
-                    source: source.clone(),
-                    target: target.clone(),
-                    properties: Vec::new(),
-                    description: description.clone(),
-                });
-            }
-            Operation::AddAllowedValue { list, value } => {
-                if !self.has_list(list) {
-                    return Err(self.missing("list of allowed values", list));
-                }
-                part.enums.push(ListPart {
-                    name: list.clone(),
-                    values: vec![value.clone()],
-                    value_descriptions: Default::default(),
-                    description: None,
-                });
-            }
-            Operation::Describe { name, description } => {
-                let name = kernel::short(name);
-                if self.class(name).next().is_some() {
-                    part.classes.push(ClassPart {
-                        description: Some(description.clone()),
-                        ..again(name)
-                    });
-                } else if let Some(link) = self.link_type(name) {
-                    part.relationships.push(LinkTypePart {
-                        properties: Vec::new(),
-                        description: Some(description.clone()),
-                        ..link.clone()
-                    });
-                } else {
-                    return Err(self.missing("class or link type", name));
-                }
-            }
-            _ => unreachable!("`change` gives a schema only a schema's operations"),
+            } => self.add_link_type(name, source, target, description.as_deref(), part),
+            Does::AddAllowedValue { list, value } => self.add_allowed_value(list, value, part),
+            Does::Describe { name, description } => self.describe(name, description, part),
+        }
+    }
+
+    /// Declares a class of a name the schema does not have.
+    fn add_class(
+        &self,
+        name: &str,
+        package: Option<&str>,
+        extends: &[String],
+        description: Option<&str>,
+        part: &mut SchemaPart,
+    ) -> Result<(), Error> {
+        if self.class(name).next().is_some() {
+            return Err(self.taken("class", name));
+        }
+        part.classes.push(ClassPart {
+            extends: extends.to_vec(),
+            package: package.map(str::to_string),
+            description: description.map(str::to_string),
+            ..again(name)
+        });
+        Ok(())
+    }
+
+    /// Gives one of the schema's own classes a property it does not have.
+    fn add_property(
+        &self,
+        class: &str,
+        property: PropertyPart,
+        part: &mut SchemaPart,
+    ) -> Result<(), Error> {
+        let class = self.own_class(class)?;
+        if self.has_property(&class, &property.name) {
+            return Err(Error::Invalid(format!(
+                "`{class}` already has a property named `{}`. `allow` sets what it allows.",
+                property.name
+            )));
+        }
+        part.classes.push(ClassPart {
+            properties: vec![property],
+            ..again(&class)
+        });
+        Ok(())
+    }
+
+    /// Declares a property of a class again, allowing what is said here in place of what it
+    /// allowed.
+    fn allow(
+        &self,
+        class: &str,
+        property: &str,
+        range: &str,
+        required: bool,
+        multivalued: bool,
+        part: &mut SchemaPart,
+    ) -> Result<(), Error> {
+        let class = self.own_class(class)?;
+        let Some(now) = self.property(&class, property) else {
+            return Err(Error::NotFound(format!(
+                "`{class}` declares no property named `{property}`. `add-property` adds one; a \
+                 property it inherits is changed on the class that declares it."
+            )));
+        };
+        let property = PropertyPart {
+            range: range.to_string(),
+            required,
+            multivalued,
+            ..now.clone()
+        };
+        part.classes.push(ClassPart {
+            properties: vec![property],
+            ..again(&class)
+        });
+        Ok(())
+    }
+
+    /// Declares a link type of a name the schema does not have.
+    fn add_link_type(
+        &self,
+        name: &str,
+        source: &[String],
+        target: &[String],
+        description: Option<&str>,
+        part: &mut SchemaPart,
+    ) -> Result<(), Error> {
+        if self.link_type(name).is_some() {
+            return Err(self.taken("link type", name));
+        }
+        part.relationships.push(LinkTypePart {
+            name: name.to_string(),
+            source: source.to_vec(),
+            target: target.to_vec(),
+            properties: Vec::new(),
+            description: description.map(str::to_string),
+        });
+        Ok(())
+    }
+
+    /// Adds a value to a list of allowed values the schema has.
+    fn add_allowed_value(
+        &self,
+        list: &str,
+        value: &str,
+        part: &mut SchemaPart,
+    ) -> Result<(), Error> {
+        if !self.has_list(list) {
+            return Err(self.missing("list of allowed values", list));
+        }
+        part.enums.push(ListPart {
+            name: list.to_string(),
+            values: vec![value.to_string()],
+            value_descriptions: Default::default(),
+            description: None,
+        });
+        Ok(())
+    }
+
+    /// Says what a class or a link type is for, by declaring it again with the description.
+    fn describe(&self, name: &str, description: &str, part: &mut SchemaPart) -> Result<(), Error> {
+        let name = kernel::short(name);
+        if self.class(name).next().is_some() {
+            part.classes.push(ClassPart {
+                description: Some(description.to_string()),
+                ..again(name)
+            });
+        } else if let Some(link) = self.link_type(name) {
+            part.relationships.push(LinkTypePart {
+                properties: Vec::new(),
+                description: Some(description.to_string()),
+                ..link.clone()
+            });
+        } else {
+            return Err(self.missing("class or link type", name));
         }
         Ok(())
     }
@@ -225,7 +411,11 @@ fn again(name: &str) -> ClassPart {
 ///
 /// As the operations say: [`Error::NotFound`] and [`Error::Invalid`] for what is not there, not
 /// the schema's own, or already there.
-pub fn part(kernel: &mut Kernel, target: &Target, operation: &Operation) -> Result<String, Error> {
+pub fn part(
+    kernel: &mut Kernel,
+    target: &Target,
+    operation: &SchemaOperation,
+) -> Result<String, Error> {
     let parts = parts_of(kernel, target, kernel::read_schema)?;
     let schema = Schema { target, parts };
     let mut part = schema.blank();

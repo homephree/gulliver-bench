@@ -396,6 +396,8 @@ export type Choice = {
 
 /**
  * A command of the bench. Its name, in a call and in an answer alike, is this in lower case.
+ * What is written of each here is what the bench says the command is for: `commands`, `help`
+ * and the agent's tools all give it.
  */
 export type Command =
   | "project"

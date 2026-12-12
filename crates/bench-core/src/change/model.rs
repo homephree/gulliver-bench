@@ -1,14 +1,148 @@
 //! The operations on a model, each written as a part of the model: what it adds is declared, and
 //! what it takes away is said with Gulliver's `retract`, `unset` and `unlink`.
 
-use super::{Operation, gathered, parts_of, yaml};
+use super::{gathered, parts_of, yaml};
 use crate::Error;
 use crate::kernel::{self, ElementPart, Kernel, LinkPart, ModelPart, Reading, UnsetPart};
 use crate::library::Target;
 use crate::project::Project;
 use crate::thing::{self, ThingDetails};
 use crate::variant::Variant;
+use schemars::JsonSchema;
+use serde::Deserialize;
 use std::collections::BTreeMap;
+use strum::{IntoStaticStr, VariantNames};
+
+/// One edit of a model. Its elements are named by id, by the last part of the id, or by name.
+#[derive(Debug, Clone, Deserialize, JsonSchema, IntoStaticStr, VariantNames)]
+#[serde(tag = "do", rename_all = "kebab-case", deny_unknown_fields)]
+#[strum(serialize_all = "kebab-case")]
+pub enum ModelOperation {
+    /// Model: adds an element.
+    AddElement {
+        /// The new element's id: letters, digits, `-` and `_`.
+        id: String,
+        /// The class it is of, as the model writes it: `Service`, or `label:Name`.
+        class: String,
+        /// Its properties: each name with its values.
+        #[serde(default)]
+        properties: BTreeMap<String, Vec<String>>,
+    },
+    /// Model: sets a property of an element to these values, in place of any it had.
+    SetProperty {
+        /// The element.
+        id: String,
+        /// The property's name.
+        property: String,
+        /// The values it is to have. At least one.
+        values: Vec<String>,
+    },
+    /// Model: takes one value of a property away from an element, or every value.
+    TakeValue {
+        /// The element.
+        id: String,
+        /// The property's name.
+        property: String,
+        /// The value to take away. Without it, every value.
+        value: Option<String>,
+    },
+    /// Model: links two elements.
+    Link {
+        /// The element the link leaves.
+        source: String,
+        /// The link's name: a property whose range is a class, or a link type.
+        property: String,
+        /// The element the link arrives at.
+        target: String,
+    },
+    /// Model: takes a link between two elements away. Both elements stay.
+    Unlink {
+        /// The element the link leaves.
+        source: String,
+        /// The link's name.
+        property: String,
+        /// The element the link arrives at.
+        target: String,
+    },
+    /// Model: removes an element, and the links to it.
+    RemoveElement {
+        /// The element.
+        id: String,
+    },
+    /// Model: puts back an element that was removed, as it stood, with the links to it.
+    PutBack {
+        /// The element's id, as the model wrote it.
+        id: String,
+    },
+}
+
+impl ModelOperation {
+    /// Returns the element the operation is done to.
+    pub(super) fn subject(&self) -> &str {
+        match self {
+            Self::AddElement { id, .. }
+            | Self::SetProperty { id, .. }
+            | Self::TakeValue { id, .. }
+            | Self::RemoveElement { id }
+            | Self::PutBack { id } => id,
+            Self::Link { source, .. } | Self::Unlink { source, .. } => source,
+        }
+    }
+
+    /// Returns the element the operation brings into being, when it does.
+    pub(super) fn adds(&self) -> Option<&str> {
+        match self {
+            Self::AddElement { id, .. } | Self::PutBack { id } => Some(id),
+            _ => None,
+        }
+    }
+
+    /// Returns the element the operation removes, when it removes one.
+    pub(super) fn removes(&self) -> Option<&str> {
+        match self {
+            Self::RemoveElement { id } => Some(id),
+            _ => None,
+        }
+    }
+
+    /// Says what the operation does, as a person would.
+    pub(super) fn says(&self) -> String {
+        match self {
+            Self::AddElement { id, class, .. } => format!("adds the {class} `{id}`"),
+            Self::SetProperty {
+                id,
+                property,
+                values,
+            } => format!("sets `{property}` of `{id}` to {}", quoted(values)),
+            Self::TakeValue {
+                id,
+                property,
+                value: Some(value),
+            } => format!("takes \"{value}\" from `{property}` of `{id}`"),
+            Self::TakeValue { id, property, .. } => {
+                format!("takes every value of `{property}` from `{id}`")
+            }
+            Self::Link {
+                source,
+                property,
+                target,
+            } => format!("links `{source}` to `{target}` by `{property}`"),
+            Self::Unlink {
+                source,
+                property,
+                target,
+            } => format!("takes away the link `{property}` from `{source}` to `{target}`"),
+            Self::RemoveElement { id } => format!("removes `{id}`"),
+            Self::PutBack { id } => format!("puts `{id}` back"),
+        }
+    }
+}
+
+/// Writes values as a sentence lists them: each in quotes, with commas between.
+fn quoted(values: &[String]) -> String {
+    let each: Vec<String> = values.iter().map(|value| format!("\"{value}\"")).collect();
+    each.join(", ")
+}
 
 /// A model as its files write it, with Gulliver's reading of it to ask about.
 struct Model<'a> {
@@ -176,133 +310,186 @@ impl Model<'_> {
     }
 
     /// Writes an operation into a part of the model.
-    fn apply(&mut self, operation: &Operation, part: &mut ModelPart) -> Result<(), Error> {
+    fn apply(&mut self, operation: &ModelOperation, part: &mut ModelPart) -> Result<(), Error> {
+        use ModelOperation as Does;
         match operation {
-            Operation::AddElement {
+            Does::AddElement {
                 id,
                 class,
                 properties,
-            } => {
-                if self.types(id).is_some() {
-                    return Err(Error::Invalid(format!(
-                        "`{}` already has an element with the id `{id}`.",
-                        self.target.id
-                    )));
-                }
-                let fits = id
-                    .chars()
-                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
-                    && id.chars().next().is_some_and(|c| c != '-');
-                if !fits {
-                    return Err(Error::Invalid(format!(
-                        "`{id}` cannot be an element's id: an id is letters, digits, `-` and \
-                         `_`, and does not begin with `-`."
-                    )));
-                }
-                part.elements.push(ElementPart {
-                    id: id.clone(),
-                    types: vec![class.clone()],
-                    properties: properties.clone(),
-                    references: BTreeMap::new(),
-                });
-            }
-            Operation::SetProperty {
+            } => self.add_element(id, class, properties, part),
+            Does::SetProperty {
                 id,
                 property,
                 values,
-            } => {
-                if values.is_empty() {
-                    return Err(Error::Invalid(format!(
-                        "`set-property` needs at least one value. `take-value` takes every value \
-                         of `{property}` away."
-                    )));
-                }
-                let (id, now) = self.own(id)?;
-                if said(&now, property) == sorted(values) {
-                    return Err(Error::Invalid(format!(
-                        "`{id}` already says that for `{property}`."
-                    )));
-                }
-                if has(&now, property) {
-                    part.unset.push(UnsetPart {
-                        id: id.clone(),
-                        property: property.clone(),
-                        value: None,
-                    });
-                }
-                part.elements.push(ElementPart {
-                    types: self.types(&id).unwrap_or_default(),
-                    id,
-                    properties: BTreeMap::from([(property.clone(), values.clone())]),
-                    references: BTreeMap::new(),
-                });
-            }
-            Operation::TakeValue {
+            } => self.set_property(id, property, values, part),
+            Does::TakeValue {
                 id,
                 property,
                 value,
-            } => {
-                let (id, now) = self.own(id)?;
-                if !has(&now, property) {
-                    return Err(Error::Invalid(format!(
-                        "`{id}` has no value for `{property}` to take away."
-                    )));
-                }
-                part.unset.push(UnsetPart {
-                    id,
-                    property: property.clone(),
-                    value: value.clone(),
-                });
-            }
-            Operation::Link {
+            } => self.take_value(id, property, value.as_deref(), part),
+            Does::Link {
                 source,
                 property,
                 target,
-            } => {
-                if self.is_linked(source, property, target) {
-                    return Err(Error::Invalid(format!(
-                        "`{source}` is already linked to `{target}` by `{property}`."
-                    )));
-                }
-                part.links.push(LinkPart {
-                    source: self.end(source)?,
-                    property: property.clone(),
-                    target: self.end(target)?,
-                });
-            }
-            Operation::Unlink {
+            } => self.link(source, property, target, part),
+            Does::Unlink {
                 source,
                 property,
                 target,
-            } => {
-                let (source, target) = (self.end(source)?, self.end(target)?);
-                if !self.is_linked(&source, property, &target) {
-                    return Err(Error::Invalid(format!(
-                        "`{source}` has no link to `{target}` by `{property}` to take away."
-                    )));
-                }
+            } => self.unlink(source, property, target, part),
+            Does::RemoveElement { id } => self.remove_element(id, part),
+            Does::PutBack { id } => self.put_back(id, part),
+        }
+    }
+
+    /// Declares a new element, of an id the model does not have.
+    fn add_element(
+        &self,
+        id: &str,
+        class: &str,
+        properties: &BTreeMap<String, Vec<String>>,
+        part: &mut ModelPart,
+    ) -> Result<(), Error> {
+        if self.types(id).is_some() {
+            return Err(Error::Invalid(format!(
+                "`{}` already has an element with the id `{id}`.",
+                self.target.id
+            )));
+        }
+        let fits = id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+            && id.chars().next().is_some_and(|c| c != '-');
+        if !fits {
+            return Err(Error::Invalid(format!(
+                "`{id}` cannot be an element's id: an id is letters, digits, `-` and `_`, and \
+                 does not begin with `-`."
+            )));
+        }
+        part.elements.push(ElementPart {
+            id: id.to_string(),
+            types: vec![class.to_string()],
+            properties: properties.clone(),
+            references: BTreeMap::new(),
+        });
+        Ok(())
+    }
+
+    /// Gives a property of an element these values: takes away what it had, then declares them.
+    fn set_property(
+        &mut self,
+        id: &str,
+        property: &str,
+        values: &[String],
+        part: &mut ModelPart,
+    ) -> Result<(), Error> {
+        if values.is_empty() {
+            return Err(Error::Invalid(format!(
+                "`set-property` needs at least one value. `take-value` takes every value of \
+                 `{property}` away."
+            )));
+        }
+        let (id, now) = self.own(id)?;
+        if said(&now, property) == sorted(values) {
+            return Err(Error::Invalid(format!(
+                "`{id}` already says that for `{property}`."
+            )));
+        }
+        if has(&now, property) {
+            part.unset.push(UnsetPart {
+                id: id.clone(),
+                property: property.to_string(),
+                value: None,
+            });
+        }
+        part.elements.push(ElementPart {
+            types: self.types(&id).unwrap_or_default(),
+            id,
+            properties: BTreeMap::from([(property.to_string(), values.to_vec())]),
+            references: BTreeMap::new(),
+        });
+        Ok(())
+    }
+
+    /// Takes one value of a property away from an element, or with no value named, every one.
+    fn take_value(
+        &mut self,
+        id: &str,
+        property: &str,
+        value: Option<&str>,
+        part: &mut ModelPart,
+    ) -> Result<(), Error> {
+        let (id, now) = self.own(id)?;
+        if !has(&now, property) {
+            return Err(Error::Invalid(format!(
+                "`{id}` has no value for `{property}` to take away."
+            )));
+        }
+        part.unset.push(UnsetPart {
+            id,
+            property: property.to_string(),
+            value: value.map(str::to_string),
+        });
+        Ok(())
+    }
+
+    /// Links two elements that are not linked so already.
+    fn link(
+        &mut self,
+        source: &str,
+        property: &str,
+        target: &str,
+        part: &mut ModelPart,
+    ) -> Result<(), Error> {
+        if self.is_linked(source, property, target) {
+            return Err(Error::Invalid(format!(
+                "`{source}` is already linked to `{target}` by `{property}`."
+            )));
+        }
+        part.links.push(LinkPart {
+            source: self.end(source)?,
+            property: property.to_string(),
+            target: self.end(target)?,
+        });
+        Ok(())
+    }
+
+    /// Takes away a link there is between two elements.
+    fn unlink(
+        &mut self,
+        source: &str,
+        property: &str,
+        target: &str,
+        part: &mut ModelPart,
+    ) -> Result<(), Error> {
+        let (source, target) = (self.end(source)?, self.end(target)?);
+        if !self.is_linked(&source, property, &target) {
+            return Err(Error::Invalid(format!(
+                "`{source}` has no link to `{target}` by `{property}` to take away."
+            )));
+        }
+        part.unlink.push(LinkPart {
+            source,
+            property: property.to_string(),
+            target,
+        });
+        Ok(())
+    }
+
+    /// Removes an element of the model's own, and the links its other elements have to it.
+    fn remove_element(&mut self, id: &str, part: &mut ModelPart) -> Result<(), Error> {
+        let (id, now) = self.own(id)?;
+        for link in &now.into {
+            if let Some(source) = self.own_id(&link.id) {
                 part.unlink.push(LinkPart {
                     source,
-                    property: property.clone(),
-                    target,
+                    property: link.name.clone(),
+                    target: id.clone(),
                 });
             }
-            Operation::RemoveElement { id } => {
-                let (id, now) = self.own(id)?;
-                for link in &now.into {
-                    if let Some(source) = self.own_id(&link.id) {
-                        part.unlink.push(LinkPart {
-                            source,
-                            property: link.name.clone(),
-                            target: id.clone(),
-                        });
-                    }
-                }
-                part.retract.push(id);
-            }
-            Operation::PutBack { id } => self.put_back(id, part)?,
-            _ => unreachable!("`change` gives a model only a model's operations"),
         }
+        part.retract.push(id);
         Ok(())
     }
 }
@@ -345,7 +532,7 @@ pub fn part(
     project: &Project,
     kernel: &mut Kernel,
     target: &Target,
-    operation: &Operation,
+    operation: &ModelOperation,
 ) -> Result<String, Error> {
     let parts = parts_of(kernel, target, kernel::read_model)?;
     let mut model = Model {

@@ -527,17 +527,7 @@ pub fn view(
             scene.before = beside.map(|beside| beside.picture(comparison));
             picture(scene)?
         }
-        Show::Text(words) => {
-            let whole = in_full(kernel, target)?;
-            let legend = legend_of(project, target);
-            let told = Told {
-                words,
-                target,
-                legend: legend.as_ref(),
-            };
-            Shown::Words(told.worded(&whole, beside, &comparison))
-        }
-        Show::Changes(words) => {
+        Show::Text(words) | Show::Changes(words) => {
             let whole = in_full(kernel, target)?;
             let legend = legend_of(project, target);
             let told = Told {
@@ -546,7 +536,9 @@ pub fn view(
                 legend: legend.as_ref(),
             };
             let mut text = told.worded(&whole, beside, &comparison);
-            compare::words::only_changed(&mut text);
+            if matches!(ask.view()?.show, Show::Changes(_)) {
+                compare::words::only_changed(&mut text);
+            }
             Shown::Words(text)
         }
         Show::Tables(tables) => {
@@ -643,8 +635,8 @@ fn marks_key() -> Vec<Key> {
     ]
 }
 
-/// Makes a picture: resolves the view, then groups and colours it, holds it to the budget, and
-/// places and draws it. A picture that is too much to draw even folded is answered as tables.
+/// Makes a picture: resolves the view, marks it, groups and colours it, holds it to the budget,
+/// and places and draws it. A picture that is too much to draw even folded is answered as tables.
 fn picture(mut scene: Scene) -> Result<Shown, Error> {
     let Show::Picture(resolve) = scene.view.show else {
         return Err(Error::Internal(
@@ -659,20 +651,7 @@ fn picture(mut scene: Scene) -> Result<Shown, Error> {
         ));
     }
     let mut resolved = resolve(&mut scene)?;
-    let compared = scene.before.take();
-    let in_full = compared
-        .as_ref()
-        .filter(|before| before.marking == Marking::Full);
-    if let Some(before) = in_full {
-        compare::picture::mark(&mut resolved, before);
-        // A thing that was removed is grouped and coloured as it was.
-        for (id, package) in &before.package {
-            let known = scene.package.entry(id.clone());
-            known.or_insert_with(|| package.clone());
-        }
-    } else if let Some(before) = &compared {
-        compare::picture::sign(&mut resolved, &before.comparison);
-    }
+    let marking = marked(&mut scene, &mut resolved);
     // Grouping by class takes the class off each element, so the classes are read first.
     let classes = reshape::classes(&resolved);
     let mut graph = match settings.group {
@@ -683,24 +662,16 @@ fn picture(mut scene: Scene) -> Result<Shown, Error> {
     // A thing keeps its colour from one view to the next: a schema's classes are coloured by
     // package however they are grouped, and a model's elements by class unless grouped by package.
     let by_package = target.kind == Kind::Schema || settings.group == Group::Package;
+    let named = if by_package { &scene.package } else { &classes };
     let mut key = match (settings.colour, scene.key.take()) {
         (Colour::File, _) => colour::by_file(scene.project, scene.kernel, target, &mut graph)?,
         (Colour::Usual, Some(own)) => own,
-        (Colour::Usual, None) if by_package => colour::by_name(&mut graph, &scene.package),
-        (Colour::Usual, None) => colour::by_name(&mut graph, &classes),
+        (Colour::Usual, None) => colour::by_name(&mut graph, named),
     };
-    if in_full.is_some() {
+    if marking == Some(Marking::Full) {
         key.extend(marks_key());
     }
-    let (mut containers, mut groups) = (Vec::new(), Vec::new());
-    graph.walk(&mut |node| {
-        if !node.children.is_empty() {
-            containers.push(node.id.clone());
-        }
-        if node.grouping {
-            groups.push(node.id.clone());
-        }
-    });
+    let Boxes { containers, groups } = Boxes::of(&graph);
     let title = format!("{} of {}", scene.view.title, target.id);
     let asked = Asked {
         shut: scene.ask.shut.as_deref(),
@@ -715,7 +686,7 @@ fn picture(mut scene: Scene) -> Result<Shown, Error> {
                 view: scene.view.name,
                 title,
                 row: target.kind.thing(),
-                under: if by_package { &scene.package } else { &classes },
+                under: named,
             };
             return Ok(Shown::Tables(listing.of(&graph, over)));
         }
@@ -740,6 +711,46 @@ fn picture(mut scene: Scene) -> Result<Shown, Error> {
         groups,
         versions: Versions::default(),
     }))
+}
+
+/// Marks a resolved picture with how it differs from the version the scene is set beside, and
+/// returns how much of the difference it now shows. In full, what was removed is drawn in, and
+/// is grouped and coloured as it was; else only what was added or changed is signed.
+fn marked(scene: &mut Scene, resolved: &mut Graph) -> Option<Marking> {
+    let before = scene.before.take()?;
+    match before.marking {
+        Marking::Full => {
+            compare::picture::mark(resolved, &before);
+            for (id, package) in &before.package {
+                let known = scene.package.entry(id.clone());
+                known.or_insert_with(|| package.clone());
+            }
+        }
+        Marking::Signs => compare::picture::sign(resolved, &before.comparison),
+    }
+    Some(before.marking)
+}
+
+/// The boxes of a picture that hold others, and those that are only groupings.
+struct Boxes {
+    containers: Vec<String>,
+    groups: Vec<String>,
+}
+
+impl Boxes {
+    /// Finds them in a picture that has been grouped.
+    fn of(graph: &Graph) -> Boxes {
+        let (mut containers, mut groups) = (Vec::new(), Vec::new());
+        graph.walk(&mut |node| {
+            if !node.children.is_empty() {
+                containers.push(node.id.clone());
+            }
+            if node.grouping {
+                groups.push(node.id.clone());
+            }
+        });
+        Boxes { containers, groups }
+    }
 }
 
 /// Counts the things and the links among a picture's shapes. A container that is only a grouping

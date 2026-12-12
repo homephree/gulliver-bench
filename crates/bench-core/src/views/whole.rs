@@ -55,12 +55,21 @@ fn clip(text: &str, most: usize) -> String {
         text.to_string()
     }
 }
+/// What a schema's classes declare.
+#[derive(Default)]
+struct Declared {
+    /// Each class's properties, as the rows of its box.
+    rows: BTreeMap<String, Vec<Row>>,
+    /// A link for each property that holds another class.
+    links: Vec<Link>,
+}
 
-/// A schema: its classes, each with its properties, and the links between them.
-fn schema(kernel: &mut Kernel, target: &Target) -> Result<Whole, Error> {
-    let seen = kernel.view(target)?;
-    let mut rows: BTreeMap<String, Vec<Row>> = BTreeMap::new();
-    let mut links = Vec::new();
+/// Reads what a schema's classes declare.
+fn declared(kernel: &mut Kernel, target: &Target) -> Result<Declared, Error> {
+    let Declared {
+        mut rows,
+        mut links,
+    } = Declared::default();
     for cells in kernel.select(target, PROPERTIES)?.rows {
         let cell = |at: usize| {
             cells
@@ -96,6 +105,16 @@ fn schema(kernel: &mut Kernel, target: &Target) -> Result<Whole, Error> {
             });
         }
     }
+    Ok(Declared { rows, links })
+}
+
+/// A schema: its classes, each with its properties, and the links between them.
+fn schema(kernel: &mut Kernel, target: &Target) -> Result<Whole, Error> {
+    let seen = kernel.view(target)?;
+    let Declared {
+        mut rows,
+        mut links,
+    } = declared(kernel, target)?;
     let mut package = HashMap::new();
     let mut nodes = Vec::new();
     for thing in seen.things {

@@ -44,7 +44,7 @@ use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
-use strum::{Display, EnumString, VariantArray};
+use strum::{Display, EnumMessage, EnumString, VariantArray};
 use ts_rs::TS;
 
 /// What the bench thread owns: the open project, and every library Gulliver has loaded for it:
@@ -172,7 +172,11 @@ pub struct Argument {
 pub struct Nothing {}
 
 /// A command of the bench. Its name, in a call and in an answer alike, is this in lower case.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS, Display, EnumString, VariantArray)]
+/// What is written of each here is what the bench says the command is for: `commands`, `help`
+/// and the agent's tools all give it.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Serialize, TS, Display, EnumString, VariantArray, EnumMessage,
+)]
 #[serde(rename_all = "kebab-case")]
 #[strum(
     serialize_all = "kebab-case",
@@ -181,73 +185,108 @@ pub struct Nothing {}
 )]
 #[ts(export_to = "answers.ts", rename_all = "kebab-case")]
 pub enum Command {
-    /// The open project, and whose changes these are.
+    /// The open project: its title, what it is about, where its files are, and whose changes these
+    /// are.
     Project,
-    /// Opens another project.
+    /// Opens another project in place of the open one: a project file, or the folder it is in.
     Open,
-    /// What a folder holds that a project could be made of.
+    /// Looks at a folder to see what a project could be made of: the schemas and models in it, the
+    /// library entries that would select them, and what they need that is not there. It writes
+    /// nothing.
     Survey,
-    /// Makes a folder into a project, and opens it.
+    /// Makes a folder into a project and opens it: writes its project file, and its library file
+    /// where it has none. Nothing that is there already is changed.
     NewProject,
-    /// What is on the library.
+    /// What is on the library: every schema and model with the files that make it up, common's
+    /// tests, and any file that could not be read.
     Library,
-    /// One schema's classes, or one model's elements, by package.
+    /// One schema's classes, or one model's elements, grouped by package.
     Contents,
-    /// The views there are of a schema or a model.
+    /// The views there are of a schema or a model: what each shows, and what a person can set about
+    /// it.
     Views,
-    /// One view of a schema or a model.
+    /// One view of a schema or a model: words, tables, a picture (SVG, laid out) with what its
+    /// colours mean, or, for the matrix, a grid. A picture too large to read is drawn folded, or
+    /// listed as tables.
     View,
-    /// One class or element, as the properties pane shows it.
+    /// One class or element: what it is, its properties with the file that says each, its links out
+    /// and in, and what became of it since another version.
     Thing,
-    /// Things anywhere on the library, by name or id.
+    /// Finds classes and elements anywhere on the library by part of a name or an id.
     Find,
-    /// Shows a file of the project in the computer's file manager.
+    /// Shows a file of the project in the computer's own file manager, on the machine the bench is
+    /// running on.
     Reveal,
-    /// Common and the variants there are.
+    /// Common and every variant the person can read: the shared ones and their own, with what each
+    /// is for.
     Variants,
-    /// A new variant of the person's own.
+    /// Makes a new variant of the person's own, to put changes in. Nobody else sees it until it is
+    /// shared.
     NewVariant,
-    /// One change to a schema or a model, written into a variant.
+    /// Makes one change to a schema or a model: one operation, written as the next file of the
+    /// person's own changes to the variant, and checked. Common is never written.
     Change,
-    /// A variant's changes, with what its check finds wrong.
+    /// A variant's changes, newest first: who made each, when and what it did, with what Gulliver's
+    /// check finds wrong.
     Changes,
-    /// Takes back the person's last change to a variant.
+    /// Takes back the person's last change to a variant, by removing its file.
     Undo,
-    /// Shares the person's changes to a variant with everyone on the project.
+    /// Shares the person's changes to a variant: moves them to where everyone on the project reads
+    /// them. What that would overrule that someone else put there is listed first, and nothing is
+    /// written over it unless the call says so.
     Share,
-    /// Replaces a variant's changes with the fewest files that say the same.
+    /// Compacts a variant: replaces its change files with the fewest that say the same, one for
+    /// each schema or model and package. The old files and the new are read and compared first, and
+    /// nothing is replaced unless they say the same.
     Compact,
-    /// Folds a shared variant into common, under common's tests.
+    /// Adopts a shared variant: folds it into common's own files, so that common says what the
+    /// variant said, and takes the variant away. Common's tests are run on the variant first, and
+    /// what would be written is proved to say the same. Nothing is written unless the call says
+    /// `write: yes`.
     Adopt,
-    /// The texts of a version: Markdown that points at the model.
+    /// The texts of a version: Markdown files that point at the model. Each says whose it is, how
+    /// it differs from common's, and how many of its links point at nothing.
     Texts,
-    /// Starts a text from a view.
+    /// Starts a text from a view: the view's words as Markdown, or its picture, in a file among
+    /// your own changes to the variant. It does not write over a text.
     NewText,
-    /// One text, as it is written and as it is shown.
+    /// One text: its Markdown as it is written, the same as HTML with its links to things and its
+    /// pictures found, and every link and picture that points at nothing, with its line.
     ReadText,
-    /// Writes a text of the person's own.
+    /// Writes a text of your own: the whole file, as given, among your own changes to the variant.
+    /// Answers the text as `read-text` does, with what its links point at.
     WriteText,
-    /// How two versions differ: common and a variant, or two variants.
+    /// How two versions differ, common or any variant with any other: every class and element
+    /// added, removed or changed, with what changed in each, and what the check finds wrong in one
+    /// and not in the other. `view` with `against` draws the same on a picture.
     Compare,
-    /// What Gulliver's check finds wrong in a version.
+    /// What Gulliver's check finds wrong in a version: in one schema or model, or in all of them,
+    /// with the links in its texts that point at nothing.
     Check,
-    /// A question asked of a schema or a model, in SPARQL.
+    /// Asks a schema or a model a question in SPARQL: a SELECT's rows, or an ASK's answer. Nothing
+    /// is written. The skill `querying` says how the data is shaped.
     Query,
-    /// A schema said whole: every class and property.
+    /// A schema said whole, in Markdown: every package, every class with what it is for, every
+    /// property with what it holds. Read it before writing a model.
     Digest,
-    /// One file of the project, as text.
+    /// One file as text: any file in the project's folder, or of its library, but not another
+    /// person's unshared changes.
     ReadFile,
-    /// Writes one file inside the person's own changes.
+    /// Writes one file, whole, inside a variant of your own changes, and answers with what the
+    /// variant's check finds now. Anywhere else is refused.
     WriteFile,
-    /// What can be added or set.
+    /// What can be added or set: the classes there are to choose from, the properties the selected
+    /// thing may be given, and what was removed and can be put back.
     Offers,
-    /// Whether the library's files have changed.
+    /// Looks at the library's files again. Its answer changes when any of them has: how the window
+    /// knows to redraw.
     Stamp,
-    /// The guide's topics, or one of them.
+    /// The guide: its topics, or one topic's text.
     Guide,
-    /// The skills: how to do what an agent is here to do.
+    /// The skills, or one skill's method: how to work in a variant, query, read a check and change
+    /// a schema.
     Skill,
-    /// This table.
+    /// This table: every command, what it is for and what it takes.
     Commands,
 }
 
@@ -265,7 +304,7 @@ pub struct CommandSummary {
     /// The command.
     pub name: Command,
     /// What the command is for, as a sentence.
-    pub about: &'static str,
+    pub about: String,
     /// The arguments it takes.
     pub takes: Vec<Argument>,
     /// How far it reaches: an agent is offered only what stays within the open project.
@@ -309,146 +348,10 @@ impl Command {
     /// Every command, in the order they are listed in.
     pub const ALL: &'static [Command] = <Command as VariantArray>::VARIANTS;
 
-    /// Returns what the command is for, as a sentence.
-    pub fn about(self) -> &'static str {
-        match self {
-            Command::Project => {
-                "The open project: its title, what it is about, where its files are, and whose \
-                 changes these are."
-            }
-            Command::Open => {
-                "Opens another project in place of the open one: a project file, or the folder \
-                 it is in."
-            }
-            Command::Survey => {
-                "Looks at a folder to see what a project could be made of: the schemas and \
-                 models in it, the library entries that would select them, and what they need \
-                 that is not there. It writes nothing."
-            }
-            Command::NewProject => {
-                "Makes a folder into a project and opens it: writes its project file, and its \
-                 library file where it has none. Nothing that is there already is changed."
-            }
-            Command::Library => {
-                "What is on the library: every schema and model with the files that make it up, \
-                 common's tests, and any file that could not be read."
-            }
-            Command::Contents => {
-                "One schema's classes, or one model's elements, grouped by package."
-            }
-            Command::Views => {
-                "The views there are of a schema or a model: what each shows, and what a person can \
-                 set about it."
-            }
-            Command::View => {
-                "One view of a schema or a model: words, tables, a picture (SVG, laid out) with \
-                 what its colours mean, or, for the matrix, a grid. A picture too large to read \
-                 is drawn folded, or listed as tables."
-            }
-            Command::Thing => {
-                "One class or element: what it is, its properties with the file that says each, its \
-                 links out and in, and what became of it since another version."
-            }
-            Command::Find => {
-                "Finds classes and elements anywhere on the library by part of a name or an id."
-            }
-            Command::Reveal => {
-                "Shows a file of the project in the computer's own file manager, on the machine \
-                 the bench is running on."
-            }
-            Command::Variants => {
-                "Common and every variant the person can read: the shared ones and their own, \
-                 with what each is for."
-            }
-            Command::NewVariant => {
-                "Makes a new variant of the person's own, to put changes in. Nobody else sees it \
-                 until it is shared."
-            }
-            Command::Change => {
-                "Makes one change to a schema or a model: one operation, written as the next file \
-                 of the person's own changes to the variant, and checked. Common is never written."
-            }
-            Command::Changes => {
-                "A variant's changes, newest first: who made each, when and what it did, with \
-                 what Gulliver's check finds wrong."
-            }
-            Command::Undo => {
-                "Takes back the person's last change to a variant, by removing its file."
-            }
-            Command::Share => {
-                "Shares the person's changes to a variant: moves them to where everyone on the \
-                 project reads them. What that would overrule that someone else put there is \
-                 listed first, and nothing is written over it unless the call says so."
-            }
-            Command::Compact => {
-                "Compacts a variant: replaces its change files with the fewest that say the same, \
-                 one for each schema or model and package. The old files and the new are read \
-                 and compared first, and nothing is replaced unless they say the same."
-            }
-            Command::Adopt => {
-                "Adopts a shared variant: folds it into common's own files, so that common says \
-                 what the variant said, and takes the variant away. Common's tests are run on \
-                 the variant first, and what would be written is proved to say the same. Nothing \
-                 is written unless the call says `write: yes`."
-            }
-            Command::Texts => {
-                "The texts of a version: Markdown files that point at the model. Each says whose \
-                 it is, how it differs from common's, and how many of its links point at nothing."
-            }
-            Command::ReadText => {
-                "One text: its Markdown as it is written, the same as HTML with its links to \
-                 things and its pictures found, and every link and picture that points at \
-                 nothing, with its line."
-            }
-            Command::NewText => {
-                "Starts a text from a view: the view's words as Markdown, or its picture, in a \
-                 file among your own changes to the variant. It does not write over a text."
-            }
-            Command::WriteText => {
-                "Writes a text of your own: the whole file, as given, among your own changes to \
-                 the variant. Answers the text as `read-text` does, with what its links point at."
-            }
-            Command::Compare => {
-                "How two versions differ, common or any variant with any other: every class and \
-                 element added, removed or changed, with what changed in each, and what the \
-                 check finds wrong in one and not in the other. `view` with `against` draws the \
-                 same on a picture."
-            }
-            Command::Offers => {
-                "What can be added or set: the classes there are to choose from, the properties \
-                 the selected thing may be given, and what was removed and can be put back."
-            }
-            Command::Stamp => {
-                "Looks at the library's files again. Its answer changes when any of them has: how \
-                 the window knows to redraw."
-            }
-            Command::Check => {
-                "What Gulliver's check finds wrong in a version: in one schema or model, or in \
-                 all of them, with the links in its texts that point at nothing."
-            }
-            Command::Query => {
-                "Asks a schema or a model a question in SPARQL: a SELECT's rows, or an ASK's \
-                 answer. Nothing is written. The skill `querying` says how the data is shaped."
-            }
-            Command::Digest => {
-                "A schema said whole, in Markdown: every package, every class with what it is \
-                 for, every property with what it holds. Read it before writing a model."
-            }
-            Command::ReadFile => {
-                "One file as text: any file in the project's folder, or of its library, but \
-                 not another person's unshared changes."
-            }
-            Command::WriteFile => {
-                "Writes one file, whole, inside a variant of your own changes, and answers with \
-                 what the variant's check finds now. Anywhere else is refused."
-            }
-            Command::Guide => "The guide: its topics, or one topic's text.",
-            Command::Skill => {
-                "The skills, or one skill's method: how to work in a variant, query, read a \
-                 check and change a schema."
-            }
-            Command::Commands => "This table: every command, what it is for and what it takes.",
-        }
+    /// Returns what the command is for, as a sentence or a few: what its documentation says.
+    pub fn about(self) -> String {
+        let said = self.get_documentation().unwrap_or_default();
+        said.split_whitespace().collect::<Vec<_>>().join(" ")
     }
 
     /// Returns the JSON Schema of what the command takes: an object, each argument a property
@@ -525,198 +428,123 @@ impl Command {
         )
     }
 
-    /// Answers `view`, as what it is before it is written as JSON: a picture, a grid, words or
-    /// tables.
-    fn shown(
-        self,
-        held: &mut Option<Desk>,
-        person: &str,
-        arguments: &Value,
-    ) -> Result<views::Shown, Error> {
-        let ask: views::Ask = self.read(arguments)?;
-        let desk = opened(held)?;
-        let beside = match ask.set_beside()? {
-            Some(beside) => {
-                let (project, kernel) = desk.reading(person, &beside.0)?;
-                Some(views::Beside::read(project, kernel, &ask, beside)?)
-            }
-            None => None,
-        };
-        let (project, kernel) = desk.reading(person, &ask.variant)?;
-        views::view(project, kernel, &ask, beside)
-    }
-
     /// Runs the command for one person, and gives its answer as JSON. `held` is the open project,
     /// if there is one; `open` and `new-project` put another in its place.
     fn run(self, held: &mut Option<Desk>, person: &str, arguments: &Value) -> Result<Value, Error> {
+        use Command as C;
         match self {
-            Command::Project => {
+            C::Open => json(open(held, person, &self.read(arguments)?)),
+            C::NewProject => json(new_project(held, person, &self.read(arguments)?)),
+            C::Survey => json(setup::survey(&self.read(arguments)?)),
+            C::Commands => {
+                let Nothing {} = self.read(arguments)?;
+                json(Ok(table()))
+            }
+            C::Project => {
                 let Nothing {} = self.read(arguments)?;
                 json(Ok(opened(held)?.project.summary(person)))
             }
-            Command::Open => {
-                let Open { project } = self.read(arguments)?;
-                let desk = Desk::open(Path::new(project.trim()))?;
-                let summary = desk.project.summary(person);
-                *held = Some(desk);
-                json(Ok(summary))
+            C::Variants => {
+                let Nothing {} = self.read(arguments)?;
+                json(Ok(variant::list(&opened(held)?.project, person)))
             }
-            Command::Survey => json(setup::survey(&self.read(arguments)?)),
-            Command::NewProject => {
-                let (desk, made) = setup::new_project(person, &self.read(arguments)?)?;
-                *held = Some(desk);
-                json(Ok(made))
-            }
-            Command::Library => {
-                let OfLibrary { variant } = self.read(arguments)?;
-                let (project, kernel) = opened(held)?.reading(person, &variant)?;
-                json(library::listed(project, kernel))
-            }
-            Command::Contents => {
-                let OfTarget { target, variant } = self.read(arguments)?;
-                let desk = opened(held)?;
-                let since_common = (&Variant::Common, &variant);
-                let comparison = desk.compared(person, since_common, &target)?;
-                let (_, kernel) = desk.reading(person, &variant)?;
-                let contents = library::contents(kernel, &target);
-                json(contents.map(|contents| contents.compared(&comparison)))
-            }
-            Command::Views => {
+            C::Library => json(listed_library(
+                opened(held)?,
+                person,
+                &self.read(arguments)?,
+            )),
+            C::Contents => json(contents(opened(held)?, person, &self.read(arguments)?)),
+            C::Views => {
                 let OfTarget { target, .. } = self.read(arguments)?;
                 opened(held)?;
                 json(Ok(views::catalogue(&target)))
             }
-            Command::View => json(self.shown(held, person, arguments)),
-            Command::Thing => {
-                let ask: thing::Ask = self.read(arguments)?;
-                let desk = opened(held)?;
-                let (project, kernel) = desk.reading(person, &ask.variant)?;
-                let mut details = thing::thing(project, kernel, &ask)?;
-                let variant = &ask.variant;
-                details.mentioned = texts::mentions(project, kernel, person, variant, &details.id)?;
-                json(match ask.set_beside() {
-                    Some(against) => {
-                        let versions = (&against, &ask.variant);
-                        let comparison = desk.compared(person, versions, &ask.target)?;
-                        Ok(details.compared(against, &comparison))
-                    }
-                    None => Ok(details),
-                })
-            }
-            Command::Find => {
+            C::View => json(shown(opened(held)?, person, &self.read(arguments)?)),
+            C::Thing => json(thing(opened(held)?, person, &self.read(arguments)?)),
+            C::Find => {
                 let ask: find::Ask = self.read(arguments)?;
                 let (_, kernel) = opened(held)?.reading(person, &ask.variant)?;
                 json(find::find(kernel, &ask))
             }
-            Command::Reveal => {
-                let ask: project::Reveal = self.read(arguments)?;
-                json(project::reveal(&opened(held)?.project, &ask))
-            }
-            Command::Variants => {
-                let Nothing {} = self.read(arguments)?;
-                json(Ok(variant::list(&opened(held)?.project, person)))
-            }
-            Command::NewVariant => {
-                let ask: variant::New = self.read(arguments)?;
-                json(variant::new(&opened(held)?.project, person, &ask))
-            }
-            Command::Change => {
-                let ask: change::Ask = self.read(arguments)?;
-                json(change::change(opened(held)?, person, &ask))
-            }
-            Command::Changes => {
-                let ask: change::OfVariant = self.read(arguments)?;
-                json(change::changes(opened(held)?, person, &ask))
-            }
-            Command::Undo => {
-                let ask: change::OfVariant = self.read(arguments)?;
-                json(change::undo(&opened(held)?.project, person, &ask))
-            }
-            Command::Share => {
-                let ask: share::Ask = self.read(arguments)?;
-                json(share::share(opened(held)?, person, &ask))
-            }
-            Command::Compact => {
-                let ask: compact::Ask = self.read(arguments)?;
-                json(compact::compact(&opened(held)?.project, person, &ask))
-            }
-            Command::Adopt => {
-                let ask: adopt::Ask = self.read(arguments)?;
-                json(adopt::adopt(&opened(held)?.project, &ask))
-            }
-            Command::Texts => {
+            C::Reveal => json(project::reveal(
+                &opened(held)?.project,
+                &self.read(arguments)?,
+            )),
+            C::NewVariant => json(variant::new(
+                &opened(held)?.project,
+                person,
+                &self.read(arguments)?,
+            )),
+            C::Change => json(change::change(
+                opened(held)?,
+                person,
+                &self.read(arguments)?,
+            )),
+            C::Changes => json(change::changes(
+                opened(held)?,
+                person,
+                &self.read(arguments)?,
+            )),
+            C::Undo => json(change::undo(
+                &opened(held)?.project,
+                person,
+                &self.read(arguments)?,
+            )),
+            C::Share => json(share::share(opened(held)?, person, &self.read(arguments)?)),
+            C::Compact => json(compact::compact(
+                &opened(held)?.project,
+                person,
+                &self.read(arguments)?,
+            )),
+            C::Adopt => json(adopt::adopt(&opened(held)?.project, &self.read(arguments)?)),
+            C::Texts => {
                 let ask: texts::OfVariant = self.read(arguments)?;
                 let (project, kernel) = opened(held)?.reading(person, &ask.variant)?;
                 json(texts::texts(project, kernel, person, &ask.variant))
             }
-            Command::ReadText => {
+            C::ReadText => {
                 let ask: texts::OfText = self.read(arguments)?;
                 let (project, kernel) = opened(held)?.reading(person, &ask.variant)?;
                 json(texts::read(project, kernel, person, &ask))
             }
-            Command::NewText => {
-                let ask: texts::New = self.read(arguments)?;
-                json(texts::new(opened(held)?, person, &ask))
-            }
-            Command::WriteText => {
-                let ask: texts::Write = self.read(arguments)?;
-                json(texts::write(opened(held)?, person, &ask))
-            }
-            Command::Compare => {
-                let ask: compare::Ask = self.read(arguments)?;
-                let desk = opened(held)?;
-                let (_, from) = desk.reading(person, &ask.from)?;
-                let from = Side::read(from, ask.target.as_ref())?;
-                let (_, to) = desk.reading(person, &ask.to)?;
-                let to = Side::read(to, ask.target.as_ref())?;
-                json(Ok(compare::between(&ask, &from, &to)))
-            }
-            Command::Offers => {
+            C::NewText => json(texts::new(opened(held)?, person, &self.read(arguments)?)),
+            C::WriteText => json(texts::write(opened(held)?, person, &self.read(arguments)?)),
+            C::Compare => json(compared(opened(held)?, person, &self.read(arguments)?)),
+            C::Offers => {
                 let ask: offers::Ask = self.read(arguments)?;
                 let (project, kernel) = opened(held)?.reading(person, &ask.variant)?;
                 json(offers::offers(project, kernel, &ask))
             }
-            Command::Stamp => {
-                let OfLibrary { variant } = self.read(arguments)?;
-                let (project, kernel) = opened(held)?.reading(person, &variant)?;
-                let texts = texts::fingerprint(project, person, &variant);
-                json(kernel.refresh().map(|library| Stamp::of(library, texts)))
-            }
-            Command::Guide => {
-                let project = &opened(held)?.project;
-                match self.read(arguments)? {
-                    guide::Ask { topic: Some(name) } => json(guide::topic(project, &name)),
-                    guide::Ask { topic: None } => json(Ok(guide::topics(project))),
+            C::Stamp => json(stamp(opened(held)?, person, &self.read(arguments)?)),
+            C::Guide => match self.read(arguments)? {
+                guide::Ask { topic: Some(name) } => {
+                    json(guide::topic(&opened(held)?.project, &name))
                 }
-            }
-            Command::Check => {
+                guide::Ask { topic: None } => json(Ok(guide::topics(&opened(held)?.project))),
+            },
+            C::Check => {
                 let ask: check::Ask = self.read(arguments)?;
                 let (project, kernel) = opened(held)?.reading(person, &ask.variant)?;
                 json(check::checked(project, kernel, person, &ask))
             }
-            Command::Query => {
+            C::Query => {
                 let ask: query::Ask = self.read(arguments)?;
                 let (_, kernel) = opened(held)?.reading(person, &ask.variant)?;
                 json(query::query(kernel, &ask))
             }
-            Command::Digest => {
+            C::Digest => {
                 let ask: digest::Ask = self.read(arguments)?;
                 let (project, kernel) = opened(held)?.reading(person, &ask.variant)?;
                 json(digest::digest(project, kernel, &ask))
             }
-            Command::ReadFile => json(files::read(opened(held)?, person, &self.read(arguments)?)),
-            Command::WriteFile => json(files::write(opened(held)?, person, &self.read(arguments)?)),
-            Command::Skill => {
-                let project = &opened(held)?.project;
-                match self.read(arguments)? {
-                    skills::Ask { name: Some(name) } => json(skills::skill(project, &name)),
-                    skills::Ask { name: None } => json(Ok(skills::skills(project))),
+            C::ReadFile => json(files::read(opened(held)?, person, &self.read(arguments)?)),
+            C::WriteFile => json(files::write(opened(held)?, person, &self.read(arguments)?)),
+            C::Skill => match self.read(arguments)? {
+                skills::Ask { name: Some(name) } => {
+                    json(skills::skill(&opened(held)?.project, &name))
                 }
-            }
-            Command::Commands => {
-                let Nothing {} = self.read(arguments)?;
-                json(Ok(table()))
-            }
+                skills::Ask { name: None } => json(Ok(skills::skills(&opened(held)?.project))),
+            },
         }
     }
 
@@ -801,6 +629,92 @@ fn unwrapped(schema: &mut Schema) {
     if let Some(Value::String(description)) = schema.get_mut("description") {
         *description = description.replace('\n', " ");
     }
+}
+
+/// Answers `open`: puts another project in place of the open one.
+fn open(
+    held: &mut Option<Desk>,
+    person: &str,
+    ask: &Open,
+) -> Result<project::ProjectSummary, Error> {
+    let desk = Desk::open(Path::new(ask.project.trim()))?;
+    let summary = desk.project.summary(person);
+    *held = Some(desk);
+    Ok(summary)
+}
+
+/// Answers `new-project`: makes a folder into a project, and puts it in place of the open one.
+fn new_project(
+    held: &mut Option<Desk>,
+    person: &str,
+    ask: &setup::New,
+) -> Result<setup::Made, Error> {
+    let (desk, made) = setup::new_project(person, ask)?;
+    *held = Some(desk);
+    Ok(made)
+}
+
+/// Answers `library`.
+fn listed_library(
+    desk: &mut Desk,
+    person: &str,
+    ask: &OfLibrary,
+) -> Result<library::Library, Error> {
+    let (project, kernel) = desk.reading(person, &ask.variant)?;
+    library::listed(project, kernel)
+}
+
+/// Answers `contents`: what a schema or model holds, each thing with what became of it since
+/// common.
+fn contents(desk: &mut Desk, person: &str, ask: &OfTarget) -> Result<library::Contents, Error> {
+    let since_common = (&Variant::Common, &ask.variant);
+    let comparison = desk.compared(person, since_common, &ask.target)?;
+    let (_, kernel) = desk.reading(person, &ask.variant)?;
+    let contents = library::contents(kernel, &ask.target)?;
+    Ok(contents.compared(&comparison))
+}
+
+/// Answers `view`, as what it is before it is written as JSON: a picture, a grid, words or
+/// tables.
+fn shown(desk: &mut Desk, person: &str, ask: &views::Ask) -> Result<views::Shown, Error> {
+    let beside = match ask.set_beside()? {
+        Some(beside) => {
+            let (project, kernel) = desk.reading(person, &beside.0)?;
+            Some(views::Beside::read(project, kernel, ask, beside)?)
+        }
+        None => None,
+    };
+    let (project, kernel) = desk.reading(person, &ask.variant)?;
+    views::view(project, kernel, ask, beside)
+}
+
+/// Answers `thing`: the thing, the texts that mention it, and what became of it since the
+/// version it is set beside.
+fn thing(desk: &mut Desk, person: &str, ask: &thing::Ask) -> Result<thing::ThingDetails, Error> {
+    let (project, kernel) = desk.reading(person, &ask.variant)?;
+    let mut details = thing::thing(project, kernel, ask)?;
+    details.mentioned = texts::mentions(project, kernel, person, &ask.variant, &details.id)?;
+    let Some(against) = ask.set_beside() else {
+        return Ok(details);
+    };
+    let comparison = desk.compared(person, (&against, &ask.variant), &ask.target)?;
+    Ok(details.compared(against, &comparison))
+}
+
+/// Answers `compare`: reads both versions, and says how they differ.
+fn compared(desk: &mut Desk, person: &str, ask: &compare::Ask) -> Result<compare::Compared, Error> {
+    let (_, from) = desk.reading(person, &ask.from)?;
+    let from = Side::read(from, ask.target.as_ref())?;
+    let (_, to) = desk.reading(person, &ask.to)?;
+    let to = Side::read(to, ask.target.as_ref())?;
+    Ok(compare::between(ask, &from, &to))
+}
+
+/// Answers `stamp`: looks at the library's files again, and at the version's texts.
+fn stamp(desk: &mut Desk, person: &str, ask: &OfLibrary) -> Result<Stamp, Error> {
+    let (project, kernel) = desk.reading(person, &ask.variant)?;
+    let texts = texts::fingerprint(project, person, &ask.variant);
+    Ok(Stamp::of(kernel.refresh()?, texts))
 }
 
 /// Returns the table: every command's row, in the order they are listed in.
@@ -892,7 +806,8 @@ pub fn call_in_parts(
         send(Part::Whole { answer });
         return Ok(());
     }
-    match command.shown(desk, person, arguments)? {
+    let ask: views::Ask = command.read(arguments)?;
+    match shown(opened(desk)?, person, &ask)? {
         views::Shown::Words(mut text) => {
             let sections = std::mem::take(&mut text.sections);
             send(Part::Begin {

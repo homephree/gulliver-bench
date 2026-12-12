@@ -213,7 +213,7 @@ pub fn drawn<'a>(graph: &'a Graph, options: &Options) -> Vec<&'a Link> {
         .collect()
 }
 
-fn node(node: &Node, options: &Options, leaving: &HashSet<(&str, &str)>) -> Value {
+fn node(node: &Node, options: &Options, leaving: &Leaving) -> Value {
     if !node.children.is_empty() {
         let top = GROUP_TITLE
             + if node.kind.is_some() {
@@ -268,22 +268,28 @@ pub fn from_port(link: &Link, options: &Options) -> bool {
     link.from_row && link.label.is_some() && ported(options)
 }
 
-/// The ELK graph: containers, boxes, a port for each row a link leaves from, and the links as edges
-/// held at the root.
-pub fn graph(graph: &Graph, options: &Options) -> Value {
-    let links = drawn(graph, options);
+/// The ports links leave by: each plain box with each name a link leaves it under. A link from a
+/// port is drawn from the row of its box that names it.
+type Leaving<'a> = HashSet<(&'a str, &'a str)>;
+
+/// Finds the ports the links leave by, where links are drawn from ports.
+fn leaving<'a>(graph: &'a Graph, links: &[&'a Link], options: &Options) -> Leaving<'a> {
     let mut plain = HashSet::new();
     graph.walk(&mut |node| {
         if node.children.is_empty() && node.holds.is_none() {
             plain.insert(node.id.as_str());
         }
     });
-    let leaving: HashSet<(&str, &str)> = links
+    links
         .iter()
         .filter(|link| from_port(link, options) && plain.contains(link.from.as_str()))
         .filter_map(|link| Some((link.from.as_str(), link.label.as_deref()?)))
-        .collect();
+        .collect()
+}
 
+/// Writes the edges that only keep an order: each box the options order before the next, and each
+/// pair they say is one before the other, where both are in the picture.
+fn ordering(graph: &Graph, options: &Options) -> Vec<Value> {
     let mut known = HashSet::new();
     graph.walk(&mut |node| {
         known.insert(node.id.as_str());
@@ -293,49 +299,57 @@ pub fn graph(graph: &Graph, options: &Options) -> Value {
         .iter()
         .filter(|id| known.contains(id.as_str()))
         .collect();
-    let pairs = kept.windows(2).map(|pair| (pair[0], pair[1])).chain(
-        options
-            .before
-            .iter()
-            .filter(|(a, b)| known.contains(a.as_str()) && known.contains(b.as_str()))
-            .map(|(a, b)| (a, b)),
-    );
-    let ordering = pairs
+    let said = options.before.iter();
+    let said = said.filter(|(a, b)| known.contains(a.as_str()) && known.contains(b.as_str()));
+    let pairs = kept
+        .windows(2)
+        .map(|pair| (pair[0], pair[1]))
+        .chain(said.map(|(a, b)| (a, b)));
+    pairs
         .enumerate()
         .map(|(index, (a, b))| {
             json!({ "id": format!("order{index}"), "sources": [a], "targets": [b] })
         })
-        .collect::<Vec<_>>();
+        .collect()
+}
 
+/// Writes one link as an edge: from its port where it leaves by one, turned about where the
+/// layout reads it upside down, and with its name where names are shown and no port says it.
+fn edge(index: usize, link: &Link, leaving: &Leaving, options: &Options) -> Value {
+    let port = link
+        .label
+        .as_deref()
+        .filter(|label| leaving.contains(&(link.from.as_str(), *label)));
+    let source = port
+        .map(|label| port_id(&link.from, label))
+        .unwrap_or_else(|| link.from.clone());
+    let mut edge = if upside_down(options, link) {
+        json!({ "id": format!("e{index}"), "sources": [link.to], "targets": [source] })
+    } else {
+        json!({ "id": format!("e{index}"), "sources": [source], "targets": [link.to] })
+    };
+    if let (Some(label), None, true) = (&link.label, port, options.labels) {
+        edge["labels"] = json!([{
+            "id": format!("l{index}"),
+            "text": label,
+            "width": width(label, LABEL_SIZE) + 6.0,
+            "height": 13.0,
+        }]);
+    }
+    edge
+}
+
+/// The ELK graph: containers, boxes, a port for each row a link leaves from, and the links as edges
+/// held at the root.
+pub fn graph(graph: &Graph, options: &Options) -> Value {
+    let links = drawn(graph, options);
+    let leaving = leaving(graph, &links, options);
     let edges: Vec<Value> = links
         .iter()
         .enumerate()
-        .map(|(index, link)| {
-            let port = link
-                .label
-                .as_deref()
-                .filter(|label| leaving.contains(&(link.from.as_str(), *label)));
-            let source = port
-                .map(|label| port_id(&link.from, label))
-                .unwrap_or_else(|| link.from.clone());
-            let mut edge = if upside_down(options, link) {
-                json!({ "id": format!("e{index}"), "sources": [link.to], "targets": [source] })
-            } else {
-                json!({ "id": format!("e{index}"), "sources": [source], "targets": [link.to] })
-            };
-            if let (Some(label), None, true) = (&link.label, port, options.labels) {
-                edge["labels"] = json!([{
-                    "id": format!("l{index}"),
-                    "text": label,
-                    "width": width(label, LABEL_SIZE) + 6.0,
-                    "height": 13.0,
-                }]);
-            }
-            edge
-        })
-        .chain(ordering)
+        .map(|(index, link)| edge(index, link, &leaving, options))
+        .chain(ordering(graph, options))
         .collect();
-
     let children: Vec<Value> = graph
         .nodes
         .iter()

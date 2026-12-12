@@ -16,6 +16,9 @@
 mod model;
 mod schema;
 
+pub use model::ModelOperation;
+pub use schema::SchemaOperation;
+
 use crate::commands::Desk;
 use crate::kernel::{Kernel, Seen};
 use crate::library::{Kind, Target};
@@ -24,9 +27,11 @@ use crate::texts::{self, TextProblem};
 use crate::variant::{self, DRAFT, Folders, Variant};
 use crate::{Error, check, compact};
 use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer, Serialize};
+use serde_json::Value;
 use std::path::{Path, PathBuf};
+use strum::VariantNames;
 use ts_rs::TS;
 
 /// What `change` takes: where the change is made, and the change.
@@ -43,175 +48,74 @@ pub struct Ask {
     pub change: Operation,
 }
 
-/// One edit. A model's elements and a schema's classes are named by id, by the last part of the
-/// id, or by name.
-#[derive(Debug, Clone, Deserialize, JsonSchema)]
-#[serde(tag = "do", rename_all = "kebab-case", deny_unknown_fields)]
+/// One edit, of a model or of a schema: `do` names the operation, and says which.
+#[derive(Debug, Clone, JsonSchema)]
+#[schemars(untagged)]
 pub enum Operation {
-    /// Model: adds an element.
-    AddElement {
-        /// The new element's id: letters, digits, `-` and `_`.
-        id: String,
-        /// The class it is of, as the model writes it: `Service`, or `label:Name`.
-        class: String,
-        /// Its properties: each name with its values.
-        #[serde(default)]
-        properties: BTreeMap<String, Vec<String>>,
-    },
-    /// Model: sets a property of an element to these values, in place of any it had.
-    SetProperty {
-        /// The element.
-        id: String,
-        /// The property's name.
-        property: String,
-        /// The values it is to have. At least one.
-        values: Vec<String>,
-    },
-    /// Model: takes one value of a property away from an element, or every value.
-    TakeValue {
-        /// The element.
-        id: String,
-        /// The property's name.
-        property: String,
-        /// The value to take away. Without it, every value.
-        value: Option<String>,
-    },
-    /// Model: links two elements.
-    Link {
-        /// The element the link leaves.
-        source: String,
-        /// The link's name: a property whose range is a class, or a link type.
-        property: String,
-        /// The element the link arrives at.
-        target: String,
-    },
-    /// Model: takes a link between two elements away. Both elements stay.
-    Unlink {
-        /// The element the link leaves.
-        source: String,
-        /// The link's name.
-        property: String,
-        /// The element the link arrives at.
-        target: String,
-    },
-    /// Model: removes an element, and the links to it.
-    RemoveElement {
-        /// The element.
-        id: String,
-    },
-    /// Model: puts back an element that was removed, as it stood, with the links to it.
-    PutBack {
-        /// The element's id, as the model wrote it.
-        id: String,
-    },
-    /// Schema: adds a class.
-    AddClass {
-        /// The new class's name.
-        name: String,
-        /// The package it sits in.
-        package: Option<String>,
-        /// The classes it is a kind of.
-        #[serde(default)]
-        extends: Vec<String>,
-        /// What the class is for.
-        description: Option<String>,
-    },
-    /// Schema: adds a property to a class.
-    AddProperty {
-        /// The class.
-        class: String,
-        /// The new property's name.
-        name: String,
-        /// What it holds: `string`, `integer`, `boolean`, `decimal`, `date`, `datetime`, a class
-        /// or a list of allowed values.
-        range: String,
-        /// Whether every element of the class must have it.
-        #[serde(default)]
-        required: bool,
-        /// Whether it may have more than one value.
-        #[serde(default)]
-        multivalued: bool,
-        /// What the property is for.
-        description: Option<String>,
-    },
-    /// Schema: sets what a property of a class allows, in place of what it allowed.
-    Allow {
-        /// The class.
-        class: String,
-        /// The property's name.
-        property: String,
-        /// What it holds, as for `add-property`.
-        range: String,
-        /// Whether every element of the class must have it.
-        #[serde(default)]
-        required: bool,
-        /// Whether it may have more than one value.
-        #[serde(default)]
-        multivalued: bool,
-    },
-    /// Schema: adds a link type, a kind of link with a name of its own.
-    AddLinkType {
-        /// The new link type's name.
-        name: String,
-        /// The classes a link of this type may leave.
-        source: Vec<String>,
-        /// The classes it may arrive at.
-        target: Vec<String>,
-        /// What the link type is for.
-        description: Option<String>,
-    },
-    /// Schema: adds a value to a list of allowed values.
-    AddAllowedValue {
-        /// The list's name.
-        list: String,
-        /// The new value.
-        value: String,
-    },
-    /// Schema: says what a class or a link type is for.
-    Describe {
-        /// The class or link type.
-        name: String,
-        /// What it is for.
-        description: String,
-    },
+    /// An edit of a model.
+    Model(ModelOperation),
+    /// An edit of a schema.
+    Schema(SchemaOperation),
+}
+
+impl<'de> Deserialize<'de> for Operation {
+    /// Reads an operation by its name, `do`: a model's or a schema's, whichever has one of that
+    /// name. What is wrong with the rest is then said of that operation, and not of all of them.
+    fn deserialize<D: Deserializer<'de>>(written: D) -> Result<Self, D::Error> {
+        let written = Value::deserialize(written)?;
+        let name = written.get("do").and_then(Value::as_str);
+        let name = name.ok_or_else(|| D::Error::missing_field("do"))?;
+        let read = if ModelOperation::VARIANTS.contains(&name) {
+            ModelOperation::deserialize(written).map(Operation::Model)
+        } else if SchemaOperation::VARIANTS.contains(&name) {
+            SchemaOperation::deserialize(written).map(Operation::Schema)
+        } else {
+            let all = [ModelOperation::VARIANTS, SchemaOperation::VARIANTS].concat();
+            let all = all.join("`, `");
+            // As serde says it of an enum, which this was before it was two.
+            return Err(D::Error::custom(format!(
+                "unknown variant `{name}`, expected one of `{all}`"
+            )));
+        };
+        read.map_err(D::Error::custom)
+    }
 }
 
 impl Operation {
     /// Returns whether the operation changes a schema or a model.
     fn kind(&self) -> Kind {
         match self {
-            Operation::AddElement { .. }
-            | Operation::SetProperty { .. }
-            | Operation::TakeValue { .. }
-            | Operation::Link { .. }
-            | Operation::Unlink { .. }
-            | Operation::RemoveElement { .. }
-            | Operation::PutBack { .. } => Kind::Model,
-            Operation::AddClass { .. }
-            | Operation::AddProperty { .. }
-            | Operation::Allow { .. }
-            | Operation::AddLinkType { .. }
-            | Operation::AddAllowedValue { .. }
-            | Operation::Describe { .. } => Kind::Schema,
+            Operation::Model(_) => Kind::Model,
+            Operation::Schema(_) => Kind::Schema,
         }
     }
 
-    /// Returns the operation's name and the thing it is done to, which together name its file.
-    fn named(&self) -> (&'static str, &str) {
+    /// Holds the operation to the kind of thing it is asked of.
+    fn fits(&self, target: &Target) -> Result<(), Error> {
+        if self.kind() == target.kind {
+            return Ok(());
+        }
+        Err(Error::Invalid(format!(
+            "`{}` changes a {}, and `{target}` is a {}.",
+            self.name(),
+            self.kind(),
+            target.kind
+        )))
+    }
+
+    /// Returns the operation's name, as `do` says it.
+    fn name(&self) -> &'static str {
         match self {
-            Operation::AddElement { id, .. } => ("add-element", id),
-            Operation::SetProperty { id, .. } => ("set-property", id),
-            Operation::TakeValue { id, .. } => ("take-value", id),
-            Operation::Link { source, .. } => ("link", source),
-            Operation::Unlink { source, .. } => ("unlink", source),
-            Operation::RemoveElement { id } => ("remove-element", id),
-            Operation::PutBack { id } => ("put-back", id),
-            Operation::AddClass { name, .. } => ("add-class", name),
-            Operation::AddProperty { class, .. } => ("add-property", class),
-            Operation::Allow { class, .. } => ("allow", class),
-            Operation::AddLinkType { name, .. } => ("add-link-type", name),
-            Operation::AddAllowedValue { list, .. } => ("add-allowed-value", list),
-            Operation::Describe { name, .. } => ("describe", name),
+            Operation::Model(operation) => operation.into(),
+            Operation::Schema(operation) => operation.into(),
+        }
+    }
+
+    /// Returns the thing the operation is done to. With the operation's name it names the file.
+    fn subject(&self) -> &str {
+        match self {
+            Operation::Model(operation) => operation.subject(),
+            Operation::Schema(operation) => operation.subject(),
         }
     }
 
@@ -219,72 +123,26 @@ impl Operation {
     /// puts back.
     fn adds(&self) -> Option<&str> {
         match self {
-            Operation::AddElement { id, .. } | Operation::PutBack { id } => Some(id),
-            Operation::AddClass { name, .. } => Some(name),
-            _ => None,
+            Operation::Model(operation) => operation.adds(),
+            Operation::Schema(operation) => operation.adds(),
         }
     }
 
     /// Returns the element the operation removes, when it removes one.
     fn removes(&self) -> Option<&str> {
         match self {
-            Operation::RemoveElement { id } => Some(id),
-            _ => None,
+            Operation::Model(operation) => operation.removes(),
+            Operation::Schema(_) => None,
         }
     }
 
     /// Says what the operation does, as a person would: the words of the file's first comment.
     fn says(&self) -> String {
         match self {
-            Operation::AddElement { id, class, .. } => format!("adds the {class} `{id}`"),
-            Operation::SetProperty {
-                id,
-                property,
-                values,
-            } => format!("sets `{property}` of `{id}` to {}", quoted(values)),
-            Operation::TakeValue {
-                id,
-                property,
-                value: Some(value),
-            } => format!("takes \"{value}\" from `{property}` of `{id}`"),
-            Operation::TakeValue { id, property, .. } => {
-                format!("takes every value of `{property}` from `{id}`")
-            }
-            Operation::Link {
-                source,
-                property,
-                target,
-            } => format!("links `{source}` to `{target}` by `{property}`"),
-            Operation::Unlink {
-                source,
-                property,
-                target,
-            } => format!("takes away the link `{property}` from `{source}` to `{target}`"),
-            Operation::RemoveElement { id } => format!("removes `{id}`"),
-            Operation::PutBack { id } => format!("puts `{id}` back"),
-            Operation::AddClass { name, .. } => format!("adds the class `{name}`"),
-            Operation::AddProperty { class, name, .. } => {
-                format!("adds the property `{name}` to `{class}`")
-            }
-            Operation::Allow {
-                class,
-                property,
-                range,
-                ..
-            } => format!("sets `{property}` of `{class}` to allow {range}"),
-            Operation::AddLinkType { name, .. } => format!("adds the link type `{name}`"),
-            Operation::AddAllowedValue { list, value } => {
-                format!("adds \"{value}\" to the allowed values `{list}`")
-            }
-            Operation::Describe { name, .. } => format!("describes `{name}`"),
+            Operation::Model(operation) => operation.says(),
+            Operation::Schema(operation) => operation.says(),
         }
     }
-}
-
-/// Writes values as a sentence lists them: each in quotes, with commas between.
-fn quoted(values: &[String]) -> String {
-    let each: Vec<String> = values.iter().map(|value| format!("\"{value}\"")).collect();
-    each.join(", ")
 }
 
 /// What `change` answers.
@@ -393,50 +251,23 @@ pub fn change(desk: &mut Desk, person: &str, ask: &Ask) -> Result<Changed, Error
         variant: asked,
         change: operation,
     } = ask;
-    if operation.kind() != target.kind {
-        let (name, _) = operation.named();
-        return Err(Error::Invalid(format!(
-            "`{name}` changes a {}, and `{target}` is a {}.",
-            operation.kind(),
-            target.kind
-        )));
-    }
-    let name = match asked {
-        Variant::Common => DRAFT.to_string(),
-        Variant::Named(name) => name.clone(),
-    };
-    let variant = Variant::Named(name.clone());
-    let folders = Folders::of(&desk.project, person, &name);
-    let before = match (folders.exist(), asked) {
-        (true, _) => variant.clone(),
-        (false, Variant::Common) => Variant::Common,
-        (false, Variant::Named(_)) => {
-            return Err(Error::NotFound(format!(
-                "there is no variant named `{name}`. `new-variant` makes one."
-            )));
-        }
-    };
+    operation.fits(target)?;
+    let place = Place::of(&desk.project, person, asked)?;
 
-    let (project, kernel) = desk.reading(person, &before)?;
-    let text = match target.kind {
-        Kind::Model => model::part(project, kernel, target, operation)?,
-        Kind::Schema => schema::part(kernel, target, operation)?,
+    let (project, kernel) = desk.reading(person, &place.read_first)?;
+    let text = match operation {
+        Operation::Model(operation) => model::part(project, kernel, target, operation)?,
+        Operation::Schema(operation) => schema::part(kernel, target, operation)?,
     };
     let touched = check::touched(kernel, target)?;
     let failed_before = check::check(kernel, &touched)?;
 
-    if !folders.mine.is_dir() {
-        let says = if name == DRAFT {
-            "Changes not yet given a name."
-        } else {
-            ""
-        };
-        variant::begin(&folders.mine, says)?;
-    }
+    place.begin()?;
     let heading = format!("# {person}, {}: {}\n", now(), operation.says());
-    let file = next_file(&folders.mine, operation, target.kind);
+    let file = next_file(&place.folders.mine, operation, target.kind);
     write(&file, &format!("{heading}{text}"))?;
 
+    let variant = Variant::Named(place.name.clone());
     let read_again = |desk: &mut Desk| -> Result<(Seen, Vec<check::Failure>), Error> {
         let (_, kernel) = desk.reading(person, &variant)?;
         let seen = kernel.view(target)?;
@@ -451,20 +282,12 @@ pub fn change(desk: &mut Desk, person: &str, ask: &Ask) -> Result<Changed, Error
             )));
         }
     };
-    let broke: Vec<check::Failure> = failures
-        .iter()
-        .filter(|failure| !failed_before.contains(failure))
-        .cloned()
-        .collect();
+    let broke = new_among(&failures, &failed_before);
     if !broke.is_empty() {
-        let recorded: String = broke
-            .iter()
-            .map(|failure| format!("{BROKE}{}\n", failure.message.replace('\n', " ")))
-            .collect();
-        write(&file, &format!("{heading}{recorded}{text}"))?;
+        write(&file, &format!("{heading}{}{text}", recorded(&broke)))?;
     }
     Ok(Changed {
-        variant: name,
+        variant: place.name,
         moved: asked == &Variant::Common,
         file: desk.project.shown(&file),
         what: operation.says(),
@@ -473,6 +296,67 @@ pub fn change(desk: &mut Desk, person: &str, ask: &Ask) -> Result<Changed, Error
         broke,
         failures,
     })
+}
+
+/// Where a change goes: the person's folder for a variant, which a first change begins.
+struct Place {
+    /// The variant's name: the one asked for, or `draft` for a change made looking at common.
+    name: String,
+    folders: Folders,
+    /// The version the change is worked out against: the variant, or common where the variant is
+    /// only now begun.
+    read_first: Variant,
+}
+
+impl Place {
+    /// Finds where a change asked of a version goes. One asked of common goes into `draft`.
+    fn of(project: &Project, person: &str, asked: &Variant) -> Result<Place, Error> {
+        let name = match asked {
+            Variant::Common => DRAFT.to_string(),
+            Variant::Named(name) => name.clone(),
+        };
+        let folders = Folders::of(project, person, &name);
+        let read_first = match (folders.exist(), asked) {
+            (true, _) => Variant::Named(name.clone()),
+            (false, Variant::Common) => Variant::Common,
+            (false, Variant::Named(_)) => {
+                return Err(Error::NotFound(format!(
+                    "there is no variant named `{name}`. `new-variant` makes one."
+                )));
+            }
+        };
+        Ok(Place {
+            name,
+            folders,
+            read_first,
+        })
+    }
+
+    /// Makes the person's folder for the variant, if this is their first change to it.
+    fn begin(&self) -> Result<(), Error> {
+        if self.folders.mine.is_dir() {
+            return Ok(());
+        }
+        let says = if self.name == DRAFT {
+            "Changes not yet given a name."
+        } else {
+            ""
+        };
+        variant::begin(&self.folders.mine, says)
+    }
+}
+
+/// Returns the failures of a check that were not among those of the check before.
+fn new_among(failures: &[check::Failure], before: &[check::Failure]) -> Vec<check::Failure> {
+    let new = failures.iter().filter(|failure| !before.contains(failure));
+    new.cloned().collect()
+}
+
+/// Writes what a change broke as the comment lines its file keeps.
+fn recorded(broke: &[check::Failure]) -> String {
+    let line =
+        |failure: &check::Failure| format!("{BROKE}{}\n", failure.message.replace('\n', " "));
+    broke.iter().map(line).collect()
 }
 
 /// Returns the time now on this machine, as a change's first comment writes it.
@@ -506,7 +390,7 @@ fn next_file(folder: &Path, operation: &Operation, kind: Kind) -> PathBuf {
         .filter_map(|file| number(file))
         .max()
         .unwrap_or(0);
-    let (does, to) = operation.named();
+    let (does, to) = (operation.name(), operation.subject());
     let fit = |c: char| if c.is_ascii_alphanumeric() { c } else { '-' };
     let to: String = crate::kernel::short(to).chars().map(fit).take(40).collect();
     folder.join(format!("{:04}-{does}-{to}.{kind}.yaml", last + 1))
