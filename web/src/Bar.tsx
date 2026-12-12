@@ -86,28 +86,49 @@ export function Bar({
         Changes
       </button>
       <span id="compare">
-        <select
-          id="against"
-          aria-label="Compare with"
-          title="Mark on the picture what this version added, changed and removed, compared with another"
-          value={against}
-          onChange={(e) => onAgainst(e.target.value)}
+        <label
+          id="comparing"
+          title={
+            comparable.length > 0
+              ? "Mark on every view what this version added, changed and removed, compared with another"
+              : "There is nothing to compare this with yet: make or share a variant"
+          }
         >
-          <option value="">Compare with…</option>
-          {comparable.map((name) => (
-            <option key={name} value={name}>
-              {name}
-            </option>
-          ))}
-        </select>
-        <button
-          id="list-differences"
-          title="Everything that differs, and what the check says of each"
-          disabled={!against}
-          onClick={onDifferences}
-        >
-          Differences
-        </button>
+          <input
+            type="checkbox"
+            checked={against !== ""}
+            disabled={comparable.length === 0}
+            // Ticked, it compares with the first version the bench lists, which is common where
+            // there is one to compare with; unticked, with nothing.
+            onChange={(e) => onAgainst(e.target.checked ? comparable[0] : "")}
+          />{" "}
+          Compare
+        </label>
+        {against && (
+          <>
+            <span className="soft">with</span>
+            <select
+              id="against"
+              aria-label="Compare with"
+              title="The version this one is compared with"
+              value={against}
+              onChange={(e) => onAgainst(e.target.value)}
+            >
+              {comparable.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+            <button
+              id="list-differences"
+              title="Everything that differs, and what the check says of each"
+              onClick={onDifferences}
+            >
+              Differences
+            </button>
+          </>
+        )}
       </span>
       <Find variant={variant} onGo={onGo} />
       <span className="who">

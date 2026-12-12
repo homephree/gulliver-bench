@@ -970,6 +970,15 @@ folder, and Northvale; the code was read for readability; the documents were rea
   when a variant is shared or adopted; the guide's pointers as links. None of it is a rule: each is how the page
   shows what a command answered.
 
+- **Comparing is behind a tick** (0.12.3), asked for by the owner so that its controls do not clutter the bar.
+  Considered: (a) a tick like **Edit**, which reveals the controls; (b) hiding the controls only when there is
+  nothing to compare with; (c) moving them into the Changes sheet. Built: (a), with (b)'s case shown as a tick
+  that cannot be set. (c) was not taken: a comparison marks every view, so its switch belongs with the views, not
+  in a sheet that covers them. The tick is no new state: it is ticked exactly when a version is being compared
+  with. Ticking it compares with the first version `variants` lists in `compare_with` (common, for a variant), so
+  the usual comparison is one click; the page chooses nothing of its own. Unticking stops the comparison. It is
+  not remembered from one time to the next, as Edit is not.
+
 Found and left, for the owner to place:
 
 - Northvale's links that have ids of their own are listed in the library pane as things under "No package",

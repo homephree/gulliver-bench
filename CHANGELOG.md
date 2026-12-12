@@ -3,6 +3,16 @@
 The bench is versioned by [Semantic Versioning](https://semver.org). What counts as its public face, and when each
 number moves, is in CLAUDE.md under "Versions". Newest first.
 
+## 0.12.3 (2026-12-12)
+
+- Changed: comparing is behind a tick in the bar, **Compare**, as editing is behind **Edit**. Unticked, the bar
+  shows the tick alone. Ticked, the version on screen is compared with the first the bench lists for it (common,
+  for a variant), and the box that names another and **Differences** appear. With nothing to compare with, the
+  tick cannot be set and says why.
+- Changed inside, with nothing the bench does changed: the long functions and the page's one large component are
+  restructured (DESIGN.md, "After B8"). The JSON Schema of `change`'s `change` is now `anyOf` a model's operations
+  and a schema's, where it was one `oneOf` of them all; it takes what it took.
+
 ## 0.12.2 (2026-12-12)
 
 - Fixed: `gulliver-bench call` panicked when what read its answer stopped reading (`| head`). Every form now ends

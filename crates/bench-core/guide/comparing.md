@@ -10,8 +10,9 @@ readings are set side by side. Nothing is worked out from the change files.
 
 ## On screen
 
-Choose a version in **Compare with…**, at the top of the window. Every picture, the text and the table then show what
-the version on screen did, compared with the one you chose:
+Tick **Compare**, at the top of the window. The version on screen is then compared with common, or, looking at
+common, with the first variant; the box beside the tick names it, and chooses another. Every picture, the text and
+the table show what the version on screen did, compared with that one:
 
 | | |
 |---|---|
@@ -32,13 +33,13 @@ The **properties pane** says what became of the thing that is selected, under it
 ## Only what changed
 
 The view **Changes** is the text with everything that is the same left out: what the variant on screen did, and
-nothing else. It compares with common unless **Compare with…** names another version.
+nothing else. It compares with common unless **Compare** is ticked and names another version.
 
-Choose **Compare with…** again to stop.
+Untick **Compare** to stop. Its controls are put away with it.
 
 ## As a list
 
-**Differences** opens the whole comparison:
+**Differences**, which is there while **Compare** is ticked, opens the whole comparison:
 
 - under each schema and model, every class and element added, changed and removed. One that changed says what
   changed in it: a property, a link, its name, an element's class, a class's description, each with what it was and

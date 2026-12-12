@@ -684,7 +684,9 @@ main tr.absent th code {
 #bar #new-variant button {
   color: var(--ink);
 }
-#bar #edit {
+#bar #edit,
+#bar #comparing,
+#bar #compare .soft {
   color: #d8dde4;
 }
 #bar button:disabled:hover {
@@ -997,7 +999,7 @@ main tr.absent th code {
 /* Sharing and comparing */
 #compare {
   display: inline-flex;
-  gap: 4px;
+  gap: 6px;
   align-items: center;
 }
 #share {
