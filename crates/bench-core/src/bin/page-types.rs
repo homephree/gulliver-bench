@@ -30,6 +30,7 @@ fn main() -> Result<(), ExportError> {
     bench_core::files::Written::export_all(&config)?;
     library::Contents::export_all(&config)?;
     bench_core::views::Selectable::export_all(&config)?;
+    bench_core::change::ids::Suggested::export_all(&config)?;
     views::Catalogue::export_all(&config)?;
     views::Shown::export_all(&config)?;
     thing::ThingDetails::export_all(&config)?;

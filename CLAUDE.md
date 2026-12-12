@@ -65,6 +65,10 @@ Gulliver itself is a sibling checkout at `../gulliver` and is used unchanged.
   kept, so every view shows a selection with no code of its own. `views/rows.rs` is the one view that is only of a
   query (`Show::Rows`; the catalogue says `of_a_query`). `Kernel::through` and `Kernel::viewpoints` are Gulliver's
   viewpoints. `selectable` fills the page's `Filter.tsx`. `tests/selecting.rs`.
+- What an element is (0.13.1): `change-class` and `rename` in `change/model.rs`, both a `retract` and a declaration
+  in one part; `change/ids.rs` proposes ids (`suggest-id`) and finds an id other variants gave. A rename is
+  recorded as `# was:` in its file (`Heading.was`), read by `Said::of` and paired by `Renamed` in
+  `compare/comparison.rs`. `tests/identity.rs`.
 - What became of a thing (0.6.0) is said one way and worked out in one place. `bench_view::Change` is the word:
   `added`, `changed`, `removed`. `compare/comparison.rs` has `Comparison`, every thing that differs between two
   versions of one target and what differs in each, made once by `Comparison::between` from what each version says

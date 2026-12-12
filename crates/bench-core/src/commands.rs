@@ -283,6 +283,9 @@ pub enum Command {
     /// What can be added or set: the classes there are to choose from, the properties the selected
     /// thing may be given, and what was removed and can be put back.
     Offers,
+    /// Proposes an id for a new element of a model, or for one to be renamed: how the model's
+    /// elements of that class begin theirs, then the name, and free in every variant you can read.
+    SuggestId,
     /// Looks at the library's files again. Its answer changes when any of them has: how the window
     /// knows to redraw.
     Stamp,
@@ -373,6 +376,7 @@ impl Command {
             Command::NewVariant => schema_of::<variant::New>(),
             Command::Change => schema_of::<change::Ask>(),
             Command::Offers => schema_of::<offers::Ask>(),
+            Command::SuggestId => schema_of::<change::ids::Ask>(),
             Command::Share => schema_of::<share::Ask>(),
             Command::Compact => schema_of::<compact::Ask>(),
             Command::Adopt => schema_of::<adopt::Ask>(),
@@ -524,6 +528,11 @@ impl Command {
                 let ask: offers::Ask = self.read(arguments)?;
                 let (project, kernel) = opened(held)?.reading(person, &ask.variant)?;
                 json(offers::offers(project, kernel, &ask))
+            }
+            C::SuggestId => {
+                let ask: change::ids::Ask = self.read(arguments)?;
+                let (project, kernel) = opened(held)?.reading(person, &ask.variant)?;
+                json(change::ids::suggest(project, person, kernel, &ask))
             }
             C::Stamp => json(stamp(opened(held)?, person, &self.read(arguments)?)),
             C::Guide => match self.read(arguments)? {

@@ -3,6 +3,18 @@
 The bench is versioned by [Semantic Versioning](https://semver.org). What counts as its public face, and when each
 number moves, is in CLAUDE.md under "Versions". Newest first.
 
+## 0.13.1 (2026-12-12)
+
+- Added: `change-class`, an operation on a model: the selected element becomes one of another class and keeps its
+  id, values and links.
+- Added: `rename`, an operation on a model: an element is given another id, and its values and links go with it.
+  `compare` and the pictures show one element whose `id` changed.
+- Added: the command `suggest-id`, which proposes an element's id from its class and name. The Add form fills the
+  id in from it, and it can be written over.
+- Added: `change` answers `elsewhere`: the other variants that have given a new element the same id.
+- Changed: an id an element had before it was removed is said to have been removed when it is refused.
+- In the page, with Edit on: **Its class** and **Its id** under the selected element.
+
 ## 0.13.0 (2026-12-12)
 
 Q1 of the phase after B8 (docs/QUERY-VIEWS.md): a view of only some of the things.

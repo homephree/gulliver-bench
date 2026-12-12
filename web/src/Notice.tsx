@@ -39,6 +39,14 @@ export function Noticed({
               screen. Common is as it was.
             </>
           )}
+          {notice.changed.elsewhere.length > 0 && (
+            <>
+              {" "}
+              The variant <strong>{notice.changed.elsewhere.join(", ")}</strong> has an element of
+              that id too: adopted together they would be one element. Rename this one to keep them
+              apart.
+            </>
+          )}
           {notice.changed.broke.map((failure, i) => (
             <div key={i}>
               The check now says: <strong>{failure.target}</strong> <Said text={failure.message} />

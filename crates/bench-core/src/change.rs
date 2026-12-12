@@ -13,6 +13,7 @@
 //! | `link`, `unlink` | `add-link-type`, `add-allowed-value` |
 //! | `remove-element`, `put-back` | `describe` |
 
+pub mod ids;
 mod model;
 mod schema;
 
@@ -128,6 +129,26 @@ impl Operation {
         }
     }
 
+    /// Returns the line that records an id an element had before the operation, when it gave
+    /// the element another: what a comparison reads to show one element and not two.
+    fn was(&self) -> String {
+        let renames = match self {
+            Operation::Model(operation) => operation.renames(),
+            Operation::Schema(_) => None,
+        };
+        let line = |(new, old): (&str, &str)| format!("{WAS}{new} {old}\n");
+        renames.map(line).unwrap_or_default()
+    }
+
+    /// Returns the id the operation gives an element that the model has not had: a new
+    /// element's, or the one an element is renamed to.
+    fn new_id(&self) -> Option<&str> {
+        match self {
+            Operation::Model(operation) => operation.new_id(),
+            Operation::Schema(_) => None,
+        }
+    }
+
     /// Returns the element the operation removes, when it removes one.
     fn removes(&self) -> Option<&str> {
         match self {
@@ -164,6 +185,9 @@ pub struct Changed {
     /// The element the change removed, as the change named it, when it removed one: it is no
     /// longer there to select.
     pub removed: Option<String>,
+    /// The other variants the person can read that have an element of the id this change gave a
+    /// new one. Adopting both would make the two one element: `rename` gives this one another id.
+    pub elsewhere: Vec<String>,
     /// What Gulliver's check now finds wrong that it did not before this change.
     pub broke: Vec<check::Failure>,
     /// Everything the check now finds wrong.
@@ -233,6 +257,10 @@ pub struct OfVariant {
 /// The words that begin the comment line recording what a change broke.
 const BROKE: &str = "# broke: ";
 
+/// The words that begin the comment line recording that an element had another id: the id it has
+/// now, then the id it had.
+const WAS: &str = "# was: ";
+
 /// What stands between the names of the people who made the changes one file holds.
 pub(crate) const AND: &str = " and ";
 
@@ -263,7 +291,12 @@ pub fn change(desk: &mut Desk, person: &str, ask: &Ask) -> Result<Changed, Error
     let failed_before = check::check(kernel, &touched)?;
 
     place.begin()?;
-    let heading = format!("# {person}, {}: {}\n", now(), operation.says());
+    let heading = format!(
+        "# {person}, {}: {}\n{}",
+        now(),
+        operation.says(),
+        operation.was()
+    );
     let file = next_file(&place.folders.mine, operation, target.kind);
     write(&file, &format!("{heading}{text}"))?;
 
@@ -286,7 +319,12 @@ pub fn change(desk: &mut Desk, person: &str, ask: &Ask) -> Result<Changed, Error
     if !broke.is_empty() {
         write(&file, &format!("{heading}{}{text}", recorded(&broke)))?;
     }
+    let elsewhere = operation.new_id().map(|id| {
+        let variant = Variant::Named(place.name.clone());
+        ids::Elsewhere::read(&desk.project, person, target, &variant).with(id)
+    });
     Ok(Changed {
+        elsewhere: elsewhere.unwrap_or_default(),
         variant: place.name,
         moved: asked == &Variant::Common,
         file: desk.project.shown(&file),
@@ -403,6 +441,8 @@ pub(crate) struct Heading {
     when: Option<String>,
     what: Option<String>,
     broke: Vec<String>,
+    /// Each id the file gave an element in place of another: the new id, then the old.
+    pub(crate) was: Vec<(String, String)>,
 }
 
 impl Heading {
@@ -411,10 +451,13 @@ impl Heading {
         self.who.iter().flat_map(|who| who.split(AND))
     }
 
-    /// Returns the lines that record what the file's changes broke, as the file writes them.
-    pub(crate) fn broke(&self) -> String {
-        let line = |broke: &String| format!("{BROKE}{broke}\n");
-        self.broke.iter().map(line).collect()
+    /// Returns the lines a file that takes this one's place is to keep, as the file writes them:
+    /// the ids its changes gave in place of others, and what they broke.
+    pub(crate) fn kept(&self) -> String {
+        let was = |(new, old): &(String, String)| format!("{WAS}{new} {old}\n");
+        let broke = |broke: &String| format!("{BROKE}{broke}\n");
+        let lines = self.was.iter().map(was).chain(self.broke.iter().map(broke));
+        lines.collect()
     }
 
     /// Reads the comments at the head of a change file: `# who, when: what`, then a line for
@@ -431,10 +474,14 @@ impl Heading {
             heading.when = Some(when.to_string());
             heading.what = Some(what.to_string());
         }
-        heading.broke = comments
-            .filter_map(|line| line.strip_prefix(BROKE))
-            .map(str::to_string)
-            .collect();
+        for line in comments {
+            if let Some(broke) = line.strip_prefix(BROKE) {
+                heading.broke.push(broke.to_string());
+            }
+            if let Some((new, old)) = line.strip_prefix(WAS).and_then(|ids| ids.split_once(' ')) {
+                heading.was.push((new.to_string(), old.to_string()));
+            }
+        }
         heading
     }
 }

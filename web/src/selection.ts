@@ -1,7 +1,7 @@
 // What is selected, as the bench says it is, and with Edit on what the bench offers to add or set.
 
 import { useEffect, useState } from "react";
-import { call, type Offers, type ThingDetails } from "./bench";
+import { call, type Offers, type Suggested, type ThingDetails } from "./bench";
 
 /// A thing, by the schema or model it is in and its id.
 export interface About {
@@ -36,6 +36,15 @@ export function useSelected(about: About | null, variant: string, against: strin
     };
   }, [key, turn, variant, against]);
   return selected;
+}
+
+/// Asks the bench for an id for an element of a class and a name: for a new element, or with
+/// `renaming`, for the element that has that id now.
+export type Propose = (of: { class: string; name: string; renaming?: string }) => Promise<string>;
+
+/// Makes the question `Propose` asks, of one model in one version.
+export function proposing(target: string | null, variant: string): Propose {
+  return async (of) => (await call<Suggested>("suggest-id", { target, variant, ...of })).id;
 }
 
 /// What can be added to a schema or model, and what the chosen thing may be given: asked for only

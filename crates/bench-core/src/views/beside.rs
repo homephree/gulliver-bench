@@ -10,7 +10,7 @@ use crate::compare::{Comparison, Said};
 use crate::kernel::Kernel;
 use crate::project::Project;
 use crate::variant::Variant;
-use bench_view::Graph;
+use bench_view::{Graph, Node};
 use std::collections::HashMap;
 
 /// The version a view is set beside, read as far as the view needs it.
@@ -106,12 +106,29 @@ impl Beside {
     /// Returns what a picture is compared against: its view as this version resolves it.
     pub fn picture(self, comparison: Comparison) -> Before {
         let marking = self.marking;
-        let (graph, package) = self.picture;
+        let (mut graph, package) = self.picture;
+        under_new_ids(&mut graph.nodes, &comparison);
+        for link in &mut graph.links {
+            link.from = comparison.now(&link.from).to_string();
+            link.to = comparison.now(&link.to).to_string();
+        }
+        let package = package.into_iter();
+        let package = package.map(|(id, package)| (comparison.now(&id).to_string(), package));
+        let package = package.collect();
         Before {
             graph,
             package,
             comparison,
             marking,
         }
+    }
+}
+
+/// Writes the boxes of the earlier version's picture under the ids their things have now, so that
+/// a thing renamed since is drawn once and the links with it are seen to be the same links.
+fn under_new_ids(nodes: &mut [Node], comparison: &Comparison) {
+    for node in nodes {
+        node.id = comparison.now(&node.id).to_string();
+        under_new_ids(&mut node.children, comparison);
     }
 }

@@ -19,6 +19,8 @@ pub enum What {
     Name,
     /// An element's class.
     Class,
+    /// An element's id: it was renamed.
+    Id,
     /// A property: an element's values of it, or what a class's holds.
     Property,
     /// The things it links to by one link.
@@ -67,13 +69,30 @@ pub struct Comparison {
     things: Vec<ThingCompared>,
     /// Where each of them is in `things`, by its id.
     at: HashMap<String, usize>,
+    /// The id each renamed thing has in the later version, by the id it has in the earlier.
+    renamed: HashMap<String, String>,
 }
 
 impl Comparison {
     /// Sets two readings of one schema or model side by side: `before` is the version compared
     /// from, `after` the version compared to. What only `after` has is added.
     pub fn between(before: &Said, after: &Said) -> Comparison {
-        Comparison::listing(differing_things(before, after))
+        let renamed = Renamed::between(before, after);
+        if renamed.0.is_empty() {
+            return Comparison::listing(differing_things(&before.things, &after.things, &renamed));
+        }
+        let before = renamed.carried(&before.things);
+        let things = differing_things(&before, &after.things, &renamed);
+        Comparison {
+            renamed: renamed.0.into_iter().map(|(now, had)| (had, now)).collect(),
+            ..Comparison::listing(things)
+        }
+    }
+
+    /// Returns the id a thing of the earlier version has in the later: another when it was
+    /// renamed, and otherwise its own.
+    pub fn now<'a>(&'a self, id: &'a str) -> &'a str {
+        self.renamed.get(id).map_or(id, String::as_str)
     }
 
     /// Makes a comparison of the things that differ, in the order they are to be listed.
@@ -82,6 +101,7 @@ impl Comparison {
         Comparison {
             at: things.iter().enumerate().map(place).collect(),
             things,
+            renamed: HashMap::new(),
         }
     }
 
@@ -89,7 +109,10 @@ impl Comparison {
     /// compares.
     pub fn only(self, keep: impl Fn(&str) -> bool) -> Comparison {
         let things = self.things.into_iter();
-        Comparison::listing(things.filter(|thing| keep(&thing.id)).collect())
+        Comparison {
+            renamed: self.renamed,
+            ..Comparison::listing(things.filter(|thing| keep(&thing.id)).collect())
+        }
     }
 
     /// Returns the things that differ: added, then changed, then removed, each in name order.
@@ -108,9 +131,64 @@ impl Comparison {
     }
 }
 
+/// What each thing says, by its id.
+type Things = HashMap<String, Words>;
+
+/// The things two readings have under different ids: the id each has in the reading compared to,
+/// with the id it has in the reading compared from.
+struct Renamed(HashMap<String, String>);
+
+impl Renamed {
+    /// Finds the things that one reading has under one id and the other under another, from
+    /// what each reading records of the ids its things had.
+    fn between(before: &Said, after: &Said) -> Renamed {
+        let has = |said: &Said, id: &String| said.things.contains_key(id);
+        // A thing renamed since `before` was read: `before` has it under an id it had.
+        let since = after.was.iter().filter_map(|(now, had)| {
+            let held = |id: &&String| has(before, id) && !has(after, id);
+            let earlier = had.iter().find(held).filter(|_| !has(before, now))?;
+            Some((now.clone(), earlier.clone()))
+        });
+        // A thing `before` renamed: `after` has it under an id it had.
+        let undone = before.was.iter().filter_map(|(now, had)| {
+            let held = |id: &&String| has(after, id) && !has(before, id);
+            let earlier = had.iter().find(held).filter(|_| !has(after, now))?;
+            Some((earlier.clone(), now.clone()))
+        });
+        Renamed(since.chain(undone).collect())
+    }
+
+    /// Returns the reading compared from, with each renamed thing under the id the other reading
+    /// has it by, so that it and the links to it are compared as one thing's.
+    fn carried(&self, before: &Things) -> Things {
+        let now: HashMap<&String, &String> = self.0.iter().map(|(now, had)| (had, now)).collect();
+        let named = |id: &String| now.get(id).map_or_else(|| id.clone(), |now| (*now).clone());
+        let carried = |(id, words): (&String, &Words)| {
+            let links = words.links.iter();
+            let words = Words {
+                links: links.map(|(by, to)| (by.clone(), named(to))).collect(),
+                ..words.clone()
+            };
+            (named(id), words)
+        };
+        before.iter().map(carried).collect()
+    }
+
+    /// Says that a thing's id differs, when it does.
+    fn detail(&self, id: &str) -> Option<Detail> {
+        let had = self.0.get(id)?;
+        Some(Detail {
+            what: What::Id,
+            name: "id".to_string(),
+            before: vec![short(had).to_string()],
+            after: vec![short(id).to_string()],
+        })
+    }
+}
+
 /// Lists the things that differ between two readings of one schema or model: added, then changed,
 /// then removed, each in name order.
-fn differing_things(before: &Said, after: &Said) -> Vec<ThingCompared> {
+fn differing_things(before: &Things, after: &Things, renamed: &Renamed) -> Vec<ThingCompared> {
     let thing = |id: &String, words: &Words, change: Change, details: Vec<Detail>| ThingCompared {
         id: id.clone(),
         name: words.name.clone(),
@@ -119,16 +197,18 @@ fn differing_things(before: &Said, after: &Said) -> Vec<ThingCompared> {
         details,
     };
     let mut found: Vec<ThingCompared> = Vec::new();
-    for (id, now) in &after.0 {
-        match before.0.get(id) {
+    for (id, now) in after {
+        let had = renamed.detail(id);
+        match before.get(id) {
             None => found.push(thing(id, now, Change::Added, Vec::new())),
-            Some(was) if was != now => {
-                found.push(thing(id, now, Change::Changed, details(was, now)))
+            Some(was) if was != now || had.is_some() => {
+                let details = had.into_iter().chain(details(was, now)).collect();
+                found.push(thing(id, now, Change::Changed, details))
             }
             Some(_) => {}
         }
     }
-    let gone = before.0.iter().filter(|(id, _)| !after.0.contains_key(*id));
+    let gone = before.iter().filter(|(id, _)| !after.contains_key(*id));
     found.extend(gone.map(|(id, was)| thing(id, was, Change::Removed, Vec::new())));
     let order = |change: Change| match change {
         Change::Added => 0,

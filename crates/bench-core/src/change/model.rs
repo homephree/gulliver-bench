@@ -74,6 +74,22 @@ pub enum ModelOperation {
         /// The element's id, as the model wrote it.
         id: String,
     },
+    /// Model: makes an element one of another class. It keeps its id, its values and its links;
+    /// the check says which of them the new class does not allow.
+    ChangeClass {
+        /// The element.
+        id: String,
+        /// The class it is to be of, as the model writes it: `Process`, or `label:Name`.
+        class: String,
+    },
+    /// Model: gives an element another id. Its values and its links go with it, and a comparison
+    /// shows one element whose id changed. `suggest-id` proposes an id.
+    Rename {
+        /// The element.
+        id: String,
+        /// The id it is to have: letters, digits, `-` and `_`.
+        to: String,
+    },
 }
 
 impl ModelOperation {
@@ -84,7 +100,9 @@ impl ModelOperation {
             | Self::SetProperty { id, .. }
             | Self::TakeValue { id, .. }
             | Self::RemoveElement { id }
-            | Self::PutBack { id } => id,
+            | Self::PutBack { id }
+            | Self::ChangeClass { id, .. }
+            | Self::Rename { id, .. } => id,
             Self::Link { source, .. } | Self::Unlink { source, .. } => source,
         }
     }
@@ -92,7 +110,26 @@ impl ModelOperation {
     /// Returns the element the operation brings into being, when it does.
     pub(super) fn adds(&self) -> Option<&str> {
         match self {
-            Self::AddElement { id, .. } | Self::PutBack { id } => Some(id),
+            Self::AddElement { id, .. } | Self::PutBack { id } | Self::Rename { to: id, .. } => {
+                Some(id)
+            }
+            _ => None,
+        }
+    }
+
+    /// Returns the id the operation gives an element that the model has not had.
+    pub(super) fn new_id(&self) -> Option<&str> {
+        match self {
+            Self::AddElement { id, .. } | Self::Rename { to: id, .. } => Some(id),
+            _ => None,
+        }
+    }
+
+    /// Returns the id the operation gives an element in place of the one it had: the new id, then
+    /// the old.
+    pub(super) fn renames(&self) -> Option<(&str, &str)> {
+        match self {
+            Self::Rename { id, to } => Some((to, id)),
             _ => None,
         }
     }
@@ -100,7 +137,7 @@ impl ModelOperation {
     /// Returns the element the operation removes, when it removes one.
     pub(super) fn removes(&self) -> Option<&str> {
         match self {
-            Self::RemoveElement { id } => Some(id),
+            Self::RemoveElement { id } | Self::Rename { id, .. } => Some(id),
             _ => None,
         }
     }
@@ -134,6 +171,8 @@ impl ModelOperation {
             } => format!("takes away the link `{property}` from `{source}` to `{target}`"),
             Self::RemoveElement { id } => format!("removes `{id}`"),
             Self::PutBack { id } => format!("puts `{id}` back"),
+            Self::ChangeClass { id, class } => format!("makes `{id}` a {class}"),
+            Self::Rename { id, to } => format!("renames `{id}` to `{to}`"),
         }
     }
 }
@@ -165,12 +204,43 @@ impl Model<'_> {
     }
 
     /// Returns the classes an element is declared with, if one of the model's own files declares
-    /// it.
+    /// it. A file that takes the element away and declares it again says its classes anew; one
+    /// that only takes it away leaves what it was, for `put-back` to read.
     fn types(&self, id: &str) -> Option<Vec<String>> {
-        let mut declared = self.parts.iter().flat_map(|part| &part.elements);
-        declared
-            .find(|element| element.id == id)
-            .map(|element| element.types.clone())
+        let mut types = None;
+        for part in &self.parts {
+            let declared = part.elements.iter().find(|element| element.id == id);
+            let anew = part.retract.iter().any(|retracted| retracted == id);
+            if let Some(element) = declared
+                && (anew || types.is_none())
+            {
+                types = Some(element.types.clone());
+            }
+        }
+        types
+    }
+
+    /// Holds an id to what a new element's may be: not one the model has or had, and written as
+    /// an id is.
+    fn free(&self, id: &str) -> Result<(), Error> {
+        if self.types(id).is_some() {
+            return Err(Error::Invalid(format!(
+                "`{}` already has an element with the id `{id}`, or had one that was removed. \
+                 `suggest-id` proposes one that is free.",
+                self.target.id
+            )));
+        }
+        let fits = id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+            && id.chars().next().is_some_and(|c| c != '-');
+        if !fits {
+            return Err(Error::Invalid(format!(
+                "`{id}` cannot be an element's id: an id is letters, digits, `-` and `_`, and \
+                 does not begin with `-`."
+            )));
+        }
+        Ok(())
     }
 
     /// Finds one of the model's own elements, however the person named it.
@@ -224,28 +294,30 @@ impl Model<'_> {
         self.types(id).map(|_| id.to_string())
     }
 
-    /// Declares an element again, as it is in what Gulliver now reads: its values and its links
-    /// out, with the links to it.
+    /// Makes the error for a link the bench cannot write again: one with another model's element.
+    fn foreign(&self, stood: &ThingDetails, other: &str) -> Error {
+        Error::Invalid(format!(
+            "`{}` has a link with `{other}`, which is another model's, and the bench cannot write \
+             that link again. Make this change by writing the file by hand.",
+            stood.short
+        ))
+    }
+
+    /// Declares an element as it stands in what Gulliver reads, under an id and of classes: its
+    /// values and its links out.
     ///
     /// # Errors
     ///
-    /// [`Error::Invalid`] when a link goes to or comes from an element of an imported model, which
-    /// the bench cannot write back.
-    fn declared_again(
+    /// [`Error::Invalid`] when a link goes to an element of an imported model.
+    fn declared(
         &self,
         id: &str,
+        types: Vec<String>,
         stood: &ThingDetails,
-        part: &mut ModelPart,
-    ) -> Result<(), Error> {
-        let foreign = |other: &str| {
-            Error::Invalid(format!(
-                "`{id}` had a link with `{other}`, which is another model's. Put it back by \
-                 writing the file by hand, or by undoing the change that removed it."
-            ))
-        };
+    ) -> Result<ElementPart, Error> {
         let mut element = ElementPart {
             id: id.to_string(),
-            types: self.types(id).unwrap_or_default(),
+            types,
             properties: BTreeMap::new(),
             references: BTreeMap::new(),
         };
@@ -254,21 +326,83 @@ impl Model<'_> {
             values.push(property.value.clone());
         }
         for link in &stood.out {
-            let to = self.own_id(&link.id).ok_or_else(|| foreign(&link.label))?;
-            element
-                .references
-                .entry(link.name.clone())
-                .or_default()
-                .push(to);
+            let to = self.own_id(&link.id);
+            let to = to.ok_or_else(|| self.foreign(stood, &link.label))?;
+            let reached = element.references.entry(link.name.clone()).or_default();
+            reached.push(to);
         }
-        for link in &stood.into {
-            part.links.push(LinkPart {
-                source: self.own_id(&link.id).ok_or_else(|| foreign(&link.label))?,
+        Ok(element)
+    }
+
+    /// Writes the links other elements have to one as it stood, as links to `id`.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Invalid`] when a link comes from an element of an imported model.
+    fn links_to(&self, id: &str, stood: &ThingDetails) -> Result<Vec<LinkPart>, Error> {
+        let link = |link: &thing::Linked| {
+            let source = self.own_id(&link.id);
+            Ok(LinkPart {
+                source: source.ok_or_else(|| self.foreign(stood, &link.label))?,
                 property: link.name.clone(),
                 target: id.to_string(),
-            });
+            })
+        };
+        stood.into.iter().map(link).collect()
+    }
+
+    /// Declares an element again, as it stood in what Gulliver read: its values and its links
+    /// out, with the links to it.
+    fn declared_again(
+        &self,
+        id: &str,
+        stood: &ThingDetails,
+        part: &mut ModelPart,
+    ) -> Result<(), Error> {
+        let types = self.types(id).unwrap_or_default();
+        part.elements.push(self.declared(id, types, stood)?);
+        part.links.extend(self.links_to(id, stood)?);
+        Ok(())
+    }
+
+    /// Makes an element one of another class: takes it away and declares it again, whole, as
+    /// Gulliver says an element is replaced. The links to it are to its id, and stand.
+    fn change_class(&mut self, id: &str, class: &str, part: &mut ModelPart) -> Result<(), Error> {
+        let (id, now) = self.own(id)?;
+        let is = self.types(&id).unwrap_or_default();
+        if is.iter().map(|class| last(class)).eq([last(class)]) {
+            return Err(Error::Invalid(format!("`{id}` is already a {class}.")));
         }
+        part.elements
+            .push(self.declared(&id, vec![class.to_string()], &now)?);
+        part.retract.push(id);
+        Ok(())
+    }
+
+    /// Gives an element another id: takes it away with the links to it, and declares it under the
+    /// new id as it stood, with those links.
+    fn rename(&mut self, id: &str, to: &str, part: &mut ModelPart) -> Result<(), Error> {
+        let (id, now) = self.own(id)?;
+        if id == to {
+            return Err(Error::Invalid(format!("`{id}` is its id already.")));
+        }
+        self.free(to)?;
+        let renamed = |end: String| if end == id { to.to_string() } else { end };
+        let mut element = self.declared(to, self.types(&id).unwrap_or_default(), &now)?;
+        for reached in element.references.values_mut() {
+            *reached = std::mem::take(reached).into_iter().map(renamed).collect();
+        }
+        // A link it has to itself is among its own, and is not written twice.
+        let from_others = |link: &LinkPart| link.source != id;
+        let links: Vec<LinkPart> = self.links_to(to, &now)?;
+        let links: Vec<LinkPart> = links.into_iter().filter(from_others).collect();
+        part.unlink.extend(links.iter().map(|link| LinkPart {
+            target: id.clone(),
+            ..link.clone()
+        }));
+        part.links.extend(links);
         part.elements.push(element);
+        part.retract.push(id);
         Ok(())
     }
 
@@ -340,6 +474,8 @@ impl Model<'_> {
             } => self.unlink(source, property, target, part),
             Does::RemoveElement { id } => self.remove_element(id, part),
             Does::PutBack { id } => self.put_back(id, part),
+            Does::ChangeClass { id, class } => self.change_class(id, class, part),
+            Does::Rename { id, to } => self.rename(id, to, part),
         }
     }
 
@@ -351,22 +487,7 @@ impl Model<'_> {
         properties: &BTreeMap<String, Vec<String>>,
         part: &mut ModelPart,
     ) -> Result<(), Error> {
-        if self.types(id).is_some() {
-            return Err(Error::Invalid(format!(
-                "`{}` already has an element with the id `{id}`.",
-                self.target.id
-            )));
-        }
-        let fits = id
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
-            && id.chars().next().is_some_and(|c| c != '-');
-        if !fits {
-            return Err(Error::Invalid(format!(
-                "`{id}` cannot be an element's id: an id is letters, digits, `-` and `_`, and \
-                 does not begin with `-`."
-            )));
-        }
+        self.free(id)?;
         part.elements.push(ElementPart {
             id: id.to_string(),
             types: vec![class.to_string()],

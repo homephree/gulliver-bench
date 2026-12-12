@@ -296,12 +296,13 @@ impl Compaction {
                 Part::Model(part) => change::yaml(part)?,
                 Part::Schema(part) => change::yaml(part)?,
             };
-            // What the changes broke when they were made is kept with the first of their files.
+            // What the changes broke when they were made, and the ids they gave in place of
+            // others, are kept with the first of their files.
             let first = !headed.contains(&piece.target);
             let broke: String = files
                 .iter()
                 .filter(|_| first)
-                .map(|file| Heading::read(file).broke())
+                .map(|file| Heading::read(file).kept())
                 .collect();
             headed.push(piece.target.clone());
             let heading = self.heading(&piece.target, piece.package.as_deref(), &files);

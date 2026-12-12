@@ -77,6 +77,8 @@ fn example(command: Command, folder: &Path) -> Vec<Value> {
         Command::WriteFile => vec![json!({ "file": "changes/tester/draft/texts/note.md",
                                            "text": "A note.\n" })],
         Command::Skill => vec![Value::Null, json!({ "name": "querying" })],
+        Command::SuggestId => vec![json!({ "target": "model:@corner-clinic",
+                                            "class": "Service", "name": "Evening clinic" })],
         Command::Offers => vec![
             json!({ "target": "model:@corner-clinic", "id": "svc-day-surgery" }),
             json!({ "target": "schema:@phase", "id": "Service" }),

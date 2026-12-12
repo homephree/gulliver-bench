@@ -528,6 +528,16 @@ Limits, known and left:
 - `put-back` brings back an element and the links between it and the model's own elements as they stood before it was
   removed. Links from other models' elements are refused.
 - Nothing takes a class, a property or a link type away from a schema yet.
+- **What an element is can be changed (0.13.1).** `change-class` takes the element away and declares it again of
+  the new class, which is how Gulliver replaces one; `rename` does the same under a new id and moves the links to
+  it. A rename writes `# was: <new> <old>` into its file, as `# broke:` is written, and compacting keeps the line:
+  a comparison reads it and shows one element whose id changed. `suggest-id` proposes an id as the model writes
+  its own, free in every variant the person can read; `change` answers `elsewhere`, the variants that have given
+  the same id. Left: a link from another model's element stops both operations, an id an element had is not given
+  again, even back to that element, and nothing is checked at Adopt.
+- **A class's package cannot be moved by a change file** (tried 0.13.1): a second file that gives the class
+  another package, on the class or as the file's, adds a second `gul:package` and leaves the first, which the
+  bench goes on showing. Moving one needs the declaring file changed, or Gulliver.
 - `render` draws common only; the other four ways in take a variant. (No longer so: `render` takes what `view`
   takes, `variant` and `against` among it.)
 - `mcp` offers every command, `change` included: an agent's changes go into the folder of the person it runs as.

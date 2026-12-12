@@ -296,6 +296,11 @@ export type Changed = {
    */
   removed: string | null;
   /**
+   * The other variants the person can read that have an element of the id this change gave a
+   * new one. Adopting both would make the two one element: `rename` gives this one another id.
+   */
+  elsewhere: Array<string>;
+  /**
    * What Gulliver's check now finds wrong that it did not before this change.
    */
   broke: Array<Failure>;
@@ -435,6 +440,7 @@ export type Command =
   | "read-file"
   | "write-file"
   | "offers"
+  | "suggest-id"
   | "stamp"
   | "guide"
   | "skill"
@@ -1646,6 +1652,17 @@ export type Stamp = {
 export type Start = boolean | string;
 
 /**
+ * What `suggest-id` answers.
+ */
+export type Suggested = {
+  /**
+   * An id no element of the model has, here or in another variant the person can read: how
+   * the model's elements of that class begin theirs, then the name.
+   */
+  id: string;
+};
+
+/**
  * What `survey` answers: what a folder holds that a project could be made of.
  */
 export type Survey = {
@@ -2342,7 +2359,7 @@ export type Versions = {
 /**
  * What it is about a thing that differs.
  */
-export type What = "name" | "class" | "property" | "link" | "description" | "thing";
+export type What = "name" | "class" | "id" | "property" | "link" | "description" | "thing";
 
 /**
  * What `write-file` answers: where the file went, and what the variant's check says now.

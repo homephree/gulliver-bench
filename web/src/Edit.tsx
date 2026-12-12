@@ -2,8 +2,9 @@
 // chosen in them is the bench's answer to `offers`, and whether a change may be made is the bench's
 // to say.
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { Offers, ThingDetails } from "./bench";
+import type { Propose } from "./selection";
 
 /// One change, as `change` takes it: `do` names the operation.
 export type Change = { do: string } & Record<string, unknown>;
@@ -86,8 +87,72 @@ const text = (set: (value: string) => void) => ({
 const classes = (offers: Offers): [string, string][] =>
   offers.classes.map((c) => [c.name, `${c.name} (${c.package})`]);
 
-/// What can be done to the selected element: give it a value, link it, remove it.
-export function EditElement({ selected, offers, onChange }: OfSelected) {
+/// How long after the last key the bench is asked for an id, in milliseconds.
+const PAUSE = 200;
+
+/// The id of an element: what the bench proposes for its class and name, until the person writes
+/// one of their own.
+function useId(propose: Propose, type: string, name: string, renaming?: string) {
+  const [proposed, setProposed] = useState(renaming ?? "");
+  const [written, setWritten] = useState<string | null>(null);
+  useEffect(() => {
+    if (!type) return;
+    let stale = false;
+    const ask = () =>
+      propose({ class: type, name, renaming }).then(
+        (id) => {
+          if (!stale) setProposed(id);
+        },
+        () => {},
+      );
+    const waiting = setTimeout(ask, PAUSE);
+    return () => {
+      stale = true;
+      clearTimeout(waiting);
+    };
+    // `propose` is made anew each time the page is drawn, and asks the same.
+  }, [type, name, renaming]);
+  return { id: written ?? proposed, setId: setWritten, proposed };
+}
+
+/// The form that gives the selected element another class, and the one that gives it another id.
+function Identity({ selected, offers, propose, onChange }: OfElement) {
+  const now = selected.class?.name ?? "";
+  const [type, setType] = useState(now);
+  const { id, setId, proposed } = useId(propose, now, selected.name, selected.short);
+  return (
+    <>
+      <Form
+        title="Its class"
+        go="Change the class"
+        onGo={() => onChange({ do: "change-class", id: selected.short, class: type })}
+      >
+        <Field label="Class">
+          <Choice value={type} choices={classes(offers)} onChoice={setType} />
+        </Field>
+      </Form>
+      <Form
+        title="Its id"
+        go="Rename"
+        onGo={() => onChange({ do: "rename", id: selected.short, to: id })}
+      >
+        <Field label="Id">
+          <input value={id} title="What links to it follows it" {...text(setId)} />
+        </Field>
+        {proposed !== id && (
+          <button type="button" title="Use the id the bench proposes" onClick={() => setId(null)}>
+            Use {proposed}
+          </button>
+        )}
+      </Form>
+    </>
+  );
+}
+type OfElement = OfSelected & { propose: Propose };
+
+/// What can be done to the selected element: give it a value, link it, remove it, and give it
+/// another class or id.
+export function EditElement({ selected, offers, propose, onChange }: OfElement) {
   const values = offers.properties.filter((p) => !p.link);
   const links = offers.properties.filter((p) => p.link);
   const [property, setProperty] = useState("");
@@ -155,6 +220,7 @@ export function EditElement({ selected, offers, onChange }: OfSelected) {
           Remove {selected.name}
         </button>
       </p>
+      <Identity selected={selected} offers={offers} propose={propose} onChange={onChange} />
     </>
   );
 }
@@ -227,10 +293,10 @@ export function EditClass({ selected, offers, onChange }: OfSelected) {
 }
 
 /// What can be added to a model when nothing is selected: an element, or one that was removed.
-export function AddToModel({ offers, onChange }: { offers: Offers; onChange: Send }) {
-  const [id, setId] = useState("");
+export function AddToModel({ offers, propose, onChange }: Adding) {
   const [type, setType] = useState("");
   const [name, setName] = useState("");
+  const { id, setId, proposed } = useId(propose, type, name);
   return (
     <>
       <Form
@@ -240,15 +306,24 @@ export function AddToModel({ offers, onChange }: { offers: Offers; onChange: Sen
           onChange({ do: "add-element", id, class: type, properties: name ? { name: [name] } : {} })
         }
       >
-        <Field label="Id">
-          <input value={id} {...text(setId)} />
-        </Field>
         <Field label="Class">
           <Choice value={type} none="choose…" choices={classes(offers)} onChoice={setType} />
         </Field>
         <Field label="Name">
           <input value={name} {...text(setName)} />
         </Field>
+        <Field label="Id">
+          <input
+            value={id}
+            title="Proposed from the class and the name. Write another if you like."
+            {...text(setId)}
+          />
+        </Field>
+        {proposed !== id && (
+          <button type="button" title="Use the id the bench proposes" onClick={() => setId(null)}>
+            Use {proposed}
+          </button>
+        )}
       </Form>
       {offers.removed.length > 0 && (
         <div className="edit">
@@ -264,6 +339,8 @@ export function AddToModel({ offers, onChange }: { offers: Offers; onChange: Sen
     </>
   );
 }
+
+type Adding = { offers: Offers; propose: Propose; onChange: Send };
 
 /// What can be added to a schema when nothing is selected: a class, a link type, an allowed value.
 export function AddToSchema({ offers, onChange }: { offers: Offers; onChange: Send }) {

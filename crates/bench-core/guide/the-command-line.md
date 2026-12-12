@@ -59,6 +59,7 @@ a terminal, is in *Installing the program*.
 | `read-file` | one `file` of the project as text, named from the project's folder. Not another person's unshared changes |
 | `write-file` | writes one `file`, whole (`text`), inside a variant of your own changes, and answers with the variant's check. Anywhere else is refused |
 | `offers` | what can be added or set: the classes, the properties a thing may have, what was removed |
+| `suggest-id` | an id for a new element of a `class` and a `name`, or for one to be renamed (`renaming`): free in every variant you can read |
 | `stamp` | a value that changes when the library's files do, or a text of the variant |
 | `guide` | this guide: its topics, or one topic with `topic` |
 | `skill` | the skills an agent works by: the list, or one skill's method with `name` |

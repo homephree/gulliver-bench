@@ -14,6 +14,7 @@ import {
 } from "./bench";
 import { Details } from "./Compare";
 import { AddToModel, AddToSchema, EditClass, EditElement, Take, Value, type Change } from "./Edit";
+import type { Propose } from "./selection";
 
 // Where something is said, under what is said: whose it is, and the file. The whole path is a hover
 // away.
@@ -100,6 +101,7 @@ export function Properties({
   kind,
   things,
   offers,
+  propose,
   onChange,
   onChoose,
   onOpen,
@@ -116,6 +118,8 @@ export function Properties({
   things: Thing[];
   /// What can be added or set: there when Edit is on.
   offers: Offers | null;
+  /// Asks the bench for an element's id.
+  propose: Propose;
   onChange: (change: Change) => void;
   onChoose: (id: string) => void;
   /// A thing of another target: an element's class, in its schema.
@@ -163,7 +167,7 @@ export function Properties({
         </p>
       )}
       {!selected && offers && kind === "model" && (
-        <AddToModel offers={offers} onChange={onChange} />
+        <AddToModel offers={offers} propose={propose} onChange={onChange} />
       )}
       {!selected && offers && kind === "schema" && (
         <AddToSchema offers={offers} onChange={onChange} />
@@ -301,7 +305,13 @@ export function Properties({
             </section>
           )}
           {element && offers && (
-            <EditElement key={element.id} selected={element} offers={offers} onChange={onChange} />
+            <EditElement
+              key={element.id}
+              selected={element}
+              offers={offers}
+              propose={propose}
+              onChange={onChange}
+            />
           )}
           {selected.kind === "class" && offers && (
             <EditClass key={selected.id} selected={selected} offers={offers} onChange={onChange} />

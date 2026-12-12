@@ -32,7 +32,7 @@ import { Properties } from "./Properties";
 import { useReading } from "./reading";
 import { useRemembered } from "./remembered";
 import { Said } from "./Said";
-import { useOffers, useSelected, type About } from "./selection";
+import { proposing, useOffers, useSelected, type About } from "./selection";
 import { Toolbar } from "./Toolbar";
 import { useTrail, type Place } from "./trail";
 
@@ -125,6 +125,7 @@ export function Workspace({ project, onStart }: { project: ProjectSummary; onSta
   const about = reading ? picked : look && chosen ? { target: look.target, id: chosen } : null;
   const selected = useSelected(about, variant, against, turn);
   const offers = useOffers(edit, look?.target ?? null, chosen, variant, turn);
+  const propose = proposing(look?.target ?? null, variant);
 
   // One change. The bench says which variant it went into: a change made looking at common goes
   // into the person's draft, and the page moves there.
@@ -134,9 +135,10 @@ export function Workspace({ project, onStart }: { project: ProjectSummary; onSta
       const takes = { target: look.target, variant, change: asked };
       const changed = await call<Changed>("change", takes);
       setNotice({ kind: "changed", changed });
-      // What was added is selected, to go on with; what was removed is no longer there to be.
+      // What was added is selected, to go on with; what was removed is no longer there to be. A
+      // thing renamed is both, and stays selected under the id it now has.
       if (changed.added) setChosen(changed.added);
-      if (changed.removed) setChosen(null);
+      else if (changed.removed) setChosen(null);
       if (changed.variant === variant) read();
       else setVariant(changed.variant);
     } catch (e) {
@@ -299,6 +301,7 @@ export function Workspace({ project, onStart }: { project: ProjectSummary; onSta
             kind={null}
             things={[]}
             offers={null}
+            propose={propose}
             onChange={change}
             onChoose={(id) => picked && setPicked({ target: picked.target, id })}
             onOpen={open}
@@ -344,6 +347,7 @@ export function Workspace({ project, onStart }: { project: ProjectSummary; onSta
               listed && typeof listed === "object" ? listed.packages.flatMap((p) => p.things) : []
             }
             offers={edit ? offers : null}
+            propose={propose}
             onChange={change}
             onChoose={setChosen}
             onOpen={open}

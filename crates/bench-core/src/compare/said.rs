@@ -2,7 +2,8 @@
 //! two versions are compared by.
 
 use crate::Error;
-use crate::kernel::Kernel;
+use crate::change::Heading;
+use crate::kernel::{Kernel, short};
 use crate::library::{Kind, Target};
 use crate::views::in_full;
 use bench_view::Row;
@@ -12,7 +13,7 @@ use std::collections::{BTreeSet, HashMap};
 const DESCRIPTIONS: &str = "SELECT ?class ?about WHERE { ?class rdfs:comment ?about }";
 
 /// Everything one thing says: enough to tell whether two readings of it are the same.
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Words {
     /// Its name.
     pub name: String,
@@ -37,9 +38,44 @@ fn line(row: Row) -> (String, String) {
     (row.name, value)
 }
 
-/// What every thing of a schema or a model says in one reading of the library, by the thing's id.
+/// What every thing of a schema or a model says in one reading of the library.
 #[derive(Debug, Default)]
-pub struct Said(pub HashMap<String, Words>);
+pub struct Said {
+    /// What each thing says, by its id.
+    pub things: HashMap<String, Words>,
+    /// The ids a thing had before it was renamed, the latest first, by the id it has now: what
+    /// the change files that renamed it record.
+    pub was: HashMap<String, Vec<String>>,
+}
+
+/// Reads which of the things had other ids, from the files of the target that renamed them.
+fn renamed(
+    kernel: &mut Kernel,
+    target: &Target,
+    things: &HashMap<String, Words>,
+) -> HashMap<String, Vec<String>> {
+    let files = kernel.parts(target).unwrap_or_default();
+    let recorded = files.iter().flat_map(|file| Heading::read(file).was);
+    let before: HashMap<String, String> = recorded.collect();
+    let mut was = HashMap::new();
+    for id in things.keys() {
+        let namespace = &id[..id.len() - short(id).len()];
+        // Each id is followed back once: a file may say an id was one it has since become.
+        let mut ids = vec![short(id)];
+        while let Some(earlier) = ids.last().and_then(|id| before.get(*id))
+            && !ids.contains(&earlier.as_str())
+        {
+            ids.push(earlier);
+        }
+        if ids.len() > 1 {
+            let earlier = ids[1..]
+                .iter()
+                .map(|earlier| format!("{namespace}{earlier}"));
+            was.insert(id.clone(), earlier.collect());
+        }
+    }
+    was
+}
 
 impl Said {
     /// Reads what every thing of a target says.
@@ -76,6 +112,7 @@ impl Said {
                 }
             }
         }
-        Ok(Said(said))
+        let was = renamed(kernel, target, &said);
+        Ok(Said { things: said, was })
     }
 }
