@@ -23,6 +23,7 @@ pub const TOPICS: &[(&str, &str)] = topics![
     "the-library-and-packages",
     "views",
     "the-map",
+    "filtering",
     "selecting",
     "finding-your-way",
     "variants",

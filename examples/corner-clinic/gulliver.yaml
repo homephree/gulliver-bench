@@ -2,8 +2,10 @@
 # PHASe is a sibling checkout of this repository (../phase from the repository's root). Only its core is used: one schema id,
 # `phase`, one file for each package. It is read and never written.
 # `schemas/` is where a variant's changes to the schema land when the variant is adopted: PHASe itself is never written.
+# PHASe's viewpoints, one for each package, are on the library too: a view can be of what one of them selects.
 library:
   - "../../../phase/schemas/core/*.schema.yaml"
+  - "../../../phase/viewpoints/*.viewpoint.yaml"
   - "schemas/*.schema.yaml"
   - "models/*.model.yaml"
 

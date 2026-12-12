@@ -65,6 +65,7 @@ export function Canvas({
   onChoose,
   onToggle,
   onAll,
+  onFilter,
 }: {
   shown: Shown | null;
   problem: string;
@@ -78,6 +79,8 @@ export function Canvas({
   onToggle: (id: string) => void;
   /// Asks for all of a picture that was folded or listed for its size.
   onAll: () => void;
+  /// Sets a filter on the view. Null when it has one.
+  onFilter: (() => void) | null;
 }) {
   const pane = useRef<HTMLDivElement>(null),
     stage = useRef<HTMLDivElement>(null);
@@ -287,7 +290,12 @@ export function Canvas({
           {over.says}{" "}
           <button id="draw-all" title="Draw every thing and every link" onClick={onAll}>
             Draw all of it
-          </button>
+          </button>{" "}
+          {onFilter && (
+            <button id="filter-it" title="Show only some of the things" onClick={onFilter}>
+              Filter…
+            </button>
+          )}
         </p>
       )}
       {problem && <p className="problem">{problem}</p>}

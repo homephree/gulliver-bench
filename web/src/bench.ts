@@ -124,4 +124,35 @@ export interface Look {
   focus: string | null;
   /// The containers the person asked to have shut. Null until they say: the view chooses.
   shut: string[] | null;
+  /// Which things the view keeps, when it is not of everything.
+  filter?: Filter | null;
+}
+
+/// Which end of a link a thing is at, as a form says it.
+export type End = "either" | "leaves" | "arrives";
+
+/// A link a thing has, or lacks.
+export interface LinkAsked {
+  link: string;
+  end?: End;
+}
+
+/// A selection by what things are and say, as `view` takes it: see `selectable`.
+export interface Form {
+  classes?: string[];
+  packages?: string[];
+  says?: string;
+  has?: LinkAsked[];
+  lacks?: LinkAsked[];
+  near?: string;
+  steps?: number;
+}
+
+/// Which things a view keeps, as `view` takes it as `select`: said one of three ways.
+export type Select = { form: Form } | { query: string } | { viewpoint: string };
+
+/// The filter on the view on screen: a selection, and whether a picture shows what is around it.
+export interface Filter {
+  select: Select;
+  around: boolean;
 }

@@ -253,7 +253,11 @@ fn a_change_is_seen_in_every_view_there_is() {
         json!({ "do": "remove-element", "id": "staff-nurses" }),
     );
     let views = call(&bench, Command::Views, json!({ "target": MODEL }));
-    let all = list(&views["views"]);
+    // A view of what a query answers is of a selection only: `selecting.rs` tries it.
+    let all: Vec<&Value> = list(&views["views"])
+        .iter()
+        .filter(|view| view["of_a_query"] == false)
+        .collect();
     assert!(all.len() >= 9, "{} views", all.len());
     let compared = call(
         &bench,

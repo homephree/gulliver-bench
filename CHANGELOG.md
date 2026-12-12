@@ -3,6 +3,22 @@
 The bench is versioned by [Semantic Versioning](https://semver.org). What counts as its public face, and when each
 number moves, is in CLAUDE.md under "Versions". Newest first.
 
+## 0.13.0 (2026-12-12)
+
+Q1 of the phase after B8 (docs/QUERY-VIEWS.md): a view of only some of the things.
+
+- Added: `view` takes `select`, which says which things are kept, one of three ways: `{"form": …}` by class,
+  package, text, links and nearness; `{"query": …}`, a SPARQL SELECT whose `?e` is kept; `{"viewpoint": …}`, one of
+  Gulliver's viewpoints on the library. Every view shows the selection, and compares it. `around` draws what is so
+  many links away as well, faded, in a picture. The answer says how much was kept, as `selected`, with warnings.
+- Added: the view `rows`, what a query answers as a table. The catalogue marks it `of_a_query`.
+- Added: the command `selectable`: the classes, packages, links and viewpoints a selection of a target can name.
+- Added: **Filter**, a tick in the bar above a view, with a row for the three ways; and **Filter…** on the line
+  above a picture that was folded for its size. The guide topic *Filtering*.
+- Changed: Corner Clinic's library reads PHASe's viewpoints.
+- Every answer of `view` has a new field, `selected`, which is null without a selection. Nothing else it
+  answered has changed.
+
 ## 0.12.3 (2026-12-12)
 
 - Changed: comparing is behind a tick in the bar, **Compare**, as editing is behind **Edit**. Unticked, the bar

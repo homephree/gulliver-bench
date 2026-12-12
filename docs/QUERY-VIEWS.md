@@ -1,8 +1,8 @@
 # The next phase: views you make by asking
 
-**A design to work through, written 2026-12-12 at the owner's asking.** Nothing here is built. It follows
-[DESIGN.md](../DESIGN.md), keeps its rules, and uses its words. Section 9 lists what the owner has to decide before the
-first step.
+**A design to work through, written 2026-12-12 at the owner's asking.** It follows [DESIGN.md](../DESIGN.md), keeps
+its rules, and uses its words. **Q1, Select, is built (0.13.0)**: §12 says what was built and where it differs from
+what is written here. Q2 to Q4 are not begun. Section 9 lists what the owner has to decide before Q2.
 
 ## 1. What is asked for
 
@@ -126,7 +126,7 @@ A feature is a command, a test and a guide topic (DESIGN.md §8, rule 7).
 | command | does |
 |---|---|
 | `view` gains `select`, `around` and `saved` | a view of a selection, tried without keeping it; or a saved view by name. The answer says how many things the selection kept, of how many, and any warning |
-| `selectable` | what the form may offer for a schema or model: its classes by package, its link types, its properties, the viewpoints that apply. The page's form holds no rule |
+| `selectable` | what the form may offer for a schema or model: its classes by package, the links its things have, the viewpoints that apply. The page's form holds no rule |
 | `saved-views` | the saved views of a version: each with whose it is, what it is of, and what is wrong with it |
 | `save-view` | writes one into the person's own changes to the variant (`draft`, when asked of common), as `new-text` does. It runs the selection first |
 | `remove-view` | takes away the person's own file. A shared or common view is not removed this way |
@@ -200,15 +200,39 @@ Q1 and Q2 together are the phase as asked. Q3 is small once they are there.
 - **Whether Gulliver passes over `*.view.yaml` quietly.** A variant's folder is on the library path. If Gulliver
   reports the file as one it could not read, the views go in a place it does not look, or take another ending. To
   be tried first in Q2.
-- **A class's package in a query.** The form selects by package from what the bench already reads. Whether a
-  SPARQL query can ask for a package depends on how Gulliver writes it into the graph; the skill `querying` will say.
-- **Cost.** A selection by query asks Gulliver once more for each view drawn. On Corner Clinic that is nothing; on
-  Northvale it is to be measured, and kept with the reading if it matters.
-- **What the budget counts.** It should count what is kept, not what the model holds, so that a selection of a large
-  model is drawn open. To be confirmed in Q1.
+- **A class's package in a query.** Known: a class has `gul:package`, as the skill `querying` says, so a query
+  asks for a package through the class.
+- **Cost.** Measured in Q1 on Northvale's largest model (200 things): a table of everything 0.18 s, of a selection
+  by form or by query 0.21 s, from the command line with the library loaded each time. Nothing is kept between
+  views, and nothing needs to be.
+- **What the budget counts.** Confirmed in Q1: what is kept. Northvale's flow is folded whole, and drawn open once
+  a filter keeps few enough.
 
 ## 11. What stays as it is
 
 Common is never written but by Adopt. The page holds no rule: what the form offers, what a selection kept and what is
 wrong with a saved view are all answers to commands. Gulliver is used unchanged. There is no git, and nothing is
 licensed in. A model is asked nothing when a view is drawn.
+
+## 12. Q1 as built (0.13.0)
+
+Built as §2 to §4 and §6 to §7 say, with these differences and additions:
+
+- **The form** takes `classes`, `packages`, `says`, `has`, `lacks`, `near` and `steps`. A link is asked for by its
+  name and by which end of it the thing is at (`either`, `leaves`, `arrives`), which §3 did not say and "the services
+  nobody owns" needs. Everything said must hold; several classes or packages mean any of them.
+- **A name nothing answers to keeps nothing and says so**, as a warning in the answer: a class, a package or a link
+  in a form, and Gulliver's own warning for a query. A query whose things are not things of the target says that.
+- **A viewpoint keeps the links it names**, as well as the things: Gulliver's own answer is used for both.
+- **A comparison is of the things the selection keeps in either version.** A thing that is in both versions and
+  matches only one is not called added or removed: it is left out of the one it does not match.
+- **`selectable` does not list properties.** **Says** looks in every property, so the form has no need of them.
+- **The setting is a picture's.** `around` draws what is so many links away, faded; words, tables and the matrix are
+  of what was kept.
+- **The filter is not remembered** from one time the program is opened to the next. Keeping one is Q2.
+- **Corner Clinic's library now reads PHASe's viewpoints**, so there is something to choose under Viewpoint.
+- **Rows through `render`**: `render` writes pictures and words, and Rows is a table, so it is refused as the table
+  view is. `call view` answers it.
+
+Where it is: `views/select.rs` (the three ways, and what was kept), `views/rows.rs`, `Kernel::through` and
+`Kernel::viewpoints`; in the page `Filter.tsx`; `tests/selecting.rs`; the guide topic *Filtering*.

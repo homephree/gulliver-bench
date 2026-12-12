@@ -1,10 +1,10 @@
 //! The table: a model's elements as rows, a table for each class with a column for each property
 //! and each link; a schema's properties as rows, a table for each class.
 
-use super::Versions;
 use super::budget::Over;
 use super::text::{Names, link_name};
 use super::whole::Whole;
+use super::{Selected, Versions};
 use super::{Show, View};
 use crate::library::{Kind, Target};
 use bench_view::{Change, Link, Node};
@@ -43,6 +43,8 @@ pub struct Tables {
     pub over: Option<Over>,
     /// Which version this is of, and what it is set beside. Rows say what became of them.
     pub versions: Versions,
+    /// How much the selection kept, when the view was given one.
+    pub selected: Option<Selected>,
 }
 
 /// One table: the elements of a class, or the properties of a class.
@@ -94,6 +96,7 @@ fn tables(whole: &Whole, target: &Target) -> Tables {
         tables,
         over: None,
         versions: Versions::default(),
+        selected: None,
     }
 }
 

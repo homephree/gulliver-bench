@@ -32,10 +32,11 @@ a terminal, is in *Installing the program*.
 | `open` | opens another project; takes `project`, a project file or its folder. Needs no project open |
 | `survey` | what a `folder` holds that a project could be made of. It writes nothing, and needs no project open |
 | `new-project` | makes a `folder` into a project and opens it; takes `title`, `about` and `library`. *Opening a project* says how |
-| `library` | every schema and model with its files, the tests, and any file that could not be read; may take `variant`, as `contents`, `views`, `view`, `thing`, `find` and `offers` may |
+| `library` | every schema and model with its files, the tests, and any file that could not be read; may take `variant`, as `contents`, `views`, `view`, `selectable`, `thing`, `find` and `offers` may |
 | `contents` | one schema's classes or one model's elements, by package; takes `target` |
 | `views` | the views there are of a `target`, what can be set about each, and how much a picture may hold |
-| `view` | one view of a `target`: words, tables, a picture as SVG, or the matrix as a grid. A picture too large to read is folded, or listed as tables. *Views* says what it takes |
+| `view` | one view of a `target`: words, tables, a picture as SVG, or the matrix as a grid. A picture too large to read is folded, or listed as tables. *Views* says what it takes, and *Filtering* how it shows only some things |
+| `selectable` | what a selection of a `target` can name: classes, packages, links, and the viewpoints that apply. *Filtering* says how `view` takes one |
 | `thing` | one class or element: its properties, which file says each, its links out and in; takes `target` and `id` |
 | `find` | things anywhere on the library whose name or id holds `text` |
 | `reveal` | shows a `file` of the project in the computer's file manager |

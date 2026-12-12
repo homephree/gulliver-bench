@@ -17,6 +17,10 @@
 //! | `trace` | model | every path from one element to another, or everything downstream of one |
 //! | `overview` | both | everything as tiles, packed |
 //! | `matrix` | both | which of these link to which of those: a grid, not a picture |
+//! | `rows` | both | what a query answers, when the selection is a query |
+//!
+//! Any of them is of everything in the target, or of a selection of it ([`select`]): which things
+//! are kept is settled once, before the view, and is the same for every view.
 //!
 //! Each view is a module of its own, holding its row of the catalogue (a [`View`], called `VIEW`)
 //! and, beside it, the function that makes it. [`VIEWS`] lists them, and that list is all there is
@@ -47,8 +51,10 @@ mod matrix;
 mod neighbourhood;
 mod overview;
 pub mod reshape;
+mod rows;
 #[cfg(test)]
 mod sample;
+pub mod select;
 mod table;
 mod text;
 mod trace;
@@ -61,6 +67,7 @@ pub use budget::{BUDGET, Budget, Kept, Over};
 pub use catalogue::{Catalogue, CatalogueView, Form, catalogue};
 pub use controls::{CatalogueControl, Choice, Control, Start};
 pub use matrix::{Cell, Grid};
+pub use select::{Chosen, Select, Selectable, Selected, selectable};
 pub use table::{TableOf, TableRow, Tables};
 pub use text::{NOT_ON_THE_MAP, Text, TextLine, TextLink, TextSection, TextThing, ToldBy};
 pub use versions::{Against, Marking, Versions};
@@ -107,7 +114,7 @@ pub enum Show {
     /// every picture and follow it.
     Picture(fn(&mut Scene) -> Result<Graph, Error>),
     /// A grid of words. The function answers it whole.
-    Grid(fn(&mut Kernel, &Target) -> Result<Grid, Error>),
+    Grid(fn(&Whole, &Target) -> Grid),
     /// Words, thing by thing. The function words everything in the target, in the order of the
     /// legend's bands when it is given one that places any of it.
     Text(Worded),
@@ -116,6 +123,8 @@ pub enum Show {
     /// Words, of only the things that differ from another version: common, if none is named.
     /// The function words everything; the comparison marks it, and what is the same is left out.
     Changes(Worded),
+    /// What a query answers, as a table: a view of a selection that is a query, and of no other.
+    Rows,
 }
 
 /// What puts a target into words: everything in it, and the project's legend if it has one.
@@ -128,7 +137,7 @@ impl Show {
             Show::Picture(_) => Form::Picture,
             Show::Grid(_) => Form::Grid,
             Show::Text(_) | Show::Changes(_) => Form::Words,
-            Show::Tables(_) => Form::Tables,
+            Show::Tables(_) | Show::Rows => Form::Tables,
         }
     }
 }
@@ -150,6 +159,7 @@ pub static VIEWS: &[&View] = &[
     &trace::VIEW,
     &overview::VIEW,
     &matrix::VIEW,
+    &rows::VIEW,
 ];
 
 impl View {
@@ -222,6 +232,13 @@ pub struct Ask {
     /// The thing the view starts from, for a view that starts from one: its id in full, the last
     /// part of its id, or its name.
     pub focus: Option<String>,
+    /// Which things the view keeps, said one of three ways: by a form, by a SPARQL SELECT, or by
+    /// one of Gulliver's viewpoints. Links are kept between the things kept. Without it, the view
+    /// is of everything. `selectable` lists what a selection can name.
+    pub select: Option<Select>,
+    /// With `select`, in a picture: how many links out from the things kept to draw as well,
+    /// faded, so that what was kept is seen in its setting. None if not said.
+    pub around: Option<Reach>,
     /// Trace: the thing the paths end at. Without it, everything downstream of `focus`.
     pub to: Option<String>,
     /// Around a class, neighbourhood: how many links out from `focus`. 1 if not said.
@@ -264,6 +281,8 @@ impl Ask {
             view: view.map(str::to_string),
             focus: focus.map(str::to_string),
             against: None,
+            select: None,
+            around: None,
             to: None,
             depth: None,
             group: None,
@@ -293,6 +312,17 @@ impl Ask {
             self.names.map(Setting::Names),
         ];
         said.into_iter().flatten().collect()
+    }
+
+    /// Reads which things the view keeps, as one version of the library has the target. `None`
+    /// when no selection was asked for, and the view is of everything.
+    ///
+    /// # Errors
+    ///
+    /// As [`Chosen::of`]: what the selection names is not there, or its query cannot be run.
+    pub fn kept(&self, kernel: &mut Kernel) -> Result<Option<Chosen>, Error> {
+        let kept = |select| Chosen::of(kernel, &self.target, select, self.around);
+        self.select.as_ref().map(kept).transpose()
     }
 
     /// Returns the view that is asked for: the one named, or the one the target opens in.
@@ -329,6 +359,8 @@ pub struct Scene<'a> {
     package: HashMap<String, String>,
     /// The version the picture is compared against, when it is.
     before: Option<Before>,
+    /// What the selection kept, when there is one: [`Scene::everything`] gives no more.
+    kept: Option<Chosen>,
 }
 
 impl<'a> Scene<'a> {
@@ -355,10 +387,18 @@ impl<'a> Scene<'a> {
             key: None,
             package: HashMap::new(),
             before: None,
+            kept: None,
         })
     }
 
-    /// Returns everything in the target, each element named by its `name`.
+    /// Says what the selection kept: the picture is then of that, in its setting.
+    pub fn of_only(mut self, kept: Option<Chosen>) -> Scene<'a> {
+        self.kept = kept;
+        self
+    }
+
+    /// Returns everything in the target, each element named by its `name`: or, of a selection,
+    /// everything it kept.
     ///
     /// # Errors
     ///
@@ -373,7 +413,10 @@ impl<'a> Scene<'a> {
     ///
     /// As [`whole()`]: the target is not on the library, or cannot be read.
     pub fn everything_named_by(&mut self, name: &str) -> Result<Graph, Error> {
-        let whole = whole(self.kernel, &self.ask.target, name)?;
+        let mut whole = whole(self.kernel, &self.ask.target, name)?;
+        if let Some(kept) = &self.kept {
+            kept.in_its_setting(&mut whole);
+        }
         self.package = whole.package;
         Ok(whole.graph)
     }
@@ -447,6 +490,8 @@ pub struct Picture {
     /// Which version this is of, and what it is set beside. What is marked on the picture is
     /// listed here as well.
     pub versions: Versions,
+    /// How much the selection kept, when the view was given one.
+    pub selected: Option<Selected>,
 }
 
 /// One colour of a picture, and what it stands for.
@@ -480,14 +525,15 @@ impl Shown {
         }
     }
 
-    /// Says which versions the view is of.
-    fn of(mut self, versions: Versions) -> Shown {
-        match &mut self {
-            Shown::Picture(picture) => picture.versions = versions,
-            Shown::Grid(grid) => grid.versions = versions,
-            Shown::Words(text) => text.versions = versions,
-            Shown::Tables(tables) => tables.versions = versions,
-        }
+    /// Says which versions the view is of, and how much its selection kept.
+    fn of(mut self, versions: Versions, selected: Option<Selected>) -> Shown {
+        let (of, kept) = match &mut self {
+            Shown::Picture(picture) => (&mut picture.versions, &mut picture.selected),
+            Shown::Grid(grid) => (&mut grid.versions, &mut grid.selected),
+            Shown::Words(text) => (&mut text.versions, &mut text.selected),
+            Shown::Tables(tables) => (&mut tables.versions, &mut tables.selected),
+        };
+        (*of, *kept) = (versions, selected);
         self
     }
 }
@@ -509,26 +555,33 @@ pub fn view(
     beside: Option<Beside>,
 ) -> Result<Shown, Error> {
     let target = &ask.target;
+    let kept = ask.kept(kernel)?;
     let comparison = match &beside {
-        Some(beside) => beside.comparison(&Said::of(kernel, target)?),
+        Some(beside) => beside.comparison(&Said::of(kernel, target)?, kept.as_ref()),
         None => Comparison::default(),
     };
     let versions = Versions::of(ask, beside.as_ref(), &comparison);
+    let selected = kept.as_ref().map(Chosen::selected);
     let shown = match ask.view()?.show {
         Show::Grid(grid) => {
-            let mut grid = grid(kernel, target)?;
+            let mut grid = grid(&everything(kernel, target, kept.as_ref())?, target);
             if let Some(beside) = &beside {
                 grid.set_beside(beside.grid(), beside.marking);
             }
             Shown::Grid(grid)
         }
         Show::Picture(_) => {
-            let mut scene = Scene::of(project, kernel, ask)?;
+            let mut scene = Scene::of(project, kernel, ask)?.of_only(kept);
             scene.before = beside.map(|beside| beside.picture(comparison));
             picture(scene)?
         }
+        Show::Rows => Shown::Tables(rows::rows(
+            kept.as_ref(),
+            &in_full(kernel, target)?,
+            target,
+        )?),
         Show::Text(words) | Show::Changes(words) => {
-            let whole = in_full(kernel, target)?;
+            let whole = everything(kernel, target, kept.as_ref())?;
             let legend = legend_of(project, target);
             let told = Told {
                 words,
@@ -542,11 +595,29 @@ pub fn view(
             Shown::Words(text)
         }
         Show::Tables(tables) => {
-            let whole = in_full(kernel, target)?;
+            let whole = everything(kernel, target, kept.as_ref())?;
             Shown::Tables(tabled(tables, &whole, target, beside, &comparison))
         }
     };
-    Ok(shown.of(versions))
+    Ok(shown.of(versions, selected))
+}
+
+/// Reads everything in a target with every word kept: or, of a selection, everything it kept.
+/// What words, tables and a grid are made from.
+///
+/// # Errors
+///
+/// As [`whole()`].
+pub fn everything(
+    kernel: &mut Kernel,
+    target: &Target,
+    kept: Option<&Chosen>,
+) -> Result<Whole, Error> {
+    let mut whole = in_full(kernel, target)?;
+    if let Some(kept) = kept {
+        kept.alone(&mut whole);
+    }
+    Ok(whole)
 }
 
 /// Returns the legend a model's text is told by: the project's, when it has one that can be
@@ -710,6 +781,7 @@ fn picture(mut scene: Scene) -> Result<Shown, Error> {
         over,
         groups,
         versions: Versions::default(),
+        selected: None,
     }))
 }
 

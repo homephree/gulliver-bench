@@ -536,6 +536,10 @@ fn a_skill_names_only_commands_there_are() {
         "limit",
         "common",
         "text",
+        "select",
+        "around",
+        "rows",
+        "selected",
     ];
     let listed = call(&bench, PERSON, Command::Skill, Value::Null);
     for skill in listed["topics"].as_array().unwrap() {

@@ -18,6 +18,9 @@ says which **view** it is and lets you choose another. The bench keeps the view 
 
 All three are of a schema and of a model. Choosing a name or a row selects the thing, as clicking a box does.
 
+Any view can be of only some of the things: tick **Filter**. See *Filtering*, which also has the one view that is
+only there with a filter, **Rows**.
+
 ## The views of a schema
 
 The pictures:
@@ -74,7 +77,7 @@ it draws everything, however much: it is your choice, and the bench does as you 
 shut anything in is drawn as you left it.
 
 The views to read a large model by are the **text**, the **overview**, and **Neighbourhood** and **Trace** from one
-thing.
+thing. Or show less of it: see *Filtering*.
 
 ## What else can be set
 

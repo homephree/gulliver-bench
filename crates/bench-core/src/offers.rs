@@ -110,6 +110,19 @@ fn classes(kernel: &mut Kernel, schemas: &[Target]) -> Result<Vec<OfferedClass>,
     Ok(all)
 }
 
+/// Lists the classes a schema holds, or those a model's elements can be of.
+///
+/// # Errors
+///
+/// [`Error::NotFound`] when the target is not on the library.
+pub(crate) fn classes_of(kernel: &mut Kernel, target: &Target) -> Result<Vec<OfferedClass>, Error> {
+    let schemas = match target.kind {
+        Kind::Schema => vec![target.clone()],
+        Kind::Model => schemas_of(kernel, target)?,
+    };
+    classes(kernel, &schemas)
+}
+
 /// Lists the properties a class has, as what can be set.
 fn properties(class: &ThingDetails) -> Vec<OfferedProperty> {
     let offered = |held: &thing::Property| OfferedProperty {
@@ -237,11 +250,7 @@ pub fn offers(project: &Project, kernel: &mut Kernel, ask: &Ask) -> Result<Offer
         Some(id) => Some(described(project, kernel, target, id)?),
         None => None,
     };
-    let schemas = match target.kind {
-        Kind::Schema => vec![target.clone()],
-        Kind::Model => schemas_of(kernel, target)?,
-    };
-    let classes = classes(kernel, &schemas)?;
+    let classes = classes_of(kernel, target)?;
     let class_of = |element: &ThingDetails| {
         let class = element.class.as_ref()?;
         Some((

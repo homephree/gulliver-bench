@@ -7,9 +7,8 @@
 //! package by package. Each link a thing has is a plain sentence: the legend's words for it, or
 //! the link's own name set out as words.
 
-use super::Versions;
 use super::whole::Whole;
-use super::{Show, View};
+use super::{Selected, Show, Versions, View};
 use crate::legend::Legend;
 use crate::library::{Kind, NO_PACKAGE, Target};
 use bench_view::{Change, Graph, Link, LinkKind, Node};
@@ -63,6 +62,8 @@ pub struct Text {
     /// Which version this is of, and what it is set beside. Things, and where the difference is
     /// shown in full their lines, say what became of them.
     pub versions: Versions,
+    /// How much the selection kept, when the view was given one.
+    pub selected: Option<Selected>,
 }
 
 /// What the sections of a text are.
@@ -240,6 +241,7 @@ fn worded(whole: &Whole, target: &Target, view: &View, legend: Option<&Legend>) 
         by: told.by(),
         sections: sections.collect(),
         versions: Versions::default(),
+        selected: None,
     }
 }
 

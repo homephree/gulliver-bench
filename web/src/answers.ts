@@ -193,6 +193,10 @@ export type CatalogueView = {
    */
   focus: boolean;
   /**
+   * Whether it lists what a query answers, and so is there only while `select` is a query.
+   */
+  of_a_query: boolean;
+  /**
    * The form its answer takes, which is the `kind` of what `view` answers.
    */
   form: Form;
@@ -409,6 +413,7 @@ export type Command =
   | "views"
   | "view"
   | "thing"
+  | "selectable"
   | "find"
   | "reveal"
   | "variants"
@@ -837,6 +842,10 @@ export type Grid = {
    * Which version this is of, and what it is set beside.
    */
   versions: Versions;
+  /**
+   * How much the selection kept, when the view was given one.
+   */
+  selected: Selected | null;
 };
 
 /**
@@ -1089,6 +1098,32 @@ export type OfferedProperty = {
 };
 
 /**
+ * One of Gulliver's viewpoints, as a selection can name it.
+ */
+export type OfferedViewpoint = {
+  /**
+   * Its id, as `select` takes it.
+   */
+  id: string;
+  /**
+   * What a person reads for it.
+   */
+  title: string;
+  /**
+   * What it is for, as its file says.
+   */
+  about: string | null;
+  /**
+   * How many things it keeps.
+   */
+  things: number;
+  /**
+   * How many links between them it keeps.
+   */
+  links: number;
+};
+
+/**
  * What `offers` answers.
  */
 export type Offers = {
@@ -1304,6 +1339,10 @@ export type Picture = {
    * listed here as well.
    */
   versions: Versions;
+  /**
+   * How much the selection kept, when the view was given one.
+   */
+  selected: Selected | null;
 };
 
 /**
@@ -1489,6 +1528,60 @@ export type Revealed = {
    * The file that was shown, in full.
    */
   file: string;
+};
+
+/**
+ * What `selectable` answers: what a selection of one schema or model can name. The page's
+ * filter is filled from this, and holds no list of its own.
+ */
+export type Selectable = {
+  /**
+   * The target that was asked about.
+   */
+  target: string;
+  /**
+   * How many things it holds in all.
+   */
+  things: number;
+  /**
+   * The classes a form can name, each with its package.
+   */
+  classes: Array<OfferedClass>;
+  /**
+   * The packages a form can name.
+   */
+  packages: Array<string>;
+  /**
+   * The names of the links its things have.
+   */
+  links: Array<string>;
+  /**
+   * Gulliver's viewpoints that apply to it.
+   */
+  viewpoints: Array<OfferedViewpoint>;
+};
+
+/**
+ * How much a selection kept: part of what `view` answers when it was given one.
+ */
+export type Selected = {
+  /**
+   * How many things were kept.
+   */
+  kept: number;
+  /**
+   * How many things there are in all.
+   */
+  of: number;
+  /**
+   * How many more are shown around them, faded, in a picture.
+   */
+  around: number;
+  /**
+   * What may mean the selection is not what was meant: a name that nothing answers to, or
+   * what Gulliver says of a query.
+   */
+  warnings: Array<string>;
 };
 
 /**
@@ -1681,6 +1774,10 @@ export type Tables = {
    * Which version this is of, and what it is set beside. Rows say what became of them.
    */
   versions: Versions;
+  /**
+   * How much the selection kept, when the view was given one.
+   */
+  selected: Selected | null;
 };
 
 /**
@@ -1774,6 +1871,10 @@ export type Text = {
    * shown in full their lines, say what became of them.
    */
   versions: Versions;
+  /**
+   * How much the selection kept, when the view was given one.
+   */
+  selected: Selected | null;
 };
 
 /**

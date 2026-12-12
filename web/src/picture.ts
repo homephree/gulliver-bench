@@ -37,6 +37,8 @@ export function usePicture(
       ...look.set,
       ...(view?.focus && look.focus ? { focus: look.focus } : {}),
       ...(look.shut ? { shut: look.shut } : {}),
+      ...(look.filter ? { select: look.filter.select } : {}),
+      ...(look.filter?.around ? { around: 1 } : {}),
     };
     // A text arrives in reading order, section by section, and is drawn as it does. Anything
     // else arrives whole.

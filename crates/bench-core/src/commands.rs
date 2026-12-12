@@ -207,11 +207,16 @@ pub enum Command {
     Views,
     /// One view of a schema or a model: words, tables, a picture (SVG, laid out) with what its
     /// colours mean, or, for the matrix, a grid. A picture too large to read is drawn folded, or
-    /// listed as tables.
+    /// listed as tables. With `select`, a view of only the things a form, a query or a viewpoint
+    /// keeps.
     View,
     /// One class or element: what it is, its properties with the file that says each, its links out
     /// and in, and what became of it since another version.
     Thing,
+    /// What a selection of a schema or a model can name: its classes and packages, the links its
+    /// things have, and Gulliver's viewpoints that apply. What `view` takes as `select` is made
+    /// from these.
+    Selectable,
     /// Finds classes and elements anywhere on the library by part of a name or an id.
     Find,
     /// Shows a file of the project in the computer's own file manager, on the machine the bench is
@@ -377,7 +382,7 @@ impl Command {
             Command::WriteText => schema_of::<texts::Write>(),
             Command::Compare => schema_of::<compare::Ask>(),
             Command::Changes | Command::Undo => schema_of::<change::OfVariant>(),
-            Command::Contents | Command::Views => schema_of::<OfTarget>(),
+            Command::Contents | Command::Views | Command::Selectable => schema_of::<OfTarget>(),
             Command::View => schema_of::<views::Ask>(),
             Command::Thing => schema_of::<thing::Ask>(),
             Command::Guide => schema_of::<guide::Ask>(),
@@ -461,6 +466,11 @@ impl Command {
             }
             C::View => json(shown(opened(held)?, person, &self.read(arguments)?)),
             C::Thing => json(thing(opened(held)?, person, &self.read(arguments)?)),
+            C::Selectable => {
+                let OfTarget { target, variant } = self.read(arguments)?;
+                let (_, kernel) = opened(held)?.reading(person, &variant)?;
+                json(views::selectable(kernel, &target))
+            }
             C::Find => {
                 let ask: find::Ask = self.read(arguments)?;
                 let (_, kernel) = opened(held)?.reading(person, &ask.variant)?;

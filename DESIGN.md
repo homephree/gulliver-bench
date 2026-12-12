@@ -1041,7 +1041,7 @@ Asked for and not placed in a step. Each is kept here until the owner places it.
 
 | asked | what | when it might come |
 |---|---|---|
-| 2026-12-12 | **Views made by asking**: a filter by boxes, by SPARQL or by a prompt, shown in any view and kept as a saved view in the person's own changes. | designed, not begun: [docs/QUERY-VIEWS.md](docs/QUERY-VIEWS.md), steps Q1 to Q4, with five decisions for the owner |
+| 2026-12-12 | **Views made by asking**: a filter by boxes, by SPARQL or by a prompt, shown in any view and kept as a saved view in the person's own changes. | Q1, Select, built in 0.13.0: a filter on any view, by boxes, a query or a viewpoint. Q2 (keep), Q3 (ask) and Q4 not begun: [docs/QUERY-VIEWS.md](docs/QUERY-VIEWS.md), with five decisions for the owner |
 | 2026-12-10 | **A project made by prompting**: point the bench at a folder of things (documents, sheets, models) and say what is wanted; the agent proposes the project file and its library, and the person agrees. | after B7, as a function of the agent; `new-project` (B2a) is what it would call |
 
 ### For Gulliver

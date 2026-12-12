@@ -1,9 +1,9 @@
 //! What `views` answers: the views there are of one target, each with what a person can set about
 //! it. It is [`VIEWS`](super::VIEWS) as the page reads it.
 
-use super::View;
 use super::budget::{BUDGET, Budget};
 use super::controls::CatalogueControl;
+use super::{Show, View};
 use crate::library::{Kind, Target};
 use serde::Serialize;
 use ts_rs::TS;
@@ -36,6 +36,8 @@ pub struct CatalogueView {
     pub about: &'static str,
     /// Whether it starts from one chosen thing, given to `view` as `focus`.
     pub focus: bool,
+    /// Whether it lists what a query answers, and so is there only while `select` is a query.
+    pub of_a_query: bool,
     /// The form its answer takes, which is the `kind` of what `view` answers.
     pub form: Form,
     /// What a person can set about it.
@@ -65,6 +67,7 @@ pub fn catalogue(target: &Target) -> Catalogue {
         title: view.title,
         about: view.about,
         focus: view.focus,
+        of_a_query: matches!(view.show, Show::Rows),
         form: view.show.form(),
         controls: view
             .controls

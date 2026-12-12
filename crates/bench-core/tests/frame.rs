@@ -18,7 +18,7 @@ fn example(command: Command, folder: &Path) -> Vec<Value> {
         Command::Survey => vec![json!({ "folder": folder })],
         Command::NewProject | Command::Reveal => vec![],
         Command::Find => vec![json!({ "text": "surgery" })],
-        Command::Contents | Command::Views => vec![
+        Command::Contents | Command::Views | Command::Selectable => vec![
             json!({ "target": "model:@corner-clinic" }),
             json!({ "target": "schema:@phase" }),
         ],
@@ -26,6 +26,8 @@ fn example(command: Command, folder: &Path) -> Vec<Value> {
             json!({ "target": "model:@corner-clinic" }),
             json!({ "target": "model:@corner-clinic", "view": "map" }),
             json!({ "target": "schema:@phase", "view": "matrix" }),
+            json!({ "target": "model:@corner-clinic", "view": "flow", "around": 1,
+                    "select": { "form": { "classes": ["Service"] } } }),
         ],
         Command::Thing => vec![
             json!({ "target": "model:@corner-clinic", "id": "svc-day-surgery" }),
@@ -475,6 +477,7 @@ fn the_guide_lists_its_topics_and_a_project_may_add_its_own() {
             "the-library-and-packages",
             "views",
             "the-map",
+            "filtering",
             "selecting",
             "finding-your-way",
             "variants",

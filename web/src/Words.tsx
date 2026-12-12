@@ -135,7 +135,7 @@ export function Tables({
                   <tr
                     key={i}
                     className={`${!table.id && chosen === row.id ? "on" : ""} ${row.change ?? ""}`}
-                    onClick={() => onChoose(row.id)}
+                    onClick={() => row.id && onChoose(row.id)}
                   >
                     <th>
                       {row.was_name && <del>{row.was_name}</del>} {row.name}

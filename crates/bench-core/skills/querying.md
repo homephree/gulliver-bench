@@ -44,4 +44,12 @@ other label in the model's `schemas:` or `imports:` is a prefix too. For a schem
 - **To see what a variant changed**, ask the same query of `common` and of the variant, or use `compare`,
   which says it directly.
 
+## Seeing what a query selects
+
+`view` takes a SELECT as `select`, and shows only the things it names as `?e` (or as its first variable), in any
+view: `{"target": "model:@m", "view": "flow", "select": {"query": "SELECT ?e WHERE { … }"}, "around": 1}`.
+`around` draws what is one link away as well, faded. The view `rows` lists the query's own answer. The answer's
+`selected` says how many things were kept and carries the same warnings as `query`: a view that kept nothing is a
+query to mend, as an empty answer is. `selectable` lists the classes, packages, links and viewpoints of a target.
+
 Ids in the answer are in full. The part after `#` is what `change`, `thing` and a text's link take.

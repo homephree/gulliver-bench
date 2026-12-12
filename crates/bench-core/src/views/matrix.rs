@@ -1,8 +1,7 @@
 //! The matrix: which of these link to which of those, as a grid of words and not a picture.
 
-use super::{Marking, Show, Versions, View, whole};
-use crate::Error;
-use crate::kernel::Kernel;
+use super::whole::Whole;
+use super::{Marking, Selected, Show, Versions, View};
 use crate::library::{Kind, Target};
 use bench_view::{Change, LinkKind};
 use serde::Serialize;
@@ -40,6 +39,8 @@ pub struct Grid {
     pub what: &'static str,
     /// Which version this is of, and what it is set beside.
     pub versions: Versions,
+    /// How much the selection kept, when the view was given one.
+    pub selected: Option<Selected>,
 }
 
 /// One cell of a grid.
@@ -147,13 +148,9 @@ impl Grid {
 /// Answers which of these link to which of those, as a grid. For a schema, class by class, each
 /// cell the properties that refer; for a model, class by class, each cell how many links there
 /// are, by name.
-///
-/// # Errors
-///
-/// As [`whole()`]: the target is not on the library, or cannot be read.
-fn matrix(kernel: &mut Kernel, target: &Target) -> Result<Grid, Error> {
+fn matrix(whole: &Whole, target: &Target) -> Grid {
     let of_schema = target.kind == Kind::Schema;
-    let said = links(kernel, target)?;
+    let said = links(whole, target);
     let place = |place: fn(&Place) -> &String| said.keys().map(place).cloned().collect();
     let what = if of_schema {
         "the properties by which the class on the left refers to the class above"
@@ -170,21 +167,22 @@ fn matrix(kernel: &mut Kernel, target: &Target) -> Result<Grid, Error> {
         cells: Vec::new(),
         what,
         versions: Versions::default(),
+        selected: None,
     };
     let plain = |at: &Place| Cell {
         says: said.get(at).cloned().unwrap_or_default(),
         ..Cell::default()
     };
     grid.laid_out(place(row), place(column), plain);
-    Ok(grid)
+    grid
 }
 
 /// Reads what each cell of a target's matrix says: the names of the links from the things of
 /// one row to the things of one column. A schema's rows and columns are its classes, and a
 /// model's the classes of its elements, where each name is said with how many links there are.
-fn links(kernel: &mut Kernel, target: &Target) -> Result<Said, Error> {
+fn links(whole: &Whole, target: &Target) -> Said {
     let of_schema = target.kind == Kind::Schema;
-    let graph = whole(kernel, target, "name")?.graph;
+    let graph = &whole.graph;
     // A class stands for itself, and an element for its class.
     let stands_for = |node: &bench_view::Node| {
         if of_schema {
@@ -220,10 +218,10 @@ fn links(kernel: &mut Kernel, target: &Target) -> Result<Said, Error> {
     };
     let says =
         |names: &BTreeMap<String, usize>| names.iter().map(name).collect::<Vec<_>>().join(", ");
-    Ok(counted
+    counted
         .iter()
         .map(|(at, names)| (at.clone(), says(names)))
-        .collect())
+        .collect()
 }
 
 #[cfg(test)]
@@ -246,6 +244,7 @@ mod tests {
             cells: Vec::new(),
             what: "",
             versions: Versions::default(),
+            selected: None,
         };
         let plain = |at: &Place| Cell {
             says: said.get(at).cloned().unwrap_or_default(),

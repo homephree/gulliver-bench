@@ -171,6 +171,8 @@ fn every_view(bench: &Bench, target: &str, focus: &str) -> Vec<(String, Value)> 
         .as_array()
         .unwrap()
         .iter()
+        // A view of what a query answers is of a selection only: `selecting.rs` tries it.
+        .filter(|listed| listed["of_a_query"] == false)
         .map(|listed| {
             let name = listed["name"].as_str().unwrap().to_string();
             let mut arguments = json!({ "target": target, "view": name });
@@ -965,10 +967,10 @@ fn the_page_holds_no_list_of_views_or_of_what_can_be_set() {
             );
         }
     }
-    // `text`, `table` and `changes` are views, and everyday words of any page too
-    // (`type="text"`): finding them there proves nothing. What the page acts on is the form of an answer, `words` or
+    // `text`, `table`, `changes` and `rows` are views, and everyday words of any page too
+    // (`type="text"`, a query's `rows`): finding them there proves nothing. What the page acts on is the form of an answer, `words` or
     // `tables`, which the catalogue gives.
-    let everyday = ["text", "table", "changes"];
+    let everyday = ["text", "table", "changes", "rows"];
     let names = names.iter().map(String::as_str);
     let names: Vec<&str> = names.filter(|name| !everyday.contains(name)).collect();
     assert!(

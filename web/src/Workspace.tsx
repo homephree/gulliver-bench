@@ -12,6 +12,7 @@ import {
   type Begun,
   type Catalogue,
   type Changed,
+  type Filter,
   type Look,
   type ProjectSummary,
   type VariantSummary,
@@ -79,8 +80,9 @@ export function Workspace({ project, onStart }: { project: ProjectSummary; onSta
       try {
         const catalogue = catalogues[target] ?? (await call<Catalogue>("views", { target }));
         setCatalogues((now) => ({ ...now, [target]: catalogue }));
+        // A target opens with no filter, so not in the view that is only of a query.
         const fits = (name: string) =>
-          catalogue.views.some((v) => v.name === name && (!v.focus || select));
+          catalogue.views.some((v) => v.name === name && (!v.focus || select) && !v.of_a_query);
         const view = [liked.last, liked[catalogue.kind]].find(fits) ?? catalogue.views[0].name;
         setLook((now) =>
           now?.target === target ? now : { target, view, set: {}, focus: select, shut: null },
@@ -173,6 +175,16 @@ export function Workspace({ project, onStart }: { project: ProjectSummary; onSta
       shut: shutNow.includes(id) ? shutNow.filter((shut) => shut !== id) : [...shutNow, id],
     });
   const openAll = () => look && setLook({ ...look, shut: [] });
+  // Sets the filter, changes it or takes it off. A view of what a query answers has nothing to
+  // show once the filter is no query, so the target goes back to the view it opens in.
+  const filtered = (filter: Filter | null) => {
+    if (!look) return;
+    const views = catalogues[look.target]?.views ?? [];
+    const here = views.find((v) => v.name === look.view);
+    const asked = !!filter && "query" in filter.select;
+    const view = here?.of_a_query && !asked ? views[0].name : look.view;
+    setLook({ ...look, filter, view, shut: null });
+  };
   const around = () =>
     look &&
     selected.thing &&
@@ -303,8 +315,13 @@ export function Workspace({ project, onStart }: { project: ProjectSummary; onSta
             catalogue={catalogues[look.target]}
             look={look}
             picture={drawn?.shown?.kind === "picture" ? drawn.shown : null}
+            selected={drawn?.shown?.selected ?? null}
+            variant={variant}
+            turn={turn}
+            chosen={chosen}
             from={from}
             onLook={looked}
+            onFilter={filtered}
             onAdd={edit ? () => setChosen(null) : null}
             onGuide={(topic) => setGuide({ topic })}
           />
@@ -317,6 +334,7 @@ export function Workspace({ project, onStart }: { project: ProjectSummary; onSta
             onChoose={setChosen}
             onToggle={toggle}
             onAll={openAll}
+            onFilter={look.filter ? null : () => filtered({ select: { form: {} }, around: false })}
           />
           <Properties
             selected={selected.thing}

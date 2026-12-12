@@ -73,12 +73,23 @@ impl Comparison {
     /// Sets two readings of one schema or model side by side: `before` is the version compared
     /// from, `after` the version compared to. What only `after` has is added.
     pub fn between(before: &Said, after: &Said) -> Comparison {
-        let things = differing_things(before, after);
+        Comparison::listing(differing_things(before, after))
+    }
+
+    /// Makes a comparison of the things that differ, in the order they are to be listed.
+    fn listing(things: Vec<ThingCompared>) -> Comparison {
         let place = |(at, thing): (usize, &ThingCompared)| (thing.id.clone(), at);
         Comparison {
             at: things.iter().enumerate().map(place).collect(),
             things,
         }
+    }
+
+    /// Leaves only the things that `keep` answers for, by their ids: what a view of a selection
+    /// compares.
+    pub fn only(self, keep: impl Fn(&str) -> bool) -> Comparison {
+        let things = self.things.into_iter();
+        Comparison::listing(things.filter(|thing| keep(&thing.id)).collect())
     }
 
     /// Returns the things that differ: added, then changed, then removed, each in name order.

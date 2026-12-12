@@ -8,8 +8,8 @@ Gulliver itself is a sibling checkout at `../gulliver` and is used unchanged.
 - [DESIGN.md](DESIGN.md): the whole design. §12 the order of building (B0 to B8), §13 the decisions taken, §14 what
   is left out and where it is kept.
 - [docs/PROPOSAL.md](docs/PROPOSAL.md): the owner's proposal, as written. Do not edit it.
-- [docs/QUERY-VIEWS.md](docs/QUERY-VIEWS.md): the design of the next phase (steps Q1 to Q4). Not begun: its §9 is for the
-  owner to decide first.
+- [docs/QUERY-VIEWS.md](docs/QUERY-VIEWS.md): the design of the phase after B8 (steps Q1 to Q4). Q1 is built; its §9 is
+  for the owner to decide before Q2, and its §12 says what Q1 is.
 
 ## Where the build stands (2026-12-12)
 
@@ -60,6 +60,11 @@ Gulliver itself is a sibling checkout at `../gulliver` and is used unchanged.
   `serve.rs` gives the page compiled into the program (`Page`). `tools/package.sh` and
   `.github/workflows/package.yml` package it; the workflow is run by hand. `examples/northvale/` is the large
   example. `tests/guide.rs` holds the guide to the program as it is.
+- Selecting (Q1, 0.13.0): `views/select.rs`. `view`'s `select` is a `Select` (a form, a query or a viewpoint), read
+  once as `Chosen`, the ids kept, before any view: `Scene::everything` and `views::everything` give no more than was
+  kept, so every view shows a selection with no code of its own. `views/rows.rs` is the one view that is only of a
+  query (`Show::Rows`; the catalogue says `of_a_query`). `Kernel::through` and `Kernel::viewpoints` are Gulliver's
+  viewpoints. `selectable` fills the page's `Filter.tsx`. `tests/selecting.rs`.
 - What became of a thing (0.6.0) is said one way and worked out in one place. `bench_view::Change` is the word:
   `added`, `changed`, `removed`. `compare/comparison.rs` has `Comparison`, every thing that differs between two
   versions of one target and what differs in each, made once by `Comparison::between` from what each version says

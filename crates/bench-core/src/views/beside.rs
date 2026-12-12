@@ -2,8 +2,8 @@
 //! time, so the other version is read first, as far as the view needs it, and kept while the
 //! view is made from the version on screen.
 
-use super::whole::{Whole, in_full};
-use super::{Ask, Grid, Marking, Scene, Show, resolved};
+use super::whole::Whole;
+use super::{Ask, Chosen, Grid, Marking, Scene, Show, everything, resolved};
 use crate::Error;
 use crate::compare::picture::Before;
 use crate::compare::{Comparison, Said};
@@ -30,6 +30,9 @@ pub struct Beside {
     /// A grid as that version shows it. `None` for a view that is not a grid, and when that
     /// version has no such target.
     grid: Option<Grid>,
+    /// What the view's selection keeps in that version, when the view has one. A selection that
+    /// cannot be read there keeps nothing.
+    kept: Option<Chosen>,
 }
 
 impl Beside {
@@ -49,15 +52,19 @@ impl Beside {
     ) -> Result<Beside, Error> {
         // A target that version does not have shows nothing there, which is not a failure.
         let said = Said::of(kernel, &ask.target).unwrap_or_default();
+        let read = |kernel: &mut Kernel| ask.kept(kernel).ok().flatten().unwrap_or_default();
+        let kept = ask.select.as_ref().map(|_| read(kernel));
         let (mut whole, mut picture) = (None, Default::default());
+        let all = |kernel: &mut Kernel| everything(kernel, &ask.target, kept.as_ref()).ok();
         let grid = match ask.view()?.show {
-            Show::Grid(grid) => grid(kernel, &ask.target).ok(),
+            Show::Grid(grid) => all(kernel).map(|whole| grid(&whole, &ask.target)),
             _ => None,
         };
         if marking == Marking::Full {
-            whole = in_full(kernel, &ask.target).ok();
+            whole = all(kernel);
             if let Show::Picture(_) = ask.view()?.show {
-                picture = resolved(Scene::of(project, kernel, ask)?).unwrap_or_default();
+                let scene = Scene::of(project, kernel, ask)?.of_only(kept.clone());
+                picture = resolved(scene).unwrap_or_default();
             }
         }
         Ok(Beside {
@@ -67,13 +74,21 @@ impl Beside {
             said,
             picture,
             grid,
+            kept,
         })
     }
 
     /// Sets what the target's things say in this version beside what they say in the version on
-    /// screen: `after`.
-    pub fn comparison(&self, after: &Said) -> Comparison {
-        Comparison::between(&self.said, after)
+    /// screen: `after`. Of a selection, only the things it keeps in either version are compared:
+    /// `kept` is what it keeps in the version on screen.
+    pub fn comparison(&self, after: &Said, kept: Option<&Chosen>) -> Comparison {
+        let comparison = Comparison::between(&self.said, after);
+        let held =
+            |kept: &Option<Chosen>, id: &str| kept.as_ref().is_some_and(|kept| kept.holds(id));
+        match kept {
+            Some(now) => comparison.only(|id| now.holds(id) || held(&self.kept, id)),
+            None => comparison,
+        }
     }
 
     /// Returns everything in the target as this version has it. `None` when it has no such

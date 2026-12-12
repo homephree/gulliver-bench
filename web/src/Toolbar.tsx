@@ -2,20 +2,42 @@
 // has set about it. Every selector and tick here is drawn from the bench's catalogue (`views`); the
 // page has no list of its own.
 
-import type { Catalogue, CatalogueView, Look, Picture } from "./bench";
+import type {
+  Catalogue,
+  CatalogueView,
+  Filter as Filtering,
+  Look,
+  Picture,
+  Selected,
+} from "./bench";
+import { Filter } from "./Filter";
 
 export function Toolbar({
   catalogue,
   look,
   picture,
+  selected,
+  variant,
+  turn,
+  chosen,
   from,
   onLook,
+  onFilter,
   onAdd,
   onGuide,
 }: {
   catalogue: Catalogue;
   look: Look;
   picture: Picture | null;
+  /// How much the view's filter kept, once the view has answered.
+  selected: Selected | null;
+  variant: string;
+  /// Counts the times the library's files have changed.
+  turn: number;
+  /// The thing that is selected.
+  chosen: string | null;
+  /// The filter was set, changed, or taken off.
+  onFilter: (next: Filtering | null) => void;
   /// The name of the thing a view that starts from one is starting from.
   from: string | null;
   onLook: (next: Look) => void;
@@ -27,6 +49,9 @@ export function Toolbar({
   const set = (name: string, value: string | boolean) =>
     onLook({ ...look, set: { ...look.set, [name]: value } });
   const containers = picture?.containers ?? [];
+  // A view of what a query answers is offered while the filter is a query.
+  const asked = !!look.filter && "query" in look.filter.select;
+  const views = catalogue.views.filter((v) => !v.of_a_query || asked);
   return (
     <header id="toolbar">
       <strong>{catalogue.target.replace(":@", " ")}</strong>
@@ -38,7 +63,7 @@ export function Toolbar({
           title={view?.about}
           onChange={(e) => onLook({ ...look, view: e.target.value, set: {}, shut: null })}
         >
-          {catalogue.views.map((v) => (
+          {views.map((v) => (
             <option key={v.name} value={v.name} title={v.about}>
               {v.title}
             </option>
@@ -81,6 +106,19 @@ export function Toolbar({
           </label>
         );
       })}
+      <label
+        id="filtering"
+        title="Show only some of the things: by what they are, by a query, or by a viewpoint"
+      >
+        <input
+          type="checkbox"
+          checked={!!look.filter}
+          onChange={(e) =>
+            onFilter(e.target.checked ? { select: { form: {} }, around: false } : null)
+          }
+        />{" "}
+        Filter
+      </label>
       <span className="buttons">
         {onAdd && (
           <button
@@ -117,6 +155,18 @@ export function Toolbar({
           ?
         </button>
       </span>
+      {look.filter && (
+        <Filter
+          target={look.target}
+          variant={variant}
+          turn={turn}
+          filter={look.filter}
+          selected={selected}
+          chosen={chosen}
+          onFilter={onFilter}
+          onGuide={onGuide}
+        />
+      )}
     </header>
   );
 }

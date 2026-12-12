@@ -243,6 +243,7 @@ impl Listing<'_> {
             tables: tables.into_iter().map(table).collect(),
             over: Some(over),
             versions: Versions::default(),
+            selected: None,
         }
     }
 }

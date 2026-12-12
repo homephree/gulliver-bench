@@ -25,7 +25,9 @@ pub use gulliver::model::schema_source::{
 };
 use gulliver::model::standing::{self, Standing};
 use gulliver::model::view::RawSelection;
-use gulliver::model::workspace::{Cell, QueryOutcome, QueryRequest, Workspace};
+use gulliver::model::workspace::{
+    ApplicableViewpoint, Cell, QueryOutcome, QueryRequest, Workspace,
+};
 use gulliver::testing::{self, TestFormat, TestOptions};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -144,6 +146,21 @@ pub struct SeenLink {
     pub to: String,
     /// The link's name in full: a property or a relationship type, or `extends` between classes.
     pub name: String,
+}
+
+/// One of Gulliver's viewpoints that applies to a schema or a model: a saved choice of classes,
+/// packages and kinds of link, kept in a file on the library.
+pub struct SeenViewpoint {
+    /// Its id, as `view` takes it.
+    pub id: String,
+    /// What a person reads for it.
+    pub title: Option<String>,
+    /// What it is for, as its file says.
+    pub about: Option<String>,
+    /// How many things of the target it keeps.
+    pub things: usize,
+    /// How many links between them it keeps.
+    pub links: usize,
 }
 
 /// What is on the library, as Gulliver lists it.
@@ -474,7 +491,7 @@ impl Kernel {
     }
 
     /// Lists what is on the library: every schema and model with its files, and the files that
-    /// could not be read. Gulliver lists viewpoints too; the bench has no use for them.
+    /// could not be read. Gulliver lists viewpoints too: [`Kernel::viewpoints`] says which apply.
     pub fn listing(&self) -> Result<Listing, Error> {
         let request = LibraryRequest {
             flags: self.reading.instead.clone(),
@@ -559,16 +576,66 @@ impl Kernel {
     /// A schema or a model as Gulliver's own `view` gives it: everything it holds and what it
     /// imports, less what it retracts.
     pub fn view(&mut self, target: &Target) -> Result<Seen, Error> {
+        self.seen(target, None)
+    }
+
+    /// A schema or a model as one of Gulliver's viewpoints keeps it: the things of the classes
+    /// and packages the viewpoint names, and the kinds of link it names between them.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotFound`] when the target is not on the library, or no viewpoint of that id
+    /// applies to it, with those that do.
+    pub fn through(&mut self, target: &Target, viewpoint: &str) -> Result<Seen, Error> {
+        let applying = self.viewpoints(target)?;
+        if !applying.iter().any(|known| known.id == viewpoint) {
+            let ids: Vec<&str> = applying.iter().map(|known| known.id.as_str()).collect();
+            let known = match ids.as_slice() {
+                [] => "No viewpoint on the library applies to it.".to_string(),
+                ids => format!("Those that do: {}.", ids.join(", ")),
+            };
+            return Err(Error::NotFound(format!(
+                "no viewpoint called `{viewpoint}` applies to {target}. {known}"
+            )));
+        }
+        self.seen(target, Some(viewpoint))
+    }
+
+    /// Lists Gulliver's viewpoints that apply to a schema or a model, with how much of it each
+    /// keeps.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotFound`] when the target is not on the library.
+    pub fn viewpoints(&mut self, target: &Target) -> Result<Vec<SeenViewpoint>, Error> {
+        let workspace = self.workspace_with(target)?;
+        let applying = match target.kind {
+            Kind::Schema => workspace.applicable_viewpoints_of_schema(&target.id),
+            Kind::Model => workspace.applicable_viewpoints(&target.id, &[]),
+        };
+        let _ = gulliver::diagnostic::take_warnings();
+        let seen = |viewpoint: ApplicableViewpoint| SeenViewpoint {
+            id: viewpoint.id,
+            title: viewpoint.title,
+            about: viewpoint.description,
+            things: viewpoint.nodes,
+            links: viewpoint.edges,
+        };
+        Ok(applying.map_err(problem)?.into_iter().map(seen).collect())
+    }
+
+    /// A schema or a model as Gulliver's `view` gives it, whole or through a viewpoint.
+    fn seen(&mut self, target: &Target, viewpoint: Option<&str>) -> Result<Seen, Error> {
         let workspace = self.workspace_with(target)?;
         let id = &target.id;
         let drawn = match target.kind {
-            Kind::Schema => workspace.view_schema_id(id, false, RawSelection::default(), None),
+            Kind::Schema => workspace.view_schema_id(id, false, RawSelection::default(), viewpoint),
             Kind::Model => {
                 let every_property = RawSelection {
                     all_properties: true,
                     ..Default::default()
                 };
-                workspace.view_model_id(id, &[], false, every_property, None)
+                workspace.view_model_id(id, &[], false, every_property, viewpoint)
             }
         };
         let _ = gulliver::diagnostic::take_warnings();
