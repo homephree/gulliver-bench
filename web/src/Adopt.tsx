@@ -15,6 +15,8 @@ const OUTCOME: Record<Outcome, string> = {
   "tests-unmet": "Nothing was written: one of common's tests does not hold in the variant.",
   "not-the-same":
     "Nothing was written: common's files as they would be do not say what the variant says.",
+  "ids-clash":
+    "Nothing was written: this variant gives a new element an id that another variant gives one too. Every test holds, and common's files as they would be say what the variant says.",
   "not-read":
     "Nothing was kept: common's library does not read a file this adds. Give the library file an entry for it, and adopt again.",
 };
@@ -44,8 +46,8 @@ export function Adopt({
 }) {
   const [answer, setAnswer] = useState<Adopted | null>(null);
   const [problem, setProblem] = useState("");
-  const adopt = (write: "no" | "yes") =>
-    call<Adopted>("adopt", { variant, write }).then(
+  const adopt = (write: "no" | "yes", clash: "stop" | "adopt" = "stop") =>
+    call<Adopted>("adopt", { variant, write, clash }).then(
       (adopted) => {
         setProblem("");
         setAnswer(adopted);
@@ -108,6 +110,32 @@ export function Adopt({
                 </li>
               ))}
             </ul>
+          )}
+          {answer.clashes.length > 0 && (
+            <>
+              <h4>Ids another variant gives too</h4>
+              <ul id="adopt-clashes">
+                {answer.clashes.map((clash) => (
+                  <li key={`${clash.target} ${clash.id}`} className="small">
+                    <code>{clash.id}</code> <span className="soft">also in</span>{" "}
+                    <strong>{clash.variants.join(", ")}</strong>
+                  </li>
+                ))}
+              </ul>
+              <p className="small">
+                Adopted, each is one element with the other variant's. If they are two things,
+                rename one first: select it, and <strong>Its id</strong>.
+              </p>
+            </>
+          )}
+          {answer.outcome === "ids-clash" && (
+            <button
+              id="adopt-all-the-same"
+              title="Write common's files, and take this variant away. The other variant's element of each id is then common's"
+              onClick={() => adopt("yes", "adopt")}
+            >
+              They are the same things: adopt <em>{variant}</em>
+            </button>
           )}
           {answer.outcome === "ready" && (
             <button

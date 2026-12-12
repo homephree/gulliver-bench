@@ -31,6 +31,11 @@ export type Adopted = {
    * selects them, and adopt again.
    */
   unread: Array<string>;
+  /**
+   * The ids the variant gives new elements that another variant you can read gives a new
+   * element too. Adopted, the other variant's element and this one are one element.
+   */
+  clashes: Array<Clash>;
 };
 
 /**
@@ -401,6 +406,24 @@ export type Choice = {
    * What a person reads.
    */
   title: string;
+};
+
+/**
+ * An id the variant gives a new element, which another variant gives a new element too.
+ */
+export type Clash = {
+  /**
+   * The model the elements are in, as a command takes it.
+   */
+  target: string;
+  /**
+   * The id both give.
+   */
+  id: string;
+  /**
+   * The other variants that give it, of those the person can read.
+   */
+  variants: Array<string>;
 };
 
 /**
@@ -1165,7 +1188,8 @@ export type Only = "before" | "after";
 /**
  * What came of an adoption, or would.
  */
-export type Outcome = "adopted" | "ready" | "tests-unmet" | "not-the-same" | "not-read";
+export type Outcome =
+  "adopted" | "ready" | "tests-unmet" | "not-the-same" | "ids-clash" | "not-read";
 
 /**
  * What a view says when its picture was over the budget.

@@ -52,7 +52,7 @@ fn bare(class: &str) -> &str {
 
 /// Returns the elements a model's files leave it with, each with the classes it is of: what a
 /// later file takes away is gone, and what it declares again is as it says.
-fn standing(parts: &[ModelPart]) -> HashMap<&str, &[String]> {
+pub(crate) fn standing(parts: &[ModelPart]) -> HashMap<&str, &[String]> {
     let mut standing: HashMap<&str, &[String]> = HashMap::new();
     for part in parts {
         for gone in &part.retract {
@@ -144,12 +144,12 @@ pub fn suggest(
 
 /// The ids the other variants a person can read declare for a model's elements, each with the
 /// variants that declare it.
-pub(super) struct Elsewhere(HashMap<String, BTreeSet<String>>);
+pub(crate) struct Elsewhere(HashMap<String, BTreeSet<String>>);
 
 impl Elsewhere {
     /// Reads the change files of every variant the person can read but `but`, shared and their
     /// own, for the elements of one model they declare. A file that cannot be read says nothing.
-    pub(super) fn read(project: &Project, person: &str, target: &Target, but: &Variant) -> Self {
+    pub(crate) fn read(project: &Project, person: &str, target: &Target, but: &Variant) -> Self {
         let mut declared: HashMap<String, BTreeSet<String>> = HashMap::new();
         let others = variant::list(project, person).variants.into_iter();
         let others = others.map(|other| other.name);
@@ -171,7 +171,7 @@ impl Elsewhere {
     }
 
     /// Returns the variants that declare an element of this id, in name order.
-    pub(super) fn with(&self, id: &str) -> Vec<String> {
+    pub(crate) fn with(&self, id: &str) -> Vec<String> {
         let variants = self.0.get(id).into_iter().flatten();
         variants.cloned().collect()
     }

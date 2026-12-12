@@ -46,7 +46,7 @@ a terminal, is in *Installing the program*.
 | `changes` | a `variant`'s changes, newest first, with what its check finds wrong |
 | `undo` | takes back your last change to a `variant` |
 | `share` | moves your changes to a `variant` to where everyone reads them; lists what it would overrule first |
-| `adopt` | folds a shared `variant` into common, under common's tests and a proof; writes only with `write: yes` |
+| `adopt` | folds a shared `variant` into common, under common's tests and a proof; writes only with `write: yes`, and where an id clashes with another variant's only with `clash: adopt` |
 | `texts` | the texts of a `variant`: Markdown that points at the model, each with whose it is and how many of its links point at nothing |
 | `new-text` | starts a text from a view of a `target`; takes `variant`, `view`, `title`, `name`. It does not write over a text |
 | `read-text` | one text by `name`: as it is written, as HTML with its links found, and what points at nothing |

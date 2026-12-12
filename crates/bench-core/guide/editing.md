@@ -39,7 +39,9 @@ so two people may each give a new element the same id:
 - an id that another variant you can read has given is never proposed, and if you write it all the same the bench
   says which variant has it;
 - when both are in one shared variant, the second to **Share** is told theirs would overrule the first's, and
-  nothing is written until they say so. **Rename** keeps the two apart.
+  nothing is written until they say so. **Rename** keeps the two apart;
+- when they are in two variants, adopting the first lists the id and the other variant, and writes nothing until
+  one is renamed or you say they are the same thing (see *Adopting a variant*).
 
 On a schema:
 

@@ -3,6 +3,14 @@
 The bench is versioned by [Semantic Versioning](https://semver.org). What counts as its public face, and when each
 number moves, is in CLAUDE.md under "Versions". Newest first.
 
+## 0.13.2 (2026-12-12)
+
+- Added: `adopt` looks for ids that clash. An id the variant gives a new element, which another variant the person
+  can read gives one too, is listed in the answer's `clashes`, and nothing is written: the outcome is `ids-clash`.
+  `clash: adopt` adopts all the same.
+- In the page, the ids and the variants are listed under **Adopt into common**, with **They are the same things:
+  adopt**.
+
 ## 0.13.1 (2026-12-12)
 
 - Added: `change-class`, an operation on a model: the selected element becomes one of another class and keeps its

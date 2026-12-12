@@ -61,12 +61,30 @@ Then the files are written, and the proof is made once more on the library as it
 happens when the library does not read a new file, **every file is put back as it was**, and the answer names the
 files the library did not read.
 
+## Ids that clash
+
+Two variants can each give a new element the same id, and neither says anything wrong on its own. Once one of them
+is adopted, common has an element of that id, and the other variant's element **is** that element: its name and
+its links are added to common's, and two things have become one without anyone deciding so.
+
+So adopting looks first. For each id the variant gives a new element, it reads the other variants **you can
+read** (the shared ones, and your own) and lists those that give a new element that id too. If there are any,
+nothing is written.
+
+- If they are two things, rename one: select it, **Its id**, and take the id the bench proposes (see *Editing*).
+  Then look again.
+- If they are the same thing, added twice, adopt all the same: **They are the same things: adopt**.
+
+A variant of someone else's that they have not shared is not read, so it cannot be listed. Its owner is told when
+they next add or rename an element of an id another variant has.
+
 ## How
 
 Open **Changes** while a shared variant is on screen. Under **Adopt into common**:
 
 1. **What would adopting do?** runs the tests, works out the files and makes the proof. It writes nothing.
-2. If every test holds and the proof is made, **Adopt into common** does it.
+2. If every test holds and the proof is made, **Adopt into common** does it. Where an id clashes, the ids and the
+   variants are listed instead, with **They are the same things: adopt**.
 
 ## Afterwards
 
@@ -84,6 +102,7 @@ Anyone on the project may adopt.
 ```
 gulliver-bench call adopt '{"variant": "longer-hours"}'
 gulliver-bench call adopt '{"variant": "longer-hours", "write": "yes"}'
+gulliver-bench call adopt '{"variant": "longer-hours", "write": "yes", "clash": "adopt"}'
 ```
 
 Without `write`, nothing is written. The answer's `outcome` is one of:
@@ -94,6 +113,7 @@ Without `write`, nothing is written. The answer's `outcome` is one of:
 | `adopted` | common's files are written and the variant is gone |
 | `tests-unmet` | a test does not hold in the variant; `tests` says which |
 | `not-the-same` | common's files as they would be do not say what the variant says; `differs` lists it |
+| `ids-clash` | the variant gives a new element an id another variant gives one too; `clashes` lists them, and `clash: adopt` adopts all the same |
 | `not-read` | the library does not read a new file, named in `unread`; everything was put back |
 
 `tests` lists each test with its `outcome` and the variant's `change` to it; `files` lists common's files with

@@ -10,6 +10,9 @@
 //! - **It is proved.** Common's files as they would be are written into a folder nothing reads,
 //!   Gulliver reads the library from them, and every statement is compared with the variant's
 //!   ([`crate::proof`]). If anything differs, nothing is written.
+//! - **Ids that clash stop it.** An id the variant gives a new element, which another variant
+//!   gives one too, is listed ([`Clash`]), and nothing is written unless the call says to adopt
+//!   all the same.
 //! - Then common's files are written, the proof is made once more on the library as it now is,
 //!   and the variant's folder leaves `variants/`. If that last proof fails (a new file the
 //!   library does not read), every file is put back as it was.
@@ -17,8 +20,11 @@
 //! Anyone's unshared changes to the variant stay in their own folder: a variant of their own, on
 //! the new common.
 
+mod clash;
 mod model;
 mod schema;
+
+pub use clash::{Clash, IfClash};
 
 use crate::Error;
 use crate::change;
@@ -58,6 +64,10 @@ pub struct Ask {
     /// would do.
     #[serde(default)]
     pub write: Write,
+    /// What to do when the variant gives a new element an id that another variant gives one
+    /// too: `stop` (write nothing and list them) or `adopt`. `stop` if not said.
+    #[serde(default)]
+    pub clash: IfClash,
 }
 
 /// What came of an adoption, or would.
@@ -74,6 +84,9 @@ pub enum Outcome {
     TestsUnmet,
     /// Nothing was written: common's files as they would be do not say what the variant says.
     NotTheSame,
+    /// Nothing was written: the variant gives a new element an id that another variant gives
+    /// one too. Every test holds and the proof is made: `clash: adopt` would adopt all the same.
+    IdsClash,
     /// Nothing was kept: common's library does not read a file adopting adds. The files were
     /// put back as they were.
     NotRead,
@@ -121,6 +134,9 @@ pub struct Adopted {
     /// The new files common's library does not read. Give the library file an entry that
     /// selects them, and adopt again.
     pub unread: Vec<String>,
+    /// The ids the variant gives new elements that another variant you can read gives a new
+    /// element too. Adopted, the other variant's element and this one are one element.
+    pub clashes: Vec<Clash>,
 }
 
 /// Returns whether a file lies in the project's folder, and so is one the bench may write.
@@ -531,7 +547,7 @@ fn take_away(shared: &Path) {
 /// [`Error::Invalid`] for common, for a variant that is not shared, and when the variant holds
 /// something the bench cannot write into common; [`Error::Project`] when Gulliver cannot read
 /// the variant or a file cannot be written.
-pub fn adopt(project: &Project, ask: &Ask) -> Result<Adopted, Error> {
+pub fn adopt(project: &Project, person: &str, ask: &Ask) -> Result<Adopted, Error> {
     let Variant::Named(name) = &ask.variant else {
         return Err(Error::Invalid(
             "common is what variants are adopted into. Name a shared variant.".into(),
@@ -561,6 +577,7 @@ pub fn adopt(project: &Project, ask: &Ask) -> Result<Adopted, Error> {
         files: Vec::new(),
         differs: Vec::new(),
         unread: Vec::new(),
+        clashes: Vec::new(),
     };
     if answer.tests.iter().any(Tested::is_unmet) {
         return Ok(answer);
@@ -574,12 +591,16 @@ pub fn adopt(project: &Project, ask: &Ask) -> Result<Adopted, Error> {
 
     // The proof, before anything of common's is written.
     let said = Graphs::of(&mut Kernel::open(&adoption.directory, adoption.reading())?)?;
-    let library = Kernel::open(&adoption.directory, Reading::default())?.files();
+    let mut common = Kernel::open(&adoption.directory, Reading::default())?;
+    answer.clashes = clash::clashes(project, person, &mut common, name, &adoption.shared);
+    let library = common.files();
     let staged = Staged::write(&adoption, &planned)?;
     let would_be = Kernel::open(&adoption.directory, staged.reading(&library, &planned));
     answer.differs = said.differences(&Graphs::of(&mut would_be.map_err(unreadable)?)?);
+    let stopped = !answer.clashes.is_empty() && ask.clash == IfClash::Stop;
     answer.outcome = match (answer.differs.is_empty(), ask.write) {
         (false, _) => Outcome::NotTheSame,
+        (true, _) if stopped => Outcome::IdsClash,
         (true, Write::No) => Outcome::Ready,
         (true, Write::Yes) => written(&adoption, &planned, &said, &mut answer)?,
     };

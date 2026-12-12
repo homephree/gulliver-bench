@@ -534,7 +534,11 @@ Limits, known and left:
   a comparison reads it and shows one element whose id changed. `suggest-id` proposes an id as the model writes
   its own, free in every variant the person can read; `change` answers `elsewhere`, the variants that have given
   the same id. Left: a link from another model's element stops both operations, an id an element had is not given
-  again, even back to that element, and nothing is checked at Adopt.
+  again, even back to that element.
+- **Ids that clash stop an adoption (0.13.2).** An id the variant gives a new element, which another variant the
+  adopter can read gives one too, is listed, and nothing is written unless the call says `clash: adopt`
+  (`adopt/clash.rs`). A variant someone has not shared is not read. A variant that came to clash with common
+  because the other was adopted first is not found afterwards: its element is common's.
 - **A class's package cannot be moved by a change file** (tried 0.13.1): a second file that gives the class
   another package, on the class or as the file's, adds a second `gul:package` and leaves the first, which the
   bench goes on showing. Moving one needs the declaring file changed, or Gulliver.

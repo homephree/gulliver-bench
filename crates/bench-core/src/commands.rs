@@ -246,8 +246,9 @@ pub enum Command {
     Compact,
     /// Adopts a shared variant: folds it into common's own files, so that common says what the
     /// variant said, and takes the variant away. Common's tests are run on the variant first, and
-    /// what would be written is proved to say the same. Nothing is written unless the call says
-    /// `write: yes`.
+    /// what would be written is proved to say the same. An id it gives a new element that another
+    /// variant gives one too stops it, unless the call says `clash: adopt`. Nothing is written
+    /// unless the call says `write: yes`.
     Adopt,
     /// The texts of a version: Markdown files that point at the model. Each says whose it is, how
     /// it differs from common's, and how many of its links point at nothing.
@@ -510,7 +511,11 @@ impl Command {
                 person,
                 &self.read(arguments)?,
             )),
-            C::Adopt => json(adopt::adopt(&opened(held)?.project, &self.read(arguments)?)),
+            C::Adopt => json(adopt::adopt(
+                &opened(held)?.project,
+                person,
+                &self.read(arguments)?,
+            )),
             C::Texts => {
                 let ask: texts::OfVariant = self.read(arguments)?;
                 let (project, kernel) = opened(held)?.reading(person, &ask.variant)?;

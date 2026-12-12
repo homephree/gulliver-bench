@@ -463,3 +463,44 @@ fn only_a_shared_variant_is_adopted() {
     assert!(refused(json!({ "variant": EVENING })).contains("is not shared"));
     assert!(refused(json!({ "variant": "common" })).contains("Name a shared variant"));
 }
+
+#[test]
+fn an_id_another_variant_gives_too_stops_it() {
+    /// Another variant, which gives a new element the id the evening clinic has.
+    const WEEKENDS: &str = "weekends";
+    let (bench, project) = worked_on("adopt-clash");
+    share(&bench, PERSON);
+    let about = json!({ "name": WEEKENDS, "about": "Opening at the weekend." });
+    call(&bench, BEN, Command::NewVariant, about);
+    let saturday = json!({ "do": "add-element", "id": "svc-evening", "class": "Service",
+                           "properties": { "name": ["Saturday clinic"] } });
+    let ask = json!({ "target": MODEL, "variant": WEEKENDS, "change": saturday });
+    call(&bench, BEN, Command::Change, ask);
+    let adopt = |person: &str, ask: Value| call(&bench, person, Command::Adopt, ask);
+
+    // It is found among the variants the person can read: Ben's is his own so far.
+    let unseen = adopt(PERSON, json!({ "variant": EVENING }));
+    assert_eq!(unseen["outcome"], "ready");
+    assert_eq!(unseen["clashes"], json!([]));
+    let seen = adopt(BEN, json!({ "variant": EVENING }));
+    assert_eq!(seen["outcome"], "ids-clash");
+
+    // Shared, anyone is told, and nothing is written.
+    call(&bench, BEN, Command::Share, json!({ "variant": WEEKENDS }));
+    let before = files(&project);
+    let stopped = adopt(PERSON, json!({ "variant": EVENING, "write": "yes" }));
+    assert_eq!(stopped["outcome"], "ids-clash");
+    let clash = json!([{ "target": MODEL, "id": "svc-evening", "variants": [WEEKENDS] }]);
+    assert_eq!(stopped["clashes"], clash);
+    assert_eq!(
+        files(&project),
+        before,
+        "an adoption that is stopped writes nothing"
+    );
+
+    // Told to, it is adopted all the same, and says what it clashed with.
+    let ask = json!({ "variant": EVENING, "write": "yes", "clash": "adopt" });
+    let adopted = adopt(PERSON, ask);
+    assert_eq!(adopted["outcome"], "adopted");
+    assert_eq!(adopted["clashes"], clash);
+}
