@@ -63,6 +63,18 @@ fn example(command: Command, folder: &Path) -> Vec<Value> {
             json!({ "to": "evening" }),
             json!({ "from": "evening", "to": "draft", "target": "model:@corner-clinic" }),
         ],
+        Command::Check => vec![
+            Value::Null,
+            json!({ "variant": "evening", "target": "model:@corner-clinic" }),
+        ],
+        Command::Query => vec![
+            json!({ "target": "model:@corner-clinic", "query": "ASK { ?s a default:Service }" }),
+        ],
+        Command::Digest => vec![json!({ "target": "schema:@phase", "detail": "names" })],
+        Command::ReadFile => vec![json!({ "file": "bench.yaml" })],
+        Command::WriteFile => vec![json!({ "file": "changes/tester/draft/texts/note.md",
+                                           "text": "A note.\n" })],
+        Command::Skill => vec![Value::Null, json!({ "name": "querying" })],
         Command::Offers => vec![
             json!({ "target": "model:@corner-clinic", "id": "svc-day-surgery" }),
             json!({ "target": "schema:@phase", "id": "Service" }),
@@ -471,6 +483,7 @@ fn the_guide_lists_its_topics_and_a_project_may_add_its_own() {
             "adopting",
             "comparing",
             "texts",
+            "working-with-an-agent",
             "reading-a-check",
             "where-files-go",
             "the-command-line",

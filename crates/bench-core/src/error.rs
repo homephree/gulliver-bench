@@ -41,6 +41,12 @@ pub enum Error {
     #[error("{0}")]
     NotFound(String),
 
+    /// The call asks for what the bench does not let be done: a file written outside the
+    /// person's own changes, another person's changes read, a command that reaches beyond the
+    /// open project asked for by an agent. Asked again the same way, it is refused the same way.
+    #[error("{0}")]
+    NotAllowed(String),
+
     /// The command is about the open project, and none is open.
     #[error(
         "no project is open. `open` opens one, `new-project` makes one, and the program opens \
@@ -70,6 +76,8 @@ pub enum ErrorKind {
     Invalid,
     /// What the call names is not there.
     NotFound,
+    /// The bench does not let that be done.
+    NotAllowed,
     /// No project is open, and the command is about one.
     NoProject,
     /// The project's own files stop the call.
@@ -95,6 +103,7 @@ impl Error {
             Error::NoSuchCommand { .. } => ErrorKind::NoSuchCommand,
             Error::Invalid(_) => ErrorKind::Invalid,
             Error::NotFound(_) => ErrorKind::NotFound,
+            Error::NotAllowed(_) => ErrorKind::NotAllowed,
             Error::NoProject => ErrorKind::NoProject,
             Error::Project(_) => ErrorKind::Project,
             Error::Internal(_) => ErrorKind::Internal,

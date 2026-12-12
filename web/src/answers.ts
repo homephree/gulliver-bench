@@ -313,6 +313,31 @@ export type Changes = {
 };
 
 /**
+ * What `check` answers, and what a write is answered with: everything wrong in a version.
+ */
+export type Checked = {
+  /**
+   * What Gulliver's check finds wrong in the schemas and models. Nothing wrong is an empty
+   * list.
+   */
+  failures: Array<Failure>;
+  /**
+   * The links and pictures in the version's texts that point at nothing.
+   */
+  texts: Array<TextProblem>;
+  /**
+   * The files of the version that Gulliver could not make sense of and passed over, each with
+   * why. What such a file was meant to say is not in the version.
+   */
+  skipped: Array<string>;
+  /**
+   * Why the version cannot be read at all, when it cannot: what one of its files says cannot
+   * be carried out, and nothing else is checked until it is mended.
+   */
+  unreadable: string | null;
+};
+
+/**
  * What Gulliver's check finds wrong in one version and not in the other.
  */
 export type Checks = {
@@ -372,9 +397,15 @@ export type Command =
   | "read-text"
   | "write-text"
   | "compare"
+  | "check"
+  | "query"
+  | "digest"
+  | "read-file"
+  | "write-file"
   | "offers"
   | "stamp"
   | "guide"
+  | "skill"
   | "commands";
 
 /**
@@ -393,6 +424,10 @@ export type CommandSummary = {
    * The arguments it takes.
    */
   takes: Array<Argument>;
+  /**
+   * How far it reaches: an agent is offered only what stays within the open project.
+   */
+  reach: Reach;
 };
 
 /**
@@ -563,6 +598,29 @@ export type Difference = {
 };
 
 /**
+ * What `digest` answers.
+ */
+export type Digest = {
+  /**
+   * The schema.
+   */
+  target: string;
+  /**
+   * The version that was read.
+   */
+  variant: string;
+  /**
+   * How many classes the digest says.
+   */
+  classes: number;
+  /**
+   * The digest, in Markdown: a heading for each package, a line for each class, and under it
+   * a line for each property.
+   */
+  markdown: string;
+};
+
+/**
  * What `read-text` and `write-text` answer: one text, as it is written and as it is shown.
  */
 export type Document = {
@@ -652,7 +710,13 @@ export type Entry = {
  * sentence is for a person to read.
  */
 export type ErrorKind =
-  "no-such-command" | "invalid" | "not-found" | "no-project" | "project" | "internal";
+  | "no-such-command"
+  | "invalid"
+  | "not-found"
+  | "not-allowed"
+  | "no-project"
+  | "project"
+  | "internal";
 
 /**
  * One thing Gulliver's check finds wrong.
@@ -671,6 +735,20 @@ export type Failure = {
    * and no place, so these are the ids found written in them, and there may be none.
    */
   things: Array<Mentioned>;
+};
+
+/**
+ * What `read-file` answers.
+ */
+export type FileRead = {
+  /**
+   * The file, from the project's folder.
+   */
+  file: string;
+  /**
+   * What the file holds.
+   */
+  text: string;
 };
 
 /**
@@ -1256,6 +1334,62 @@ export type Property = {
    */
   where: Owner | null;
 };
+
+/**
+ * What `query` answers.
+ */
+export type Queried = {
+  /**
+   * What was asked: the schema or model.
+   */
+  target: string;
+  /**
+   * The version that was read.
+   */
+  variant: string;
+  /**
+   * What was found.
+   */
+  found: QueryAnswer;
+  /**
+   * What did not stop the query but may mean it is wrong: chiefly a name that occurs nowhere,
+   * which is nearly always a wrong prefix or a misspelling.
+   */
+  warnings: Array<string>;
+};
+
+/**
+ * What a query found: a SELECT's rows, or an ASK's answer.
+ */
+export type QueryAnswer =
+  | {
+      kind: "rows";
+      /**
+       * The variables, in the order the query names them.
+       */
+      variables: Array<string>;
+      /**
+       * A row for each solution, a cell for each variable: text, with ids in full. A variable
+       * that is unbound in a row has no cell there.
+       */
+      rows: Array<Array<string | null>>;
+      /**
+       * How many more rows there are than the limit let through.
+       */
+      left_out: number;
+    }
+  | {
+      kind: "answer";
+      /**
+       * Whether what was asked holds.
+       */
+      holds: boolean;
+    };
+
+/**
+ * How far a command reaches.
+ */
+export type Reach = "project" | "machine";
 
 /**
  * The class a property refers to.
@@ -2041,3 +2175,21 @@ export type Versions = {
  * What it is about a thing that differs.
  */
 export type What = "name" | "class" | "property" | "link" | "description" | "thing";
+
+/**
+ * What `write-file` answers: where the file went, and what the variant's check says now.
+ */
+export type Written = {
+  /**
+   * The file that was written, from the project's folder.
+   */
+  file: string;
+  /**
+   * The variant it is part of.
+   */
+  variant: string;
+  /**
+   * What is wrong in the variant now: with the file just written, and with anything else.
+   */
+  check: Checked;
+};

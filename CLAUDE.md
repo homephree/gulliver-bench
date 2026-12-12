@@ -11,7 +11,7 @@ Gulliver itself is a sibling checkout at `../gulliver` and is used unchanged.
 
 ## Where the build stands (2026-12-12)
 
-**B0, the frame, B1, looking, B2, changing, B2a, using it, B3, sharing and comparing, B4, compacting, B5, adopting, and B6, text, are built** (DESIGN.md §12, "What B0 built" to "What B6 built"). B7 and B8 are not begun.
+**B0, the frame, B1, looking, B2, changing, B2a, using it, B3, sharing and comparing, B4, compacting, B5, adopting, B6, text, and B7, the agent, are built** (DESIGN.md §12, "What B0 built" to "What B7 built"). B8 is not begun.
 
 - `crates/bench-view`: view data to ELK to SVG. Knows no Gulliver.
 - `crates/bench-core`: the project file, Gulliver linked in (`kernel.rs` only), the library by package, the views
@@ -48,6 +48,11 @@ Gulliver itself is a sibling checkout at `../gulliver` and is used unchanged.
   `commands::call_in_parts` and `Part` answer any command in parts; `Bench::call_in_parts` is the way in, and
   `serve`'s `/parts/<command>`, `call --parts` and the window's channel all end there. In the page:
   `Document.tsx`, the Texts list in `Library.tsx`, `callInParts` in `bench.ts`.
+- The agent (B7): `Command::reach` says how far a command reaches, and `mcp.rs` offers only what stays in the
+  project and briefs the agent on connecting. `files.rs` has `read-file` and `write-file`: **the limit on
+  writing by path is in `files::Place::of`**, and holds for every way in. `query.rs`, `digest.rs`, `check.rs`
+  (`check`, and `Checked`, what a write is answered with) and `skills.rs` (compiled in from
+  `crates/bench-core/skills/`, read as guide topics are). `Error::NotAllowed` is what a refused write is.
 - What became of a thing (0.6.0) is said one way and worked out in one place. `bench_view::Change` is the word:
   `added`, `changed`, `removed`. `compare/comparison.rs` has `Comparison`, every thing that differs between two
   versions of one target and what differs in each, made once by `Comparison::between` from what each version says

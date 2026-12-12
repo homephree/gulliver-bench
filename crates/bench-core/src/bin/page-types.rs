@@ -23,6 +23,11 @@ fn main() -> Result<(), ExportError> {
     setup::Survey::export_all(&config)?;
     setup::Made::export_all(&config)?;
     library::Library::export_all(&config)?;
+    bench_core::check::Checked::export_all(&config)?;
+    bench_core::query::Queried::export_all(&config)?;
+    bench_core::digest::Digest::export_all(&config)?;
+    bench_core::files::FileRead::export_all(&config)?;
+    bench_core::files::Written::export_all(&config)?;
     library::Contents::export_all(&config)?;
     views::Catalogue::export_all(&config)?;
     views::Shown::export_all(&config)?;

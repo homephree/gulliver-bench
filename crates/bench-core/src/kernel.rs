@@ -64,6 +64,28 @@ pub struct Table {
     pub rows: Vec<Vec<Option<String>>>,
 }
 
+/// What a query found.
+pub enum Answered {
+    /// A SELECT's answer: its variables, and a row for each solution, each cell as text with
+    /// IRIs in full; an unbound cell is `None`.
+    Rows {
+        /// The variables, in the order the query names them.
+        variables: Vec<String>,
+        /// A row for each solution.
+        rows: Vec<Vec<Option<String>>>,
+    },
+    /// An ASK's answer: whether what it asks holds.
+    Holds(bool),
+}
+
+/// A query's answer, with what Gulliver says is worth a second look.
+pub struct Queried {
+    /// What was found.
+    pub answered: Answered,
+    /// What did not stop the query but may mean it is wrong: chiefly names that occur nowhere.
+    pub warnings: Vec<String>,
+}
+
 /// A schema or a model as Gulliver draws it: the things, and the links between them. A schema's
 /// things are its classes, and a class's `kind` is its package (`Class` when it has none); a
 /// model's are its elements, each with its class as `kind` and its literal properties as `details`.
@@ -436,35 +458,58 @@ impl Kernel {
         Ok(workspace)
     }
 
-    /// Runs a SELECT over a schema or a model.
-    pub fn select(&mut self, target: &Target, sparql: &str) -> Result<Table, Error> {
-        let answer = self.workspace_with(target)?.query_id(
-            gulliver_kind(target.kind),
-            &target.id,
-            &[],
-            &QueryRequest {
-                sparql: sparql.to_string(),
-                own: false,
-                edges: false,
-            },
-        );
+    /// Runs a query over a schema or a model: a SELECT or an ASK.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotFound`] when the target is not on the library, and [`Error::Invalid`] when
+    /// Gulliver cannot run the query, with what it says of it.
+    pub fn query(&mut self, target: &Target, sparql: &str) -> Result<Queried, Error> {
+        let request = QueryRequest {
+            sparql: sparql.to_string(),
+            own: false,
+            edges: false,
+        };
+        let workspace = self.workspace_with(target)?;
+        let answer = workspace.query_id(gulliver_kind(target.kind), &target.id, &[], &request);
         // Gulliver keeps warnings for its command line to print; a linked program has to take them
         // or they pile up.
         let _ = gulliver::diagnostic::take_warnings();
-        match answer.map_err(problem)?.outcome {
-            QueryOutcome::Rows { rows, .. } => Ok(Table {
-                rows: rows
-                    .into_iter()
-                    .map(|row| {
-                        row.into_iter()
-                            .map(|cell| cell.as_ref().map(Cell::text))
-                            .collect()
-                    })
-                    .collect(),
-            }),
-            QueryOutcome::Boolean(_) => Err(Error::Internal(
+        let answer = answer.map_err(|document| match problem(document) {
+            Error::Project(said) => Error::Invalid(said),
+            other => other,
+        })?;
+        let answered = match answer.outcome {
+            QueryOutcome::Rows { variables, rows } => {
+                let text = |cell: Option<Cell>| cell.as_ref().map(Cell::text);
+                let row = |row: Vec<Option<Cell>>| row.into_iter().map(text).collect();
+                Answered::Rows {
+                    variables,
+                    rows: rows.into_iter().map(row).collect(),
+                }
+            }
+            QueryOutcome::Boolean(holds) => Answered::Holds(holds),
+        };
+        Ok(Queried {
+            answered,
+            warnings: answer.warnings,
+        })
+    }
+
+    /// Runs a SELECT over a schema or a model.
+    pub fn select(&mut self, target: &Target, sparql: &str) -> Result<Table, Error> {
+        match self.query(target, sparql) {
+            Ok(Queried {
+                answered: Answered::Rows { rows, .. },
+                ..
+            }) => Ok(Table { rows }),
+            Ok(_) => Err(Error::Internal(
                 "the query is an ASK; a SELECT is needed here".into(),
             )),
+            // A query the bench wrote itself is the bench's to get right; what stops it is the
+            // project's files.
+            Err(Error::Invalid(said)) => Err(Error::Project(said)),
+            Err(other) => Err(other),
         }
     }
 

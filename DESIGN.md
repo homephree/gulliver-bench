@@ -312,9 +312,9 @@ Claude, or any other agent, reaches the bench over MCP: `gulliver-bench mcp benc
 
 | it can | with | limit |
 |---|---|---|
-| **read anything in the project** | `library` · `read_file` · `describe` · `query` · `check` · `view` (as text or SVG) · `compare` · `guide` | common, every shared variant, that person's changes; Markdown too |
-| **change that person's changes** | `write_file` · `change` (the operations of §4.3) | the path must be inside `changes/<person>/`; anything else is refused |
-| **act for the person** | `variant_new` · `compact` · `share` · `adopt` | the same functions the window's buttons call |
+| **read anything in the project** | `library` · `read-file` · `digest` · `query` · `check` · `view` (as text or SVG) · `compare` · `guide` | common, every shared variant, that person's changes; Markdown too |
+| **change that person's changes** | `write-file` · `change` (the operations of §4.3) | the path must be inside `changes/<person>/`; anything else is refused |
+| **act for the person** | `new-variant` · `compact` · `share` · `adopt` | the same functions the window's buttons call |
 
 - The limit on writing is in the bench, by path. It is not an instruction the agent is trusted to follow.
 - Every write is answered with the variant's check, so the agent sees what it broke.
@@ -843,6 +843,57 @@ Limits, as built:
 - A text is written whole each time. Two people writing one shared text each have their own file; the bench does
   not fold them.
 - A picture in a text is drawn at the view's own settings, and is not walked through: no selecting in it.
+
+### What B7 built (2026-12-12)
+
+The agent: Claude Code, or any other agent, working on a variant beside the person. Version 0.11.0.
+
+- **The agent's face, narrowed** (§7, `mcp.rs`, `commands::Reach`): every command says how far it reaches,
+  `project` or `machine`. `gulliver-bench mcp` offers the commands that stay within the open project and refuses
+  the four that reach beyond it (`open`, `survey`, `new-project`, `reveal`). `commands` says each one's `reach`.
+- **Told on connecting** (`mcp::briefing`): whom the agent acts for, the limits, the skills with what each is for,
+  what is on the library, and the names of every schema's classes by package (left out past 1,500 characters,
+  where `digest` is pointed at instead).
+- **Read anything** (`files.rs`, `query.rs`, `digest.rs`, `check.rs`): `read-file` gives any file in the project's
+  folder, or of its library, as text, and refuses another person's unshared changes. `query` asks a schema or a
+  model a SPARQL SELECT or ASK in any version, and passes on Gulliver's warnings. `digest` says a schema whole in
+  Markdown, every class and property with what it is for, made from the schema as Gulliver resolves it. `check`
+  says what is wrong in a version: Gulliver's failures in one schema or model or all of them, the links in its
+  texts that point at nothing, and the files Gulliver passed over.
+- **Write mine** (`files.rs`): `write-file` writes one file whole, inside `changes/<person>/<variant>/` and nowhere
+  else. The path is made of plain names (no `..`, not from the top of the disk), must lie in a variant that is
+  there (`draft` is begun if it is not), and is followed on disk before any folder is made, so a link that leads
+  out gets nothing written where it leads. Anything else is refused with the new kind `not-allowed` (HTTP 403).
+  **The limit is the command's own, by path**: it holds from the window, `call` and `serve` as it does from `mcp`.
+- **Every write is answered with the variant's check**: `write-file` answers with what `check` says of the
+  variant as it now stands; `change` already answered with what it broke, and `write-text` with the text's links.
+- **The skills** (`skills.rs`, `crates/bench-core/skills/`): `skill` lists them and gives one. Four, rewritten from
+  Expert's to this design's words: `working-in-a-variant`, `querying`, `reading-a-check`, `the-schema-loop`. A
+  project adds its own, or replaces one, in a `skills/` folder.
+- The guide topic `working-with-an-agent`.
+
+Checked by: a write outside my changes is refused (common's files, a shared variant, another person's changes,
+the person's folder outside a variant, `..`, a path from the top of the disk, a link out of the folder), and
+nothing is written.
+
+Limits, as built:
+
+- **The agent is not shut in by the bench alone.** An agent such as Claude Code has its own file and shell tools;
+  the bench limits what is done through the bench. Keeping the agent to the bench's tools is the setting of the
+  agent, not of the bench.
+- No command deletes a file. `undo` takes back the last change; anything else written is removed by hand.
+- A file is written whole, and a file that is there is written over without asking. Change files written by hand
+  are not numbered by the bench: the writer names them, and their order is their names'.
+- `read-file` reads text of up to a megabyte. Everything in the project's folder is readable, a `.git` folder
+  included, except other people's unshared changes.
+- `query` answers 200 rows unless told otherwise, with ids in full. It does not ask across versions: the same
+  query is asked of each.
+- `unreadable` is what a write would say were the variant not readable at all. No file written into a variant has
+  been found to cause it: Gulliver passes over a file it cannot make sense of (`skipped`) and reads the rest.
+- The digest has no usage: it says what the schema allows, not how the models use it. `query` answers that.
+- There is no conversation pane in the window (§14). The window shows what the agent did because it follows the
+  files, every three seconds while it is on screen.
+- `mcp` speaks on standard input and output only; `serve` is not an MCP server.
 
 ## 13. Decisions
 

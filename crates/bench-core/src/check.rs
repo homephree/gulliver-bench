@@ -4,7 +4,11 @@
 use crate::Error;
 use crate::kernel::{Kernel, short};
 use crate::library::{Kind, Target};
-use serde::Serialize;
+use crate::project::Project;
+use crate::texts::{self, TextProblem};
+use crate::variant::Variant;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use ts_rs::TS;
 
@@ -88,4 +92,80 @@ pub fn check(kernel: &mut Kernel, targets: &[Target]) -> Result<Vec<Failure>, Er
         }));
     }
     Ok(failures)
+}
+
+/// What `check` takes.
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Ask {
+    /// Which version to check: `common`, or a variant's name. Common if not said.
+    #[serde(default)]
+    #[schemars(with = "Option<String>")]
+    pub variant: Variant,
+    /// One schema or model to check, with its kind: `schema:@id` or `model:@id`. Every schema
+    /// and model of the version if not said.
+    pub target: Option<Target>,
+}
+
+/// What `check` answers, and what a write is answered with: everything wrong in a version.
+#[derive(Debug, Clone, Default, Serialize, TS)]
+#[ts(export_to = "answers.ts")]
+pub struct Checked {
+    /// What Gulliver's check finds wrong in the schemas and models. Nothing wrong is an empty
+    /// list.
+    pub failures: Vec<Failure>,
+    /// The links and pictures in the version's texts that point at nothing.
+    pub texts: Vec<TextProblem>,
+    /// The files of the version that Gulliver could not make sense of and passed over, each with
+    /// why. What such a file was meant to say is not in the version.
+    pub skipped: Vec<String>,
+    /// Why the version cannot be read at all, when it cannot: what one of its files says cannot
+    /// be carried out, and nothing else is checked until it is mended.
+    pub unreadable: Option<String>,
+}
+
+impl Checked {
+    /// Checks a version as it now stands, for whoever just wrote to it. A version Gulliver
+    /// cannot read is an answer here and not an error: it is what the writer needs to be told.
+    ///
+    /// # Errors
+    ///
+    /// Any error of the check but [`Error::Project`], which becomes the answer.
+    pub fn after_a_write(found: Result<Checked, Error>) -> Result<Checked, Error> {
+        match found {
+            Err(Error::Project(why)) => Ok(Checked {
+                unreadable: Some(why),
+                ..Checked::default()
+            }),
+            other => other,
+        }
+    }
+}
+
+/// Checks one schema or model of a version, or all of them, and the links of its texts.
+///
+/// # Errors
+///
+/// [`Error::NotFound`] when the target is not on the library, and [`Error::Project`] when
+/// Gulliver cannot read the version.
+pub fn checked(
+    project: &Project,
+    kernel: &mut Kernel,
+    person: &str,
+    ask: &Ask,
+) -> Result<Checked, Error> {
+    let listing = kernel.listing()?;
+    let targets = match &ask.target {
+        Some(target) => vec![target.clone()],
+        None => {
+            let all = listing.entries.into_iter();
+            all.map(|listed| listed.target).collect()
+        }
+    };
+    Ok(Checked {
+        failures: check(kernel, &targets)?,
+        texts: texts::check(project, kernel, person, &ask.variant)?,
+        skipped: listing.skipped,
+        unreadable: None,
+    })
 }

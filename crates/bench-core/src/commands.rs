@@ -31,7 +31,8 @@ use crate::library::{OfLibrary, OfTarget};
 use crate::project::{self, Project};
 use crate::variant::{self, Folders, Variant};
 use crate::{
-    Error, adopt, change, compact, find, guide, library, offers, setup, share, texts, thing, views,
+    Error, adopt, change, check, compact, digest, files, find, guide, library, offers, query,
+    setup, share, skills, texts, thing, views,
 };
 use schemars::generate::SchemaSettings;
 use schemars::transform::RecursiveTransform;
@@ -230,12 +231,24 @@ pub enum Command {
     WriteText,
     /// How two versions differ: common and a variant, or two variants.
     Compare,
+    /// What Gulliver's check finds wrong in a version.
+    Check,
+    /// A question asked of a schema or a model, in SPARQL.
+    Query,
+    /// A schema said whole: every class and property.
+    Digest,
+    /// One file of the project, as text.
+    ReadFile,
+    /// Writes one file inside the person's own changes.
+    WriteFile,
     /// What can be added or set.
     Offers,
     /// Whether the library's files have changed.
     Stamp,
     /// The guide's topics, or one of them.
     Guide,
+    /// The skills: how to do what an agent is here to do.
+    Skill,
     /// This table.
     Commands,
 }
@@ -257,6 +270,21 @@ pub struct CommandSummary {
     pub about: &'static str,
     /// The arguments it takes.
     pub takes: Vec<Argument>,
+    /// How far it reaches: an agent is offered only what stays within the open project.
+    pub reach: Reach,
+}
+
+/// How far a command reaches.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export_to = "answers.ts")]
+pub enum Reach {
+    /// It reads and writes within the open project, and what its library reads.
+    Project,
+    /// It reaches anywhere on the computer the bench runs on: another folder, another project,
+    /// the computer's own file manager. That is right for a person at their own computer, and
+    /// is not offered to an agent.
+    Machine,
 }
 
 /// What `stamp` answers.
@@ -395,7 +423,31 @@ impl Command {
                 "Looks at the library's files again. Its answer changes when any of them has: how \
                  the window knows to redraw."
             }
+            Command::Check => {
+                "What Gulliver's check finds wrong in a version: in one schema or model, or in \
+                 all of them, with the links in its texts that point at nothing."
+            }
+            Command::Query => {
+                "Asks a schema or a model a question in SPARQL: a SELECT's rows, or an ASK's \
+                 answer. Nothing is written. The skill `querying` says how the data is shaped."
+            }
+            Command::Digest => {
+                "A schema said whole, in Markdown: every package, every class with what it is \
+                 for, every property with what it holds. Read it before writing a model."
+            }
+            Command::ReadFile => {
+                "One file as text: any file in the project's folder, or of its library, but \
+                 not another person's unshared changes."
+            }
+            Command::WriteFile => {
+                "Writes one file, whole, inside a variant of your own changes, and answers with \
+                 what the variant's check finds now. Anywhere else is refused."
+            }
             Command::Guide => "The guide: its topics, or one topic's text.",
+            Command::Skill => {
+                "The skills, or one skill's method: how to work in a variant, query, read a \
+                 check and change a schema."
+            }
             Command::Commands => "This table: every command, what it is for and what it takes.",
         }
     }
@@ -427,6 +479,12 @@ impl Command {
             Command::View => schema_of::<views::Ask>(),
             Command::Thing => schema_of::<thing::Ask>(),
             Command::Guide => schema_of::<guide::Ask>(),
+            Command::Check => schema_of::<check::Ask>(),
+            Command::Query => schema_of::<query::Ask>(),
+            Command::Digest => schema_of::<digest::Ask>(),
+            Command::ReadFile => schema_of::<files::Read>(),
+            Command::WriteFile => schema_of::<files::Write>(),
+            Command::Skill => schema_of::<skills::Ask>(),
         }
     }
 
@@ -448,6 +506,16 @@ impl Command {
                 .to_string(),
         };
         properties.into_iter().flatten().map(argument).collect()
+    }
+
+    /// Returns how far the command reaches.
+    pub fn reach(self) -> Reach {
+        match self {
+            Command::Open | Command::Survey | Command::NewProject | Command::Reveal => {
+                Reach::Machine
+            }
+            _ => Reach::Project,
+        }
     }
 
     /// Whether the command is about the open project, and so cannot be run with none open.
@@ -622,6 +690,30 @@ impl Command {
                     guide::Ask { topic: None } => json(Ok(guide::topics(project))),
                 }
             }
+            Command::Check => {
+                let ask: check::Ask = self.read(arguments)?;
+                let (project, kernel) = opened(held)?.reading(person, &ask.variant)?;
+                json(check::checked(project, kernel, person, &ask))
+            }
+            Command::Query => {
+                let ask: query::Ask = self.read(arguments)?;
+                let (_, kernel) = opened(held)?.reading(person, &ask.variant)?;
+                json(query::query(kernel, &ask))
+            }
+            Command::Digest => {
+                let ask: digest::Ask = self.read(arguments)?;
+                let (project, kernel) = opened(held)?.reading(person, &ask.variant)?;
+                json(digest::digest(project, kernel, &ask))
+            }
+            Command::ReadFile => json(files::read(opened(held)?, person, &self.read(arguments)?)),
+            Command::WriteFile => json(files::write(opened(held)?, person, &self.read(arguments)?)),
+            Command::Skill => {
+                let project = &opened(held)?.project;
+                match self.read(arguments)? {
+                    skills::Ask { name: Some(name) } => json(skills::skill(project, &name)),
+                    skills::Ask { name: None } => json(Ok(skills::skills(project))),
+                }
+            }
             Command::Commands => {
                 let Nothing {} = self.read(arguments)?;
                 json(Ok(table()))
@@ -635,6 +727,7 @@ impl Command {
             name: self,
             about: self.about(),
             takes: self.takes(),
+            reach: self.reach(),
         }
     }
 

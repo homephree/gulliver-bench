@@ -6,6 +6,7 @@ use crate::Error;
 use crate::project::Project;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use std::path::Path;
 use ts_rs::TS;
 
 macro_rules! topics {
@@ -30,6 +31,7 @@ pub const TOPICS: &[(&str, &str)] = topics![
     "adopting",
     "comparing",
     "texts",
+    "working-with-an-agent",
     "reading-a-check",
     "where-files-go",
     "the-command-line"
@@ -97,11 +99,17 @@ fn read(name: &str, text: &str, projects: bool) -> Topic {
 
 /// Reads every topic: the program's, with the project's own added or put in place of ours.
 fn all(project: &Project) -> Vec<Topic> {
-    let mut topics: Vec<Topic> = TOPICS
+    read_all(TOPICS, &project.directory.join("guide"))
+}
+
+/// Reads the topics compiled in as `ours`, with those in a project's `folder` added or put in
+/// place of ours of the same name.
+pub(crate) fn read_all(ours: &[(&str, &str)], folder: &Path) -> Vec<Topic> {
+    let mut topics: Vec<Topic> = ours
         .iter()
         .map(|(name, text)| read(name, text, false))
         .collect();
-    let mut own: Vec<_> = std::fs::read_dir(project.directory.join("guide"))
+    let mut own: Vec<_> = std::fs::read_dir(folder)
         .into_iter()
         .flatten()
         .flatten()

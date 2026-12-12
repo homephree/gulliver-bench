@@ -21,6 +21,9 @@ that names none has no link.
 
 A failure does not stop the work. You may go on, and mend it with another change or by undoing the one that caused it.
 
+From the command line, and to an agent, `check` says the same of a whole version: every schema and model, and the
+links in its texts.
+
 ## What a failure looks like
 
 The words are Gulliver's own. The commonest:

@@ -3,6 +3,26 @@
 The bench is versioned by [Semantic Versioning](https://semver.org). What counts as its public face, and when each
 number moves, is in CLAUDE.md under "Versions". Newest first.
 
+## 0.11.0 (2026-12-12)
+
+B7, the agent: Claude Code, or any other agent, working on a variant beside the person.
+
+- Changed, breaking: `gulliver-bench mcp` no longer offers `open`, `survey`, `new-project` and `reveal`, which
+  reach beyond the open project, and refuses a call to one. `commands` says each command's `reach`.
+- Added: on connecting, an agent is told whom it acts for, its limits, the skills, the library and the names of
+  the schemas' classes.
+- Added: `write-file` writes one file inside a variant of the person's own changes, and answers with the
+  variant's check. A path anywhere else is refused, by whatever way in it is asked.
+- Added: `read-file` reads any file of the project or its library as text, but not another person's unshared
+  changes.
+- Added: `query` asks a schema or a model a SPARQL SELECT or ASK, in any version.
+- Added: `digest` says a schema whole in Markdown: every class and property with what it is for.
+- Added: `check` says what is wrong in a version: in its schemas and models, in its texts' links, and which files
+  Gulliver passed over.
+- Added: `skill` lists the skills an agent works by and gives one; a project may add its own in `skills/`.
+- Added: the kind of refusal `not-allowed`, HTTP status 403 from `serve`.
+- Added: the guide topic `working-with-an-agent`.
+
 ## 0.10.0 (2026-12-12)
 
 B6, text: the model told as a story, and documents that point at it.

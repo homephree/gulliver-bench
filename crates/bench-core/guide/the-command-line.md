@@ -48,9 +48,15 @@ gulliver-bench help                     this, and the list of commands
 | `write-text` | writes a text of your own; takes `variant`, `name` and the whole file as `markdown` |
 | `compact` | replaces a `variant`'s changes (`of`: `mine` or `shared`) with the fewest files that say the same, if it can prove they do |
 | `compare` | how two versions differ, `from` one `to` another: what was added, removed and changed, and the checks |
+| `check` | what Gulliver's check finds wrong in a `variant`: in one `target`, or in every schema and model, and in its texts' links |
+| `query` | asks a `target` a question in SPARQL (`query`): a SELECT's rows or an ASK's answer. *Working with an agent* has an example |
+| `digest` | a schema said whole, in Markdown: every class and property. `package` narrows it; `detail: names` gives class names alone |
+| `read-file` | one `file` of the project as text, named from the project's folder. Not another person's unshared changes |
+| `write-file` | writes one `file`, whole (`text`), inside a variant of your own changes, and answers with the variant's check. Anywhere else is refused |
 | `offers` | what can be added or set: the classes, the properties a thing may have, what was removed |
 | `stamp` | a value that changes when the library's files do, or a text of the variant |
 | `guide` | this guide: its topics, or one topic with `topic` |
+| `skill` | the skills an agent works by: the list, or one skill's method with `name` |
 | `commands` | this table, as data |
 
 Arguments are a JSON object:
@@ -105,6 +111,7 @@ a person, and its wording may change.
 | Status | Kind | When |
 |---|---|---|
 | 400 | `invalid` | the call is wrong in itself: the arguments are not JSON, one is missing, or one has a value it cannot have |
+| 403 | `not-allowed` | the bench does not let that be done: a file written outside your own changes, another person's changes read |
 | 404 | `no-such-command` | there is no command of that name |
 | 404 | `not-found` | what the call names is not there: the schema or model, the thing, the view, the topic |
 | 404 | `no-project` | no project is open, and the command is about one |
@@ -124,4 +131,6 @@ In Claude Code:
 claude mcp add bench -- gulliver-bench mcp /path/to/bench.yaml
 ```
 
-An agent's changes go where that person's do: into a variant, under `changes/NAME/`.
+An agent's changes go where that person's do: into a variant, under `changes/NAME/`. It is offered every command but the four
+that reach beyond the open project (`open`, `survey`, `new-project`, `reveal`), and can write nowhere else.
+*Working with an agent* says what it can do and what it is told.

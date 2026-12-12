@@ -96,6 +96,7 @@ impl Refusal {
 /// |---|---|
 /// | no such command; what was named is not there | `404 Not Found` |
 /// | the call is wrong in itself | `400 Bad Request` |
+/// | the bench does not let that be done | `403 Forbidden` |
 /// | the project's own files stop the call | `409 Conflict` |
 /// | the bench itself failed | `500 Internal Server Error` |
 fn status_of(error: &Error) -> StatusCode {
@@ -104,6 +105,7 @@ fn status_of(error: &Error) -> StatusCode {
             StatusCode::NOT_FOUND
         }
         Error::Invalid(_) => StatusCode::BAD_REQUEST,
+        Error::NotAllowed(_) => StatusCode::FORBIDDEN,
         Error::Project(_) => StatusCode::CONFLICT,
         Error::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
     }
@@ -415,6 +417,7 @@ mod tests {
         assert_eq!(said(Error::NoProject), StatusCode::NOT_FOUND);
         assert_eq!(Refusal::from(Error::NoProject).kind(), ErrorKind::NoProject);
         assert_eq!(said(Error::Invalid(words())), StatusCode::BAD_REQUEST);
+        assert_eq!(said(Error::NotAllowed(words())), StatusCode::FORBIDDEN);
         assert_eq!(said(Error::Project(words())), StatusCode::CONFLICT);
         assert_eq!(
             said(Error::Internal(words())),

@@ -72,6 +72,8 @@ struct Agent {
     to: ChildStdin,
     from: BufReader<ChildStdout>,
     asked: u64,
+    /// What the program told the agent when it connected.
+    told: String,
 }
 
 impl Agent {
@@ -90,12 +92,17 @@ impl Agent {
             to,
             from,
             asked: 0,
+            told: String::new(),
         };
         let me = json!({ "name": "the tests", "version": "0" });
         let hello =
             json!({ "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": me });
         let greeted = agent.ask("initialize", hello);
         assert_eq!(greeted["result"]["serverInfo"]["name"], "gulliver-bench");
+        agent.told = greeted["result"]["instructions"]
+            .as_str()
+            .unwrap()
+            .to_string();
         agent.say(json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }));
         agent
     }
@@ -151,7 +158,16 @@ fn an_agent_is_offered_the_table_as_tools_whose_schemas_say_what_each_takes() {
         let name = |item: &Value| item["name"].as_str().unwrap().to_string();
         list.iter().map(name).collect()
     };
-    assert_eq!(names(tools), names(commands.as_array().unwrap()));
+    // Every command that stays within the open project, and none that reaches beyond it.
+    let rows = commands.as_array().unwrap().iter();
+    let within: Vec<Value> = rows
+        .filter(|row| row["reach"] == "project")
+        .cloned()
+        .collect();
+    assert_eq!(names(tools), names(&within));
+    for beyond in ["open", "survey", "new-project", "reveal"] {
+        assert!(!names(tools).contains(&beyond.to_string()), "{beyond}");
+    }
 
     let view = tools.iter().find(|tool| tool["name"] == "view").unwrap();
     let takes = &view["inputSchema"];
@@ -182,6 +198,51 @@ fn an_agent_is_offered_the_table_as_tools_whose_schemas_say_what_each_takes() {
     // What the bench does not offer is refused by the protocol.
     let unknown = agent.ask("resources/list", json!({}));
     assert_eq!(unknown["error"]["code"], -32601);
+}
+
+#[test]
+fn an_agent_is_told_whom_it_acts_for_and_is_held_to_that_persons_changes() {
+    let mut agent = Agent::start();
+    // On connecting: whom it acts for, the limit, the skills, the library and the class names.
+    let told = agent.told.clone();
+    for said in [
+        "You act for ann.",
+        "`changes/ann/<variant>/`",
+        "- working-in-a-variant: ",
+        "- model:@corner-clinic, written in phase",
+        "## Operations (4)",
+        "Process, Service, Staff, System",
+    ] {
+        assert!(
+            told.contains(said),
+            "the briefing does not say {said:?}:\n{told}"
+        );
+    }
+
+    // A command that reaches beyond the project is refused, though the bench has it.
+    let answer = agent.ask(
+        "tools/call",
+        json!({ "name": "open", "arguments": { "project": demo() } }),
+    );
+    assert_eq!(answer["result"]["isError"], true);
+    assert_eq!(answer["result"]["structuredContent"]["kind"], "not-allowed");
+    // A write outside the person's changes is refused, and says where a write may go.
+    let outside = json!({ "file": "models/operations.model.yaml", "text": "id: corner-clinic\n" });
+    let answer = agent.ask(
+        "tools/call",
+        json!({ "name": "write-file", "arguments": outside }),
+    );
+    let result = &answer["result"];
+    assert_eq!(result["isError"], true);
+    assert_eq!(result["structuredContent"]["kind"], "not-allowed");
+    let why = result["content"][0]["text"].as_str().unwrap();
+    assert!(why.contains("changes/ann/<variant>/"), "{why}");
+    // What it may read, it reads.
+    let (refused, read) = agent.call(
+        "read-file",
+        json!({ "file": "models/operations.model.yaml" }),
+    );
+    assert!(!refused && read.contains("svc-day-surgery"), "{read}");
 }
 
 #[test]
