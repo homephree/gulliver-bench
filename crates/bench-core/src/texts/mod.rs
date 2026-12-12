@@ -17,10 +17,11 @@ pub mod written;
 
 use crate::Error;
 use crate::commands::Desk;
-use crate::compact::fit;
 use crate::kernel::{Kernel, short};
+use crate::layers::{self, Layered, Sort, name_from};
 use crate::library::{Kind, Target};
 use crate::project::Project;
+use crate::saved;
 use crate::thing::Owner;
 use crate::variant::{self, Folders, Variant};
 use crate::views::{self, Shown, View, Whole, in_full};
@@ -29,101 +30,38 @@ use markdown::{Found, Pointer, Read, Reference, Standing};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 use ts_rs::TS;
 
 /// The folder a variant's texts are in, as common's are in the project's.
 pub const TEXTS_FOLDER: &str = "texts";
+/// How a picture in a text names a saved view: `view:saved/its-name`.
+const SAVED: &str = "saved/";
 /// How a text's file name ends.
 const ENDING: &str = "md";
-/// The longest name a text may have.
-const LONGEST_NAME: usize = 60;
+
+/// The texts, as files that go with a version.
+const TEXTS: Sort = Sort {
+    folder: TEXTS_FOLDER,
+    ending: ENDING,
+};
 
 /// One text of a variant, as its files lie.
-#[derive(Debug, Clone)]
-pub(crate) struct TextFile {
-    /// Its name: the file's, without the ending.
-    pub name: String,
-    /// The file that is read: the person's own, else the shared variant's, else common's.
-    pub path: PathBuf,
-    /// Whose that file is.
-    pub whose: Owner,
-    /// Common's file of that name, when common has one.
-    pub common: Option<PathBuf>,
-}
-
-impl TextFile {
-    /// Says how the text differs from common's of that name: added, changed or not at all.
-    fn change(&self) -> Option<Change> {
-        let Some(common) = &self.common else {
-            return Some(Change::Added);
-        };
-        let same =
-            common == &self.path || std::fs::read(common).ok() == std::fs::read(&self.path).ok();
-        (!same).then_some(Change::Changed)
-    }
-}
+pub(crate) type TextFile = Layered;
 
 /// Lists the Markdown files of one `texts/` folder, in name order.
 pub(crate) fn in_folder(folder: &Path) -> Vec<PathBuf> {
-    let entries = std::fs::read_dir(folder).into_iter().flatten().flatten();
-    let is_text =
-        |path: &PathBuf| path.is_file() && path.extension().is_some_and(|ending| ending == ENDING);
-    let mut files: Vec<PathBuf> = entries.map(|entry| entry.path()).filter(is_text).collect();
-    files.sort();
-    files
-}
-
-/// Returns a text's name: its file's, without the ending.
-fn name_of(file: &Path) -> Option<String> {
-    Some(file.file_stem()?.to_str()?.to_string())
-}
-
-/// Returns the `texts/` folders a version is read from, furthest from the person first, each
-/// with whose it is.
-fn folders(project: &Project, person: &str, variant: &Variant) -> Vec<(Owner, PathBuf)> {
-    let mut read = vec![(Owner::Common, project.texts.clone())];
-    if let Variant::Named(name) = variant {
-        let of_variant = Folders::of(project, person, name);
-        read.push((Owner::Variant, of_variant.shared.join(TEXTS_FOLDER)));
-        read.push((Owner::Mine, of_variant.mine.join(TEXTS_FOLDER)));
-    }
-    read
+    TEXTS.in_folder(folder)
 }
 
 /// Lists the texts of a version as one person reads it, by name.
 pub(crate) fn files(project: &Project, person: &str, variant: &Variant) -> Vec<TextFile> {
-    let mut texts: Vec<TextFile> = Vec::new();
-    for (whose, folder) in folders(project, person, variant) {
-        let named = |path: PathBuf| Some((name_of(&path)?, path));
-        for (name, path) in in_folder(&folder).into_iter().filter_map(named) {
-            let common = (whose == Owner::Common).then(|| path.clone());
-            match texts.iter_mut().find(|text| text.name == name) {
-                Some(text) => (text.path, text.whose) = (path, whose),
-                None => texts.push(TextFile {
-                    name,
-                    path,
-                    whose,
-                    common,
-                }),
-            }
-        }
-    }
-    texts.sort_by(|a, b| a.name.cmp(&b.name));
-    texts
+    TEXTS.files(&project.texts, project, person, variant)
 }
 
 /// Returns a number that changes whenever a text of the version is written, added or removed.
 pub(crate) fn fingerprint(project: &Project, person: &str, variant: &Variant) -> u64 {
-    let mut hasher = DefaultHasher::new();
-    for text in files(project, person, variant) {
-        let written = std::fs::metadata(&text.path)
-            .and_then(|file| file.modified())
-            .ok();
-        (text.path, written).hash(&mut hasher);
-    }
-    hasher.finish()
+    TEXTS.fingerprint(&project.texts, project, person, variant)
 }
 
 /// Something wrong in a text: a link or a picture that points at nothing.
@@ -279,6 +217,9 @@ pub struct Begun {
 /// The library as a text's links are looked up in it: every schema and model of one version,
 /// each read when a text first points at it.
 struct Finder<'a> {
+    project: &'a Project,
+    /// Whose reading of the version it is.
+    person: &'a str,
     kernel: &'a mut Kernel,
     /// The version, as `view` is asked for it.
     variant: &'a Variant,
@@ -290,10 +231,17 @@ struct Finder<'a> {
 
 impl<'a> Finder<'a> {
     /// Returns a finder for one version of the library.
-    fn of(kernel: &'a mut Kernel, variant: &'a Variant) -> Result<Finder<'a>, Error> {
+    fn of(
+        project: &'a Project,
+        person: &'a str,
+        kernel: &'a mut Kernel,
+        variant: &'a Variant,
+    ) -> Result<Finder<'a>, Error> {
         let listed = kernel.listing()?.entries.into_iter();
         Ok(Finder {
             targets: listed.map(|entry| entry.target).collect(),
+            project,
+            person,
             kernel,
             variant,
             read: HashMap::new(),
@@ -348,6 +296,13 @@ impl<'a> Finder<'a> {
         Ok(ask)
     }
 
+    /// Finds the saved view a picture names, and what `view` is to be asked to draw it.
+    fn saved(&self, name: &str) -> Result<serde_json::Value, String> {
+        let found = saved::asking(self.project, self.person, self.variant, name);
+        found.map_err(|problem| problem.to_string())?;
+        Ok(serde_json::json!({ "saved": name, "variant": self.variant.to_string() }))
+    }
+
     /// Finds what one pointer of a text points at. `made_from` is the schema or model the text
     /// says it was made from, which a picture that names none is of.
     fn find(&mut self, pointer: &Pointer, made_from: Option<&str>) -> Found {
@@ -373,6 +328,9 @@ impl<'a> Finder<'a> {
                 },
                 Standing::Picture,
             ) => {
+                if let Some(name) = view.strip_prefix(SAVED) {
+                    return self.saved(name).map_or_else(Found::Missing, Found::Picture);
+                }
                 let of = target.as_deref().or(made_from).ok_or_else(|| {
                     format!(
                         "the text does not say which schema or model `{view}` is a view of: \
@@ -514,7 +472,7 @@ fn looked(
     if files.is_empty() {
         return Ok(Vec::new());
     }
-    let mut finder = Finder::of(kernel, variant)?;
+    let mut finder = Finder::of(project, person, kernel, variant)?;
     let read = files.into_iter().map(|file| Looked::at(file, &mut finder));
     read.collect()
 }
@@ -602,29 +560,14 @@ pub fn read(
             ask.name, ask.variant
         ))
     })?;
-    let mut finder = Finder::of(kernel, &ask.variant)?;
+    let mut finder = Finder::of(project, person, kernel, &ask.variant)?;
     let looked = Looked::at(file, &mut finder)?;
     Ok(looked.document(project, &ask.variant))
 }
 
-/// Checks that a name will do for a text: small letters, digits and `-`, and not too long.
+/// Checks that a name will do for a text.
 fn named(said: &str) -> Result<&str, Error> {
-    let fits = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';
-    let will_do = !said.is_empty() && said.len() <= LONGEST_NAME && said.chars().all(fits);
-    will_do.then_some(said).ok_or_else(|| {
-        Error::Invalid(format!(
-            "`{said}` will not do as a text's name. Use small letters, digits and `-`, at most \
-             {LONGEST_NAME} of them."
-        ))
-    })
-}
-
-/// Makes a name for a text from what it is called.
-fn name_from(title: &str) -> String {
-    let fitted = fit(title);
-    let words = fitted.split('-').filter(|word| !word.is_empty());
-    let name = words.collect::<Vec<&str>>().join("-");
-    name.chars().take(LONGEST_NAME).collect()
+    layers::named(said, "text")
 }
 
 /// Writes a text's file among a person's own changes to a variant, beginning the variant's
@@ -632,7 +575,7 @@ fn name_from(title: &str) -> String {
 fn write_mine(folders: &Folders, variant: &str, name: &str, text: &str) -> Result<PathBuf, Error> {
     variant::begin_mine(folders, variant)?;
     let folder = folders.mine.join(TEXTS_FOLDER);
-    let file = folder.join(format!("{name}.{ENDING}"));
+    let file = folder.join(TEXTS.file_name(name));
     let written = std::fs::create_dir_all(&folder).and_then(|()| std::fs::write(&file, text));
     written.map_err(|problem| {
         Error::Project(format!(

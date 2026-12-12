@@ -46,6 +46,7 @@ variant*). Then:
   schema or in the project's `schemas/` folder. Where common has such a file already, the part is folded into it.
 - **A test file** the variant changed takes the place of common's.
 - **A text** of the variant becomes common's, in the project's `texts/` folder.
+- **A saved view** of the variant becomes common's, in the project's `views/` folder.
 
 No file outside the project folder is ever written. A schema read from somewhere else (PHASe, in a checkout beside
 the project) gains a file in the project's `schemas/` folder, so the library file must have an entry that reads

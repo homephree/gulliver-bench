@@ -1360,3 +1360,40 @@ main tr.absent th code {
   color: var(--mark);
   white-space: nowrap;
 }
+
+/* The saved views of the version, in the library pane. */
+#saved-views li {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+#saved-views li.on a {
+  font-weight: 600;
+}
+#saved-views .remove {
+  margin-left: auto;
+  padding: 0 5px;
+  border: 0;
+  background: none;
+  color: var(--soft);
+  font: inherit;
+  cursor: pointer;
+}
+#saved-views .remove.sure {
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font-size: 12px;
+}
+/* Keeping the filter as a saved view: the title asked for, in the filter's row. */
+#filter .keeping {
+  display: inline-flex;
+  gap: 4px;
+}
+#filter .keeping input {
+  width: 16em;
+  font: inherit;
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}

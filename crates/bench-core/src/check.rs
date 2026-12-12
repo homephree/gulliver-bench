@@ -5,6 +5,7 @@ use crate::Error;
 use crate::kernel::{Kernel, short};
 use crate::library::{Kind, Target};
 use crate::project::Project;
+use crate::saved::{self, ViewProblem};
 use crate::texts::{self, TextProblem};
 use crate::variant::Variant;
 use schemars::JsonSchema;
@@ -116,6 +117,9 @@ pub struct Checked {
     pub failures: Vec<Failure>,
     /// The links and pictures in the version's texts that point at nothing.
     pub texts: Vec<TextProblem>,
+    /// What is wrong with the version's saved views: one that cannot be read, is of something
+    /// that is not there, or selects by a name nothing answers to.
+    pub views: Vec<ViewProblem>,
     /// The files of the version that Gulliver could not make sense of and passed over, each with
     /// why. What such a file was meant to say is not in the version.
     pub skipped: Vec<String>,
@@ -142,7 +146,8 @@ impl Checked {
     }
 }
 
-/// Checks one schema or model of a version, or all of them, and the links of its texts.
+/// Checks one schema or model of a version, or all of them, the links of its texts, and its
+/// saved views.
 ///
 /// # Errors
 ///
@@ -165,6 +170,7 @@ pub fn checked(
     Ok(Checked {
         failures: check(kernel, &targets)?,
         texts: texts::check(project, kernel, person, &ask.variant)?,
+        views: saved::check(project, kernel, person, &ask.variant),
         skipped: listing.skipped,
         unreadable: None,
     })

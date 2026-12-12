@@ -11,6 +11,7 @@ use crate::compare::{Change, Comparison, Detail, Said, ThingCompared, What};
 use crate::kernel::{Kernel, Reading, short};
 use crate::library::Target;
 use crate::project::Project;
+use crate::saved::{self, VIEWS_FOLDER};
 use crate::tested::TESTS_FOLDER;
 use crate::texts::{self, TEXTS_FOLDER};
 use crate::variant::{self, ABOUT_FILE, DRAFT, Folders, Variant};
@@ -128,12 +129,13 @@ fn shared_name(project: &Project, person: &str, from: &str, ask: &Ask) -> Result
 }
 
 /// Lists the files of a person's that go with a variant whole and not as numbered changes: the
-/// test files they changed and the texts they wrote. Each is given with its place under the
+/// test files they changed, the texts they wrote and the views they saved. Each is given with its place under the
 /// variant's folder.
 fn carried(mine: &Path) -> Vec<(PathBuf, PathBuf)> {
     let mut files = Vec::new();
     crate::library::test_files(&mine.join(TESTS_FOLDER), &mut files);
     files.extend(texts::in_folder(&mine.join(TEXTS_FOLDER)));
+    files.extend(saved::in_folder(&mine.join(VIEWS_FOLDER)));
     let placed = |file: PathBuf| Some((file.strip_prefix(mine).ok()?.to_path_buf(), file));
     files.into_iter().filter_map(placed).collect()
 }
@@ -216,9 +218,9 @@ impl Fold {
             moved.map_err(|problem| failed(to, problem))?;
         }
         let mine = &self.folders.mine;
-        // The folders the person's test files and texts were in are empty now, or are left with
+        // The folders the person's test files, texts and saved views were in are empty now, or are left with
         // what is in them.
-        for folder in [TESTS_FOLDER, TEXTS_FOLDER] {
+        for folder in [TESTS_FOLDER, TEXTS_FOLDER, VIEWS_FOLDER] {
             let _ = std::fs::remove_dir(mine.join(folder));
         }
         let about = mine.join(ABOUT_FILE);

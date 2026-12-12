@@ -13,8 +13,11 @@ import {
   type Catalogue,
   type Changed,
   type Filter,
+  type KeptView,
   type Look,
   type ProjectSummary,
+  type Removed,
+  type SavedView,
   type VariantSummary,
 } from "./bench";
 import { Canvas } from "./Canvas";
@@ -27,7 +30,7 @@ import { Guide } from "./Guide";
 import { Library, type Folds } from "./Library";
 import { Noticed, type Notice } from "./Notice";
 import { Splitter, usePanes } from "./panes";
-import { usePicture } from "./picture";
+import { asking, lookOf, usePicture } from "./picture";
 import { Properties } from "./Properties";
 import { useReading } from "./reading";
 import { useRemembered } from "./remembered";
@@ -42,7 +45,7 @@ export function Workspace({ project, onStart }: { project: ProjectSummary; onSta
   const [problem, setProblem] = useState("");
   // What is on screen: common, or a variant. Every reading command is asked for it.
   const [variant, setVariant] = useRemembered(scope, "variant", "common");
-  const { library, contents, variants, texts, topics, turn, read } = useReading(
+  const { library, contents, variants, texts, views, topics, turn, read } = useReading(
     variant,
     setVariant,
     setProblem,
@@ -63,6 +66,10 @@ export function Workspace({ project, onStart }: { project: ProjectSummary; onSta
   // or model the text points at.
   const [reading, setReading] = useState<string | null>(null);
   const [picked, setPicked] = useState<About | null>(null);
+  // The saved view that what is on screen came from, and how many have been shown: a view shown
+  // fills the toolbar in afresh.
+  const [kept, setKept] = useState<{ name: string; title: string; target: string } | null>(null);
+  const [shown, setShown] = useState(0);
   // Kept from one time to the next: what is folded in the library, the view the person chose (the
   // last, and the last of a schema and of a model), and what they were looking at.
   const [folds, setFolds] = useRemembered<Folds>(scope, "folds", {});
@@ -206,6 +213,55 @@ export function Workspace({ project, onStart }: { project: ProjectSummary; onSta
     setLook(next.focus || !chosen ? next : { ...next, focus: chosen });
   };
   const listed = look && contents[look.target];
+  const keptHere = kept && look?.target === kept.target ? kept : null;
+  // Shows a saved view: what it is of, in the view it was kept in, with its filter filled in.
+  const showView = async (saved: SavedView) => {
+    if (!saved.ask) {
+      setProblem(saved.problems.join(" "));
+      return;
+    }
+    try {
+      const asked = lookOf(saved.ask as Record<string, unknown>);
+      const catalogue =
+        catalogues[asked.target] ?? (await call<Catalogue>("views", { target: asked.target }));
+      setCatalogues((now) => ({ ...now, [asked.target]: catalogue }));
+      setLook({ ...asked, view: asked.view || catalogue.views[0].name });
+      setChosen(asked.focus);
+      setReading(null);
+      setKept({ name: saved.name, title: saved.title, target: asked.target });
+      setShown((now) => now + 1);
+    } catch (e) {
+      setProblem(String(e));
+    }
+  };
+  // Keeps what is on screen as a saved view. Kept under the title the view on screen has, it is
+  // that view written again; under another, a new one.
+  const keep = async (title: string) => {
+    if (!look) return;
+    const name = keptHere?.title === title ? { name: keptHere.name } : {};
+    try {
+      const takes = { variant, title, ...name, view: asking(look, view) };
+      const made = await call<KeptView>("save-view", takes);
+      setKept({ name: made.name, title, target: look.target });
+      setNotice({
+        kind: "done",
+        says: `Kept: the view ${title} is in your changes to ${made.variant}.`,
+      });
+      if (made.variant === variant) read();
+      else setVariant(made.variant);
+    } catch (e) {
+      setNotice({ kind: "refused", why: String(e) });
+    }
+  };
+  const removeView = async (saved: SavedView) => {
+    try {
+      await call<Removed>("remove-view", { variant, name: saved.name });
+      setNotice({ kind: "done", says: `Removed: your view ${saved.title}.` });
+      read();
+    } catch (e) {
+      setNotice({ kind: "refused", why: String(e) });
+    }
+  };
   // Opens a text of the version on screen. Nothing is picked in it yet.
   const readText = (name: string) => {
     setPicked(null);
@@ -271,6 +327,10 @@ export function Workspace({ project, onStart }: { project: ProjectSummary; onSta
         onFold={(key, open) => setFolds((now) => ({ ...now, [key]: open }))}
         onShow={(target) => open(target)}
         onChoose={reading ? (target, id) => setPicked({ target, id }) : open}
+        views={views}
+        kept={reading ? null : (keptHere?.name ?? null)}
+        onView={showView}
+        onRemoveView={removeView}
         texts={texts}
         reading={reading}
         onRead={readText}
@@ -315,6 +375,7 @@ export function Workspace({ project, onStart }: { project: ProjectSummary; onSta
       ) : look && catalogues[look.target] ? (
         <main id="look">
           <Toolbar
+            key={shown}
             catalogue={catalogues[look.target]}
             look={look}
             picture={drawn?.shown?.kind === "picture" ? drawn.shown : null}
@@ -325,6 +386,8 @@ export function Workspace({ project, onStart }: { project: ProjectSummary; onSta
             from={from}
             onLook={looked}
             onFilter={filtered}
+            keptAs={keptHere?.title ?? ""}
+            onKeep={keep}
             onAdd={edit ? () => setChosen(null) : null}
             onGuide={(topic) => setGuide({ topic })}
           />

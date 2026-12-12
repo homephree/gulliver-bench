@@ -32,7 +32,7 @@ use crate::project::{self, Project};
 use crate::variant::{self, Folders, Variant};
 use crate::{
     Error, adopt, change, check, compact, digest, files, find, guide, library, offers, query,
-    setup, share, skills, texts, thing, views,
+    saved, setup, share, skills, texts, thing, views,
 };
 use schemars::generate::SchemaSettings;
 use schemars::transform::RecursiveTransform;
@@ -262,6 +262,16 @@ pub enum Command {
     /// Writes a text of your own: the whole file, as given, among your own changes to the variant.
     /// Answers the text as `read-text` does, with what its links point at.
     WriteText,
+    /// The saved views of a version: each a view of a chosen part of a schema or model, kept under
+    /// a name. Each says whose it is, what it is of, what `view` is to be asked to show it, and
+    /// what is wrong with it.
+    SavedViews,
+    /// Keeps a view under a name, among your own changes to the variant: what it is of, which
+    /// things it keeps, the view it opens in and what was set. Its selection is run first. A view
+    /// of your own of that name is written over.
+    SaveView,
+    /// Takes away a saved view of your own. One that is the shared variant's or common's is left.
+    RemoveView,
     /// How two versions differ, common or any variant with any other: every class and element
     /// added, removed or changed, with what changed in each, and what the check finds wrong in one
     /// and not in the other. `view` with `against` draws the same on a picture.
@@ -337,16 +347,18 @@ pub enum Reach {
 #[derive(Debug, Clone, Copy, Serialize, TS)]
 #[ts(export_to = "answers.ts")]
 pub struct Stamp {
-    /// A number that changes whenever a file of the library has, or a text of the version.
+    /// A number that changes whenever a file of the library has, or a text or a saved view of
+    /// the version.
     pub stamp: u64,
 }
 
 impl Stamp {
-    /// Makes one number of the two things that change: the edition of the library, and the
-    /// fingerprint of the version's texts. It is kept small enough for a page to hold whole.
-    fn of(library: Edition, texts: u64) -> Stamp {
+    /// Makes one number of the things that change: the edition of the library, and the
+    /// fingerprints of the version's texts and saved views. It is kept small enough for a page to
+    /// hold whole.
+    fn of(library: Edition, carried: (u64, u64)) -> Stamp {
         let mut hasher = DefaultHasher::new();
-        (library, texts).hash(&mut hasher);
+        (library, carried).hash(&mut hasher);
         Stamp {
             stamp: hasher.finish() >> 11,
         }
@@ -385,6 +397,9 @@ impl Command {
             Command::ReadText => schema_of::<texts::OfText>(),
             Command::NewText => schema_of::<texts::New>(),
             Command::WriteText => schema_of::<texts::Write>(),
+            Command::SavedViews => schema_of::<saved::OfVariant>(),
+            Command::SaveView => schema_of::<saved::Save>(),
+            Command::RemoveView => schema_of::<saved::Remove>(),
             Command::Compare => schema_of::<compare::Ask>(),
             Command::Changes | Command::Undo => schema_of::<change::OfVariant>(),
             Command::Contents | Command::Views | Command::Selectable => schema_of::<OfTarget>(),
@@ -469,7 +484,11 @@ impl Command {
                 opened(held)?;
                 json(Ok(views::catalogue(&target)))
             }
-            C::View => json(shown(opened(held)?, person, &self.read(arguments)?)),
+            C::View => {
+                let desk = opened(held)?;
+                let ask = view_asked(desk, person, arguments)?;
+                json(shown(desk, person, &ask))
+            }
             C::Thing => json(thing(opened(held)?, person, &self.read(arguments)?)),
             C::Selectable => {
                 let OfTarget { target, variant } = self.read(arguments)?;
@@ -528,6 +547,22 @@ impl Command {
             }
             C::NewText => json(texts::new(opened(held)?, person, &self.read(arguments)?)),
             C::WriteText => json(texts::write(opened(held)?, person, &self.read(arguments)?)),
+            C::SavedViews => {
+                let ask: saved::OfVariant = self.read(arguments)?;
+                let (project, kernel) = opened(held)?.reading(person, &ask.variant)?;
+                json(Ok(saved::saved_views(
+                    project,
+                    kernel,
+                    person,
+                    &ask.variant,
+                )))
+            }
+            C::SaveView => json(saved::save(opened(held)?, person, &self.read(arguments)?)),
+            C::RemoveView => json(saved::remove(
+                &opened(held)?.project,
+                person,
+                &self.read(arguments)?,
+            )),
             C::Compare => json(compared(opened(held)?, person, &self.read(arguments)?)),
             C::Offers => {
                 let ask: offers::Ask = self.read(arguments)?;
@@ -698,6 +733,13 @@ fn contents(desk: &mut Desk, person: &str, ask: &OfTarget) -> Result<library::Co
     Ok(contents.compared(&comparison))
 }
 
+/// Reads what `view` is asked. With `saved`, it is what the saved view asks, with whatever else
+/// the call says standing in place of it.
+fn view_asked(desk: &Desk, person: &str, arguments: &Value) -> Result<views::Ask, Error> {
+    let filled = saved::filled(&desk.project, person, arguments)?;
+    Command::View.read(&filled)
+}
+
 /// Answers `view`, as what it is before it is written as JSON: a picture, a grid, words or
 /// tables.
 fn shown(desk: &mut Desk, person: &str, ask: &views::Ask) -> Result<views::Shown, Error> {
@@ -734,11 +776,13 @@ fn compared(desk: &mut Desk, person: &str, ask: &compare::Ask) -> Result<compare
     Ok(compare::between(ask, &from, &to))
 }
 
-/// Answers `stamp`: looks at the library's files again, and at the version's texts.
+/// Answers `stamp`: looks at the library's files again, and at the version's texts and saved
+/// views.
 fn stamp(desk: &mut Desk, person: &str, ask: &OfLibrary) -> Result<Stamp, Error> {
     let (project, kernel) = desk.reading(person, &ask.variant)?;
     let texts = texts::fingerprint(project, person, &ask.variant);
-    Ok(Stamp::of(kernel.refresh()?, texts))
+    let views = saved::fingerprint(project, person, &ask.variant);
+    Ok(Stamp::of(kernel.refresh()?, (texts, views)))
 }
 
 /// Returns the table: every command's row, in the order they are listed in.
@@ -830,8 +874,9 @@ pub fn call_in_parts(
         send(Part::Whole { answer });
         return Ok(());
     }
-    let ask: views::Ask = command.read(arguments)?;
-    match shown(opened(desk)?, person, &ask)? {
+    let desk = opened(desk)?;
+    let ask = view_asked(desk, person, arguments)?;
+    match shown(desk, person, &ask)? {
         views::Shown::Words(mut text) => {
             let sections = std::mem::take(&mut text.sections);
             send(Part::Begin {

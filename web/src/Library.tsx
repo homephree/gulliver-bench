@@ -4,7 +4,14 @@
 // (remembered.ts). A thing in the list can be selected, like a box in the picture (§5.4).
 
 import { useState } from "react";
-import type { Contents, Kind, Library as Listed, LibraryEntry, TextSummary } from "./bench";
+import type {
+  Contents,
+  Kind,
+  Library as Listed,
+  LibraryEntry,
+  SavedView,
+  TextSummary,
+} from "./bench";
 import { Sign } from "./Words";
 
 const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
@@ -114,6 +121,10 @@ export function Library({
   onFold,
   onShow,
   onChoose,
+  views,
+  kept,
+  onView,
+  onRemoveView,
   texts,
   reading,
   onRead,
@@ -127,6 +138,12 @@ export function Library({
   onFold: (key: string, open: boolean) => void;
   onShow: (target: string) => void;
   onChoose: (target: string, id: string) => void;
+  /// The saved views of the version on screen, the name of the one that is, and what shows one
+  /// and takes one of the person's own away.
+  views: SavedView[];
+  kept: string | null;
+  onView: (view: SavedView) => void;
+  onRemoveView: (view: SavedView) => void;
   /// The texts of the version on screen, the one that is open, and what opens one.
   texts: TextSummary[];
   reading: string | null;
@@ -136,6 +153,8 @@ export function Library({
   onNewText: ((title: string) => void) | null;
 }) {
   const [title, setTitle] = useState("");
+  // The view of the person's own they have asked to remove, until they say they are sure.
+  const [removing, setRemoving] = useState<string | null>(null);
   if (!library)
     return (
       <nav id="library" aria-label="Library">
@@ -199,6 +218,53 @@ export function Library({
       )}
       {group("model", "Models")}
       {group("schema", "Schemas")}
+      {views.length > 0 && (
+        <section id="saved-views">
+          <h3>Views ({views.length})</h3>
+          <ul className="files">
+            {views.map((view) => (
+              <li key={view.name} className={kept === view.name ? "on" : ""}>
+                <a
+                  onClick={() => onView(view)}
+                  title={[view.about, view.file].filter(Boolean).join("\n")}
+                >
+                  {view.title}
+                </a>
+                <Sign mark={view.change} />
+                {view.problems.length > 0 && (
+                  <span className="problem small" title={view.problems.join("\n")}>
+                    {" "}
+                    {view.problems.length}
+                  </span>
+                )}
+                {view.whose === "mine" &&
+                  (removing === view.name ? (
+                    <button
+                      className="remove sure"
+                      title="Take your file of this view away"
+                      onClick={() => {
+                        setRemoving(null);
+                        onRemoveView(view);
+                      }}
+                      onBlur={() => setRemoving(null)}
+                    >
+                      Remove?
+                    </button>
+                  ) : (
+                    <button
+                      className="remove"
+                      title="Remove this view of your own"
+                      aria-label={`Remove the view ${view.title}`}
+                      onClick={() => setRemoving(view.name)}
+                    >
+                      ×
+                    </button>
+                  ))}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <section id="texts">
         <h3>Texts ({texts.length})</h3>
         <ul className="files">

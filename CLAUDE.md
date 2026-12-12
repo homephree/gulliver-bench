@@ -8,8 +8,8 @@ Gulliver itself is a sibling checkout at `../gulliver` and is used unchanged.
 - [DESIGN.md](DESIGN.md): the whole design. §12 the order of building (B0 to B8), §13 the decisions taken, §14 what
   is left out and where it is kept.
 - [docs/PROPOSAL.md](docs/PROPOSAL.md): the owner's proposal, as written. Do not edit it.
-- [docs/QUERY-VIEWS.md](docs/QUERY-VIEWS.md): the design of the phase after B8 (steps Q1 to Q4). Q1 is built; its §9 is
-  for the owner to decide before Q2, and its §12 says what Q1 is.
+- [docs/QUERY-VIEWS.md](docs/QUERY-VIEWS.md): the design of the phase after B8 (steps Q1 to Q4). Q1 and Q2 are built: its §12
+  and §13 say what they are. Q3 is not begun.
 
 ## Where the build stands (2026-12-12)
 
@@ -65,6 +65,11 @@ Gulliver itself is a sibling checkout at `../gulliver` and is used unchanged.
   kept, so every view shows a selection with no code of its own. `views/rows.rs` is the one view that is only of a
   query (`Show::Rows`; the catalogue says `of_a_query`). `Kernel::through` and `Kernel::viewpoints` are Gulliver's
   viewpoints. `selectable` fills the page's `Filter.tsx`. `tests/selecting.rs`.
+- Saved views (Q2, 0.14.0): `saved.rs`. A `<name>.view.yaml` holds what `view` is to be asked (`Written`); it is read
+  back into a `views::Ask` to be checked, and `saved::filled` fills a call to `view` that names one. `layers.rs` is
+  what texts and saved views share: three folders, the nearest file of a name stands. `share`, `adopt`, `check`,
+  `changes` and `stamp` each carry saved views as they do texts. In the page: `Library.tsx` (Views), `Filter.tsx`
+  (Keep), `picture.ts` (`asking`, `lookOf`). `tests/saving.rs`.
 - What an element is (0.13.1): `change-class` and `rename` in `change/model.rs`, both a `retract` and a declaration
   in one part; `change/ids.rs` proposes ids (`suggest-id`) and finds an id other variants gave. A rename is
   recorded as `# was:` in its file (`Heading.was`), read by `Said::of` and paired by `Renamed` in

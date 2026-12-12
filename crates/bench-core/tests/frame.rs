@@ -61,6 +61,11 @@ fn example(command: Command, folder: &Path) -> Vec<Value> {
         Command::ReadText => vec![json!({ "variant": "draft", "name": "why" })],
         Command::WriteText => vec![json!({ "variant": "draft", "name": "why",
                                            "markdown": "A [surgery](@corner-clinic#svc-day-surgery).\n" })],
+        Command::SavedViews => vec![Value::Null, json!({ "variant": "draft" })],
+        Command::SaveView => vec![json!({ "title": "Services",
+            "view": { "target": "model:@corner-clinic",
+                      "select": { "form": { "classes": ["Service"] } } } })],
+        Command::RemoveView => vec![json!({ "variant": "draft", "name": "services" })],
         Command::Compare => vec![
             json!({ "to": "evening" }),
             json!({ "from": "evening", "to": "draft", "target": "model:@corner-clinic" }),
@@ -141,6 +146,7 @@ fn a_project_file_says_what_the_project_is_and_where_things_are() {
             ("legend.yaml", true),
             ("tests/", true),
             ("texts", false),
+            ("views", false),
             ("variants", false),
             ("changes/tester", false)
         ]
@@ -445,8 +451,10 @@ fn every_command_says_what_it_is_for_and_the_guide_names_it() {
             );
         }
         // What `commands` lists is what the command reads: called with nothing, it is refused
-        // just when it needs something.
-        let needs = takes.iter().any(|argument| argument.needed);
+        // just when it needs something. `view` needs one of two things, a target or a saved
+        // view, so neither is listed as needed and it is refused all the same.
+        let one_of_two = *command == Command::View;
+        let needs = one_of_two || takes.iter().any(|argument| argument.needed);
         let refused = Bench::open(&demo())
             .unwrap()
             .call(PERSON, *command, &Value::Null)
@@ -480,6 +488,7 @@ fn the_guide_lists_its_topics_and_a_project_may_add_its_own() {
             "views",
             "the-map",
             "filtering",
+            "saved-views",
             "selecting",
             "finding-your-way",
             "variants",

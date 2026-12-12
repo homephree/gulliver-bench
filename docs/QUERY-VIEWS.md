@@ -1,8 +1,9 @@
 # The next phase: views you make by asking
 
 **A design to work through, written 2026-12-12 at the owner's asking.** It follows [DESIGN.md](../DESIGN.md), keeps
-its rules, and uses its words. **Q1, Select, is built (0.13.0)**: §12 says what was built and where it differs from
-what is written here. Q2 to Q4 are not begun. Section 9 lists what the owner has to decide before Q2.
+its rules, and uses its words. **Q1, Select, is built (0.13.0)**, and **Q2, Keep (0.14.0)**: §12 and §13 say what was
+built and where it differs from what is written here. Q3 and Q4 are not begun. Of what section 9 leaves to the
+owner, Q2 took the recommended answer to the first and the fourth; they can still be changed.
 
 ## 1. What is asked for
 
@@ -236,3 +237,33 @@ Built as §2 to §4 and §6 to §7 say, with these differences and additions:
 
 Where it is: `views/select.rs` (the three ways, and what was kept), `views/rows.rs`, `Kernel::through` and
 `Kernel::viewpoints`; in the page `Filter.tsx`; `tests/selecting.rs`; the guide topic *Filtering*.
+
+## 13. Q2 as built (0.14.0)
+
+Built as §5 to §7 say, with these differences and additions:
+
+- **The two decisions Q2 needed were taken as recommended** (§9, 1 and 4), the owner having said "do Q2" without
+  choosing: the kept thing is a **saved view**, under **Views** in the library; and `remove-view` takes away a view
+  of the person's own. Removing a text was not added.
+- **Gulliver passes over `*.view.yaml` quietly** (§10): a variant's folder with a `views/` folder in it is read as
+  before, and nothing is listed as skipped. So saved views lie beside texts.
+- **`save-view` takes the view as `view` takes it**, as `view`, with a `title`. The bench takes it apart into the
+  file's `of`, `select`, `around`, `show` and `set`; `variant` and `against` are not kept. Read back, the file is
+  what `view` is asked, and is checked by reading it as `view` does.
+- **`view` with `saved` needs no `target`.** Whatever else the call says stands in place of what the view kept, so a
+  saved view is shown in another view, or compared, without being changed.
+- **`saved-views` answers `ask` for each view**: what to give `view`, with the version. The page opens a view from
+  it and fills the Filter row in, and holds no rule about the file.
+- **A view of the person's own of the same name is written over**, and the answer says `replaced`. The page keeps
+  the name when the title is not changed.
+- **A view of everything can be kept** by a call: `select` may be left out. The page keeps from the Filter row.
+- **A selection that keeps nothing is not a problem.** What is reported is a file that cannot be read, a view of
+  what is not in the version, a view the catalogue does not have, and a selection that names what nothing answers
+  to or cannot be run.
+- **`compare` says nothing of saved views**, as it says nothing of texts: `saved-views` says of each whether it was
+  added to or changed from common's.
+- **In a text** a saved view is `view:saved/<name>`; one that is not there is a problem of the text.
+- **Views in the library is not shown while there are none.**
+
+Where it is: `saved.rs`, `layers.rs` (what texts and saved views share); in the page `Library.tsx`, `Filter.tsx`,
+`picture.ts`; `tests/saving.rs`; the guide topic *Saved views*.

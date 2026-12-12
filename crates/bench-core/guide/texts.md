@@ -47,6 +47,7 @@ The [evening clinic](@corner-clinic#svc-evening) meets the need for
 - **A picture is a view**, drawn from the model each time the text is read: `view:` and the view's name. It is a
   view of the schema or model the text was made from (`view:` in the lines at the top); to show another, name it,
   `view:map@corner-clinic`. A view that starts from one thing names the thing: `view:neighbourhood@corner-clinic#svc-evening`.
+  A saved view is named after `saved/`: `view:saved/unstaffed-services` (see *Saved views*).
 - The lines between `---` at the top say what the text is called and what it was made from.
 - HTML written into a text is shown as it is written, and never run. Only a web address is followed out of a text.
 

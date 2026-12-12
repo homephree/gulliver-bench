@@ -51,9 +51,12 @@ a terminal, is in *Installing the program*.
 | `new-text` | starts a text from a view of a `target`; takes `variant`, `view`, `title`, `name`. It does not write over a text |
 | `read-text` | one text by `name`: as it is written, as HTML with its links found, and what points at nothing |
 | `write-text` | writes a text of your own; takes `variant`, `name` and the whole file as `markdown` |
+| `saved-views` | the saved views of a `variant`: each with whose it is, what it is of, what to ask `view` to show it, and what is wrong with it |
+| `save-view` | keeps a view under a `title` among your own changes; takes `variant`, the view as `view` takes it, and optionally `name`, `about`, `prompt` |
+| `remove-view` | takes away a saved view of your own, by `variant` and `name` |
 | `compact` | replaces a `variant`'s changes (`of`: `mine` or `shared`) with the fewest files that say the same, if it can prove they do |
 | `compare` | how two versions differ, `from` one `to` another: what was added, removed and changed, and the checks |
-| `check` | what Gulliver's check finds wrong in a `variant`: in one `target`, or in every schema and model, and in its texts' links |
+| `check` | what Gulliver's check finds wrong in a `variant`: in one `target`, or in every schema and model, in its texts' links, and in its saved views |
 | `query` | asks a `target` a question in SPARQL (`query`): a SELECT's rows or an ASK's answer. *Working with an agent* has an example |
 | `digest` | a schema said whole, in Markdown: every class and property. `package` narrows it; `detail: names` gives class names alone |
 | `read-file` | one `file` of the project as text, named from the project's folder. Not another person's unshared changes |

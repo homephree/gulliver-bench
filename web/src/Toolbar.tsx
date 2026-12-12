@@ -23,6 +23,8 @@ export function Toolbar({
   from,
   onLook,
   onFilter,
+  keptAs,
+  onKeep,
   onAdd,
   onGuide,
 }: {
@@ -38,6 +40,9 @@ export function Toolbar({
   chosen: string | null;
   /// The filter was set, changed, or taken off.
   onFilter: (next: Filtering | null) => void;
+  /// What the saved view on screen is called, and what keeps what is on screen as one.
+  keptAs: string;
+  onKeep: (title: string) => void;
   /// The name of the thing a view that starts from one is starting from.
   from: string | null;
   onLook: (next: Look) => void;
@@ -164,6 +169,8 @@ export function Toolbar({
           selected={selected}
           chosen={chosen}
           onFilter={onFilter}
+          keptAs={keptAs}
+          onKeep={onKeep}
           onGuide={onGuide}
         />
       )}

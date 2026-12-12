@@ -45,7 +45,7 @@ says now, what it would say, and who put it there. Then it is your choice:
 What you shared yourself you may change again without being asked.
 
 A test file you changed for the variant, in a `tests/` folder of your own changes to it, is shared with it (see
-*Adopting a variant*). So are the variant's texts (see *The text, and documents*).
+*Adopting a variant*). So are the variant's texts (see *The text, and documents*) and its saved views (see *Saved views*).
 
 ## With no server
 

@@ -41,6 +41,8 @@ export function Filter({
   selected,
   chosen,
   onFilter,
+  keptAs,
+  onKeep,
   onGuide,
 }: {
   target: string;
@@ -53,8 +55,14 @@ export function Filter({
   /// The thing that is selected on the page, which a form can stay near.
   chosen: string | null;
   onFilter: (next: Filtering) => void;
+  /// What the saved view on screen is called, when what is on screen came from one.
+  keptAs: string;
+  /// Keeps what is on screen as a saved view of that title.
+  onKeep: (title: string) => void;
   onGuide: (topic: string) => void;
 }) {
+  // The title a view is being kept under, while the person is asked for it.
+  const [title, setTitle] = useState<string | null>(null);
   const [offered, setOffered] = useState<Selectable | null>(null);
   // The way being filled in. It becomes the filter only once it says something that can be asked.
   const [way, setWay] = useState<Way>(wayOf(filter.select));
@@ -113,6 +121,39 @@ export function Filter({
       >
         Clear
       </button>
+      {title === null ? (
+        <button
+          id="keep-view"
+          title="Keep this filter, and the view it is shown in, under a title: it is then listed under Views"
+          onClick={() => setTitle(keptAs)}
+        >
+          Keep as a view…
+        </button>
+      ) : (
+        <form
+          className="keeping"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!title.trim()) return;
+            onKeep(title.trim());
+            setTitle(null);
+          }}
+        >
+          <input
+            id="keep-view-title"
+            autoFocus
+            value={title}
+            placeholder="What the view is called"
+            onChange={(e) => setTitle(e.target.value)}
+          />
+          <button id="keep-view-go" className="go" disabled={!title.trim()}>
+            Keep
+          </button>
+          <button type="button" onClick={() => setTitle(null)}>
+            Cancel
+          </button>
+        </form>
+      )}
       <button
         className="help"
         title="How to: filtering"

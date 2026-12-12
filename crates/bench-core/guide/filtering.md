@@ -59,6 +59,11 @@ In a picture, things that are kept are often not linked to each other, and are e
 Tick **and what is around them**: what is one link away is drawn as well, faded. The text and the table are of
 what was kept, and no more.
 
+## Keeping it
+
+**Keep as a view…**, in the filter's row, keeps the filter and the view it is shown in under a title, and lists it
+in the library under **Views**. See *Saved views*.
+
 ## With a comparison
 
 A filter and **Compare** work together. The filter is applied to both versions, and what is marked is what became

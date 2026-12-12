@@ -174,7 +174,15 @@ fn an_agent_is_offered_the_table_as_tools_whose_schemas_say_what_each_takes() {
 
     let view = tools.iter().find(|tool| tool["name"] == "view").unwrap();
     let takes = &view["inputSchema"];
-    assert_eq!(takes["required"], json!(["target"]));
+    // `view` needs a target or a saved view, so neither is required alone; a command that needs
+    // one thing says so.
+    assert_eq!(takes["required"], json!([]));
+    let thing = tools.iter().find(|tool| tool["name"] == "thing").unwrap();
+    assert!(
+        thing["inputSchema"]["required"]
+            .to_string()
+            .contains("target")
+    );
     assert_eq!(takes["additionalProperties"], false);
     let properties = &takes["properties"];
     assert_eq!(properties["target"]["type"], "string");

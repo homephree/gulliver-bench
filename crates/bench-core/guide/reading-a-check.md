@@ -21,8 +21,8 @@ that names none has no link.
 
 A failure does not stop the work. You may go on, and mend it with another change or by undoing the one that caused it.
 
-From the command line, and to an agent, `check` says the same of a whole version: every schema and model, and the
-links in its texts.
+From the command line, and to an agent, `check` says the same of a whole version: every schema and model, the
+links in its texts, and its saved views (see *Saved views*).
 
 ## What a failure looks like
 

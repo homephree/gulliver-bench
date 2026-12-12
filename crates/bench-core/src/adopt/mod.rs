@@ -34,6 +34,7 @@ use crate::kernel::{Kernel, Reading};
 use crate::library::{Kind, Target};
 use crate::project::Project;
 use crate::proof::{Difference, Graphs};
+use crate::saved::{self, VIEWS_FOLDER};
 use crate::tested::{self, TESTS_FOLDER, Tested};
 use crate::texts::{self, TEXTS_FOLDER};
 use crate::variant::{self, ABOUT_FILE, Folders, Variant};
@@ -101,7 +102,7 @@ pub enum How {
     Merged,
     /// Common has no such file, and gains it.
     New,
-    /// A test file or a text of common's, which the variant's takes the place of.
+    /// A test file, a text or a saved view of common's, which the variant's takes the place of.
     Replaced,
 }
 
@@ -176,7 +177,7 @@ enum PartOf {
     Library,
     /// Common's tests, which Gulliver reads only to run them.
     Tests,
-    /// Common's texts, which Gulliver does not read.
+    /// Common's texts and saved views, which Gulliver does not read.
     Texts,
 }
 
@@ -354,16 +355,27 @@ impl Adoption<'_> {
         }
         planned.extend(self.tests()?);
         planned.extend(self.texts()?);
+        planned.extend(self.views()?);
         Ok(planned)
     }
 
     /// Returns the texts the variant holds, each as common's text of that name is to be.
     fn texts(&self) -> Result<Vec<Planned>, Error> {
+        let texts = texts::in_folder(&self.shared.join(TEXTS_FOLDER));
+        self.carried(texts, &self.project.texts)
+    }
+
+    /// Returns the saved views the variant holds, each as common's view of that name is to be.
+    fn views(&self) -> Result<Vec<Planned>, Error> {
+        let views = saved::in_folder(&self.shared.join(VIEWS_FOLDER));
+        self.carried(views, &self.project.views)
+    }
+
+    /// Returns files the variant holds that go into common whole, each as common's file of that
+    /// name is to be in `folder`.
+    fn carried(&self, files: Vec<PathBuf>, folder: &Path) -> Result<Vec<Planned>, Error> {
         let planned = |from: PathBuf| {
-            let path = self
-                .project
-                .texts
-                .join(from.file_name().unwrap_or_default());
+            let path = folder.join(from.file_name().unwrap_or_default());
             let how = if path.is_file() {
                 How::Replaced
             } else {
@@ -377,8 +389,7 @@ impl Adoption<'_> {
                 part_of: PartOf::Texts,
             })
         };
-        let texts = texts::in_folder(&self.shared.join(TEXTS_FOLDER));
-        texts.into_iter().map(planned).collect()
+        files.into_iter().map(planned).collect()
     }
 
     /// Returns the test files the variant changes, each as common's file of that name is to be.
@@ -525,17 +536,24 @@ impl Before {
 }
 
 /// Takes the variant's folder out of `variants/`: its change files, what it says it is for, its
-/// test files and its texts. Anything else a person put there is left, and the folder with it.
+/// test files, its texts and its saved views. Anything else a person put there is left, and the folder with it.
 fn take_away(shared: &Path) {
     let (tests, of_texts) = (shared.join(TESTS_FOLDER), shared.join(TEXTS_FOLDER));
+    let of_views = shared.join(VIEWS_FOLDER);
     let mut files = variant::change_files(shared);
     crate::library::test_files(&tests, &mut files);
     files.extend(texts::in_folder(&of_texts));
+    files.extend(saved::in_folder(&of_views));
     files.push(shared.join(ABOUT_FILE));
     for file in files {
         let _ = std::fs::remove_file(file);
     }
-    for folder in [tests.as_path(), of_texts.as_path(), shared] {
+    for folder in [
+        tests.as_path(),
+        of_texts.as_path(),
+        of_views.as_path(),
+        shared,
+    ] {
         let _ = std::fs::remove_dir(folder);
     }
 }

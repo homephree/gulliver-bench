@@ -3,6 +3,22 @@
 The bench is versioned by [Semantic Versioning](https://semver.org). What counts as its public face, and when each
 number moves, is in CLAUDE.md under "Versions". Newest first.
 
+## 0.14.0 (2026-12-12)
+
+Q2 of the phase after B8 (docs/QUERY-VIEWS.md): a filtered view kept under a name.
+
+- Added: a **saved view**, a file `<name>.view.yaml` in a `views/` folder: common's, a shared variant's, or among a
+  person's own changes. Of views of one name the nearest stands, as with a text.
+- Added: the commands `saved-views`, `save-view` and `remove-view`.
+- Added: `view` and `render` take `saved`, a saved view's name. `target` need then not be given, and whatever
+  else is said stands in place of what the view kept.
+- Added: a text shows a saved view as a picture, `![…](view:saved/<name>)`.
+- Changed: `check` and `changes` answer `views`, what is wrong with the version's saved views; `share` carries a
+  person's saved views into the shared variant; `adopt` makes the variant's common's; `stamp` moves when one is
+  written. A project file may say `views`, where common's are.
+- In the page: **Views** in the library, **Keep as a view…** in the filter's row, and **Remove** beside a view of
+  your own. The guide topic *Saved views*.
+
 ## 0.13.2 (2026-12-12)
 
 - Added: `adopt` looks for ids that clash. An id the variant gives a new element, which another variant the person

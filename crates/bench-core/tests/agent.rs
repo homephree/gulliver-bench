@@ -158,7 +158,7 @@ fn a_file_written_in_my_changes_is_read_and_answered_with_the_check() {
     );
     assert_eq!(
         written["check"],
-        json!({ "failures": [], "texts": [], "skipped": [], "unreadable": null })
+        json!({ "failures": [], "texts": [], "views": [], "skipped": [], "unreadable": null })
     );
 
     // It is the one file written, and the variant now says what it says.
@@ -434,7 +434,8 @@ fn a_schema_is_said_whole_from_what_gulliver_reads() {
 fn a_version_is_checked_whole_or_one_target_of_it() {
     let (bench, _) = worked_on("agent-check");
     let check = |ask: Value| call(&bench, PERSON, Command::Check, ask);
-    let nothing_wrong = json!({ "failures": [], "texts": [], "skipped": [], "unreadable": null });
+    let nothing_wrong =
+        json!({ "failures": [], "texts": [], "views": [], "skipped": [], "unreadable": null });
     assert_eq!(check(Value::Null), nothing_wrong);
     assert_eq!(check(json!({ "variant": EVENING })), nothing_wrong);
 

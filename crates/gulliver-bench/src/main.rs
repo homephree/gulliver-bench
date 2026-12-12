@@ -289,7 +289,7 @@ fn render(common: &Common, target: &Target, words: Vec<Word>, out: Option<&Path>
         arguments["view"] = Value::from(view);
     }
     let (bench, person) = (common.bench(None)?, common.person()?);
-    if arguments.get("view").is_none() {
+    if arguments.get("view").is_none() && arguments.get("saved").is_none() {
         arguments["view"] = first_picture(&bench, &person, target)?;
     }
     let parts = bench.call_in_parts(&person, Command::View, &arguments)?;

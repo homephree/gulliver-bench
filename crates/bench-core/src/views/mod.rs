@@ -215,9 +215,10 @@ pub fn around_a(kind: Kind) -> &'static View {
 /// set is where the view starts, which `views` says.
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[schemars(transform = needs_no_target)]
 pub struct Ask {
     /// The schema or model to show, with its kind: `schema:@id` or `model:@id`. `library` lists
-    /// them.
+    /// them. It must be given unless `saved` is.
     pub target: Target,
     /// Which version to read: `common`, or a variant's name. `variants` lists them. Common if not
     /// said.
@@ -225,6 +226,10 @@ pub struct Ask {
     pub variant: Variant,
     /// Which view, as `views` names them. Without one, the first: the text.
     pub view: Option<String>,
+    /// A saved view, by name, as `saved-views` lists them. What it kept is asked for: what it is
+    /// of, so that `target` need not be said, its selection, its view and what was set. Anything
+    /// else said here stands in place of what it kept.
+    pub saved: Option<String>,
     /// A version to compare with: `common`, or a variant's name. What `variant` added, changed
     /// and removed is then marked: on a picture, and in the text and the table, which also say
     /// what was there before. The matrix is not marked.
@@ -271,6 +276,17 @@ pub struct Ask {
     pub direction: Option<Direction>,
 }
 
+/// Says in the schema of what `view` takes that `target` need not be given: a call that names a
+/// saved view takes its target from it. A call that names neither is refused when it is read.
+fn needs_no_target(schema: &mut schemars::Schema) {
+    if let Some(needed) = schema
+        .get_mut("required")
+        .and_then(|needed| needed.as_array_mut())
+    {
+        needed.retain(|name| name != "target");
+    }
+}
+
 impl Ask {
     /// Returns what asks for a view of a target as it starts, with nothing set: the view named,
     /// or the first, starting from `focus` if it starts from one thing.
@@ -279,6 +295,7 @@ impl Ask {
             target: target.clone(),
             variant: variant.clone(),
             view: view.map(str::to_string),
+            saved: None,
             focus: focus.map(str::to_string),
             against: None,
             select: None,

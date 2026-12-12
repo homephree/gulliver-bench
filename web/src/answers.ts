@@ -349,6 +349,10 @@ export type Changes = {
    * What is wrong in the variant's texts: every link and picture that points at nothing.
    */
   texts: Array<TextProblem>;
+  /**
+   * What is wrong with the variant's saved views.
+   */
+  views: Array<ViewProblem>;
 };
 
 /**
@@ -364,6 +368,11 @@ export type Checked = {
    * The links and pictures in the version's texts that point at nothing.
    */
   texts: Array<TextProblem>;
+  /**
+   * What is wrong with the version's saved views: one that cannot be read, is of something
+   * that is not there, or selects by a name nothing answers to.
+   */
+  views: Array<ViewProblem>;
   /**
    * The files of the version that Gulliver could not make sense of and passed over, each with
    * why. What such a file was meant to say is not in the version.
@@ -456,6 +465,9 @@ export type Command =
   | "new-text"
   | "read-text"
   | "write-text"
+  | "saved-views"
+  | "save-view"
+  | "remove-view"
   | "compare"
   | "check"
   | "query"
@@ -908,6 +920,33 @@ export type How = "merged" | "new" | "replaced";
  * What was done with a picture that was over the budget.
  */
 export type Kept = "folded" | "listed";
+
+/**
+ * What `save-view` answers.
+ */
+export type KeptView = {
+  /**
+   * The variant the view went into: `draft`, when it was asked of common.
+   */
+  variant: string;
+  /**
+   * The view's name.
+   */
+  name: string;
+  /**
+   * The file that was written, as the project shows it.
+   */
+  file: string;
+  /**
+   * Whether a view of the person's own of that name was there, and was written over.
+   */
+  replaced: boolean;
+  /**
+   * How much its selection keeps in the version it was tried on, with any warning. Nothing,
+   * for a view of everything.
+   */
+  selected: Selected | null;
+};
 
 /**
  * One colour of a picture, and what it stands for.
@@ -1551,6 +1590,28 @@ export type Refused = {
 };
 
 /**
+ * What `remove-view` answers.
+ */
+export type Removed = {
+  /**
+   * The variant.
+   */
+  variant: string;
+  /**
+   * The view's name.
+   */
+  name: string;
+  /**
+   * The file that was taken away, as the project shows it.
+   */
+  file: string;
+  /**
+   * Whose view of that name stands now, when the shared variant or common has one.
+   */
+  stands: Owner | null;
+};
+
+/**
  * What `reveal` answers.
  */
 export type Revealed = {
@@ -1558,6 +1619,70 @@ export type Revealed = {
    * The file that was shown, in full.
    */
   file: string;
+};
+
+/**
+ * One saved view of a version, as `saved-views` lists it.
+ */
+export type SavedView = {
+  /**
+   * Its name: what `view` takes as `saved`, and `remove-view` as `name`.
+   */
+  name: string;
+  /**
+   * What it is called.
+   */
+  title: string;
+  /**
+   * What it is for, when it says.
+   */
+  about: string | null;
+  /**
+   * Its file, as the project shows it.
+   */
+  file: string;
+  /**
+   * Whose the file is: common's, the shared variant's, or the person's own.
+   */
+  whose: Owner;
+  /**
+   * How it differs from common's view of that name: `added` or `changed`. Nothing when it is
+   * common's.
+   */
+  change: Change | null;
+  /**
+   * The schema or model it is a view of, as a command takes it. Nothing when the file cannot
+   * be read.
+   */
+  of: string | null;
+  /**
+   * What `view` is to be asked to show it: give it with the version. Nothing when the file
+   * cannot be read.
+   */
+  ask: unknown;
+  /**
+   * The words it was made from, when it was made by asking.
+   */
+  prompt: string | null;
+  /**
+   * What is wrong with it in this version: its file cannot be read, what it is a view of is
+   * not there, or its selection names what nothing answers to.
+   */
+  problems: Array<string>;
+};
+
+/**
+ * What `saved-views` answers.
+ */
+export type SavedViews = {
+  /**
+   * The version.
+   */
+  variant: string;
+  /**
+   * Its saved views, by name.
+   */
+  views: Array<SavedView>;
 };
 
 /**
@@ -1665,7 +1790,8 @@ export type Source = {
  */
 export type Stamp = {
   /**
-   * A number that changes whenever a file of the library has, or a text of the version.
+   * A number that changes whenever a file of the library has, or a text or a saved view of
+   * the version.
    */
   stamp: number;
 };
@@ -2378,6 +2504,24 @@ export type Versions = {
    * What it is set beside. Only common, asked for on its own, is set beside nothing.
    */
   against: Against | null;
+};
+
+/**
+ * Something wrong with a saved view.
+ */
+export type ViewProblem = {
+  /**
+   * The saved view's name.
+   */
+  view: string;
+  /**
+   * Its file, as the project shows it.
+   */
+  file: string;
+  /**
+   * What is wrong, in a sentence.
+   */
+  says: string;
 };
 
 /**

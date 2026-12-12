@@ -311,6 +311,11 @@ export function Changes({
                 <code>{wrong.file}</code> line {wrong.line}: <Said text={wrong.says} />
               </p>
             ))}
+            {listed.views.map((wrong, i) => (
+              <p key={`view-${i}`} className="problem small view-problem">
+                <code>{wrong.file}</code>: <Said text={wrong.says} />
+              </p>
+            ))}
           </>
         )}
       </section>

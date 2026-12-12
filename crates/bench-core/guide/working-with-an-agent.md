@@ -43,8 +43,8 @@ changes is drawn as it is made, and **Changes** lists each change it wrote.
 
 | it can | with | limit |
 |---|---|---|
-| read anything in the project | `library`, `contents`, `view`, `thing`, `find`, `query`, `check`, `compare`, `texts`, `read-file`, `digest` | common, every shared variant and that person's own changes. Not another person's unshared changes |
-| change that person's changes | `change`, `undo`, `new-text`, `write-text`, `write-file` | a file is written only inside `changes/<person>/<variant>/`. Anything else is refused |
+| read anything in the project | `library`, `contents`, `view`, `thing`, `find`, `query`, `check`, `compare`, `texts`, `saved-views`, `read-file`, `digest` | common, every shared variant and that person's own changes. Not another person's unshared changes |
+| change that person's changes | `change`, `undo`, `new-text`, `write-text`, `save-view`, `remove-view`, `write-file` | a file is written only inside `changes/<person>/<variant>/`. Anything else is refused |
 | act for the person | `new-variant`, `share`, `compact`, `adopt` | the same commands the window's buttons call |
 
 - **The limit on writing is the bench's, by path.** It is not an instruction the agent is trusted to follow. A
