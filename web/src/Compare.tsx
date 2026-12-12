@@ -4,6 +4,8 @@
 
 import { useEffect, useState } from "react";
 import { call, type Compared, type Detail, type Failure, type ThingCompared } from "./bench";
+import { useEscape } from "./escape";
+import { Said } from "./Said";
 
 // Each way in which a thing differs: what it said before, struck out, and what it says now.
 export function Details({ details }: { details: Detail[] }) {
@@ -40,7 +42,7 @@ function Failures({ title, failures }: { title: string; failures: Failure[] }) {
       <h4>{title}</h4>
       {failures.map((failure, i) => (
         <p key={i} className="problem small">
-          <strong>{failure.target}</strong> {failure.message}
+          <strong>{failure.target}</strong> <Said text={failure.message} />
         </p>
       ))}
     </>
@@ -70,6 +72,7 @@ export function Compare({
     setCompared(null);
     call<Compared>("compare", { from, to }).then(setCompared, (e) => setProblem(String(e)));
   }, [from, to, turn]);
+  useEscape(onClose);
   const checks = compared?.checks;
   return (
     <div id="changes" onClick={(e) => e.target === e.currentTarget && onClose()}>

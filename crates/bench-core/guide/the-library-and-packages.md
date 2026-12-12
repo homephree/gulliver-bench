@@ -6,7 +6,7 @@ about: The list on the left: schemas, models, the files that make each up, and t
 # The library and packages
 
 The **library** is everything Gulliver reads for the project: the schemas and the models. The project's `gulliver.yaml`
-says which files those are. The list on the left of the window shows them, schemas first.
+says which files those are. The list on the left of the window shows them, models first, then the schemas, then the texts and common's tests.
 
 Each schema and model has an **id**. One id may be written across several files, and Gulliver reads them as one. The
 number beside an id is how many files make it up; open it to see them.

@@ -26,7 +26,7 @@
 //! the same structs (`tools/page-types.sh`).
 
 use crate::compare::{self, Comparison, Said, Side};
-use crate::kernel::{Kernel, Reading};
+use crate::kernel::{Edition, Kernel, Reading};
 use crate::library::{OfLibrary, OfTarget};
 use crate::project::{self, Project};
 use crate::variant::{self, Folders, Variant};
@@ -108,9 +108,7 @@ impl Desk {
         kernel.refresh()?;
         Ok((&self.project, kernel))
     }
-}
 
-impl Desk {
     /// Sets one schema or model as the version `from` reads it beside how the version `to`
     /// does. A version is the same as itself, and nothing is read to say so.
     ///
@@ -296,9 +294,9 @@ pub struct Stamp {
 }
 
 impl Stamp {
-    /// Makes one number of the two that change: how often the library has been read again, and
-    /// the fingerprint of the version's texts. It is kept small enough for a page to hold whole.
-    fn of(library: u64, texts: u64) -> Stamp {
+    /// Makes one number of the two things that change: the edition of the library, and the
+    /// fingerprint of the version's texts. It is kept small enough for a page to hold whole.
+    fn of(library: Edition, texts: u64) -> Stamp {
         let mut hasher = DefaultHasher::new();
         (library, texts).hash(&mut hasher);
         Stamp {
@@ -343,8 +341,9 @@ impl Command {
                  set about it."
             }
             Command::View => {
-                "One view of a schema or a model, as a picture (SVG, laid out) with what its \
-                 colours mean, or, for the matrix, as a grid."
+                "One view of a schema or a model: words, tables, a picture (SVG, laid out) with \
+                 what its colours mean, or, for the matrix, a grid. A picture too large to read \
+                 is drawn folded, or listed as tables."
             }
             Command::Thing => {
                 "One class or element: what it is, its properties with the file that says each, its \
@@ -526,8 +525,6 @@ impl Command {
         )
     }
 
-    /// Runs the command for one person, and gives its answer as JSON. `held` is the open project,
-    /// if there is one; `open` and `new-project` put another in its place.
     /// Answers `view`, as what it is before it is written as JSON: a picture, a grid, words or
     /// tables.
     fn shown(
@@ -549,6 +546,8 @@ impl Command {
         views::view(project, kernel, &ask, beside)
     }
 
+    /// Runs the command for one person, and gives its answer as JSON. `held` is the open project,
+    /// if there is one; `open` and `new-project` put another in its place.
     fn run(self, held: &mut Option<Desk>, person: &str, arguments: &Value) -> Result<Value, Error> {
         match self {
             Command::Project => {

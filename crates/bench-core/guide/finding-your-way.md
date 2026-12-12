@@ -16,6 +16,9 @@ the schema or model it is in and selects it. Capitals do not matter. `/` puts th
 Following links takes you from thing to thing, and from one model to another. **◀** and **▶** in the bar go back to
 what you were looking at and forward again, like a browser. So do `⌘[` and `⌘]` (`Alt ←` and `Alt →` elsewhere).
 
+**Escape** closes what is open over the page: the guide, the list of changes, the differences. With the guide open
+over one of the others, it closes the guide first.
+
 ## What you changed
 
 In a variant, the list on the left marks what the variant did: **+** beside a thing it added, **•** beside a thing it

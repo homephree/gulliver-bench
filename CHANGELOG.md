@@ -3,6 +3,28 @@
 The bench is versioned by [Semantic Versioning](https://semver.org). What counts as its public face, and when each
 number moves, is in CLAUDE.md under "Versions". Newest first.
 
+## 0.12.1 (2026-12-12)
+
+From use: the bench used through `serve` from end to end, the code read for readability, the documents read
+against the program.
+
+- Fixed: the page did not follow a change made by another program (an agent, the terminal) when it was the
+  person's first to a variant, or the one that shared it: the Share button did not come, and the lists were
+  stale. `stamp` was Gulliver's count of rebuilds for one loading of a variant, and a variant whose folders
+  change is loaded afresh, which began the count again at the same number. A stamp now says which loading it is
+  of as well.
+- Added: `change` answers `added`, the id in full of the thing it added or put back. The page selects it.
+- Fixed: the names in Find's list were white on white.
+- Fixed: in a window under about 1,300 points wide the bar ran off the side. It now takes a second row, and a
+  long title is cut short.
+- Fixed: Escape closes the list of changes and the differences as it closed the guide, the one on top first.
+- Fixed: a button that cannot be pressed looks so everywhere, not only in the bar.
+- Changed: the page sets the names in the bench's sentences as code, where it showed the backticks.
+- Added: the list of changes marks each change of yours to a shared variant that is not shared yet; a line at
+  the foot of the window says when a variant was shared or adopted; a topic the guide names is a link to it.
+- Fixed in the guide: the list shows models first; where **Make a text of this** and **Add…** are; where the
+  page says what a change broke.
+
 ## 0.12.0 (2026-12-12)
 
 B8, out: something to hand to a colleague. The last step of this phase.

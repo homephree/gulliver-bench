@@ -17,7 +17,7 @@ mod model;
 mod schema;
 
 use crate::commands::Desk;
-use crate::kernel::Kernel;
+use crate::kernel::{Kernel, Seen};
 use crate::library::{Kind, Target};
 use crate::project::Project;
 use crate::texts::{self, TextProblem};
@@ -215,6 +215,16 @@ impl Operation {
         }
     }
 
+    /// Returns the thing the operation brings into being, when it does: one it adds, or one it
+    /// puts back.
+    fn adds(&self) -> Option<&str> {
+        match self {
+            Operation::AddElement { id, .. } | Operation::PutBack { id } => Some(id),
+            Operation::AddClass { name, .. } => Some(name),
+            _ => None,
+        }
+    }
+
     /// Returns the element the operation removes, when it removes one.
     fn removes(&self) -> Option<&str> {
         match self {
@@ -290,6 +300,9 @@ pub struct Changed {
     pub file: String,
     /// What the change did, in words.
     pub what: String,
+    /// The id, in full, of the thing the change added or put back, when it did: it is now there
+    /// to select.
+    pub added: Option<String>,
     /// The element the change removed, as the change named it, when it removed one: it is no
     /// longer there to select.
     pub removed: Option<String>,
@@ -424,13 +437,13 @@ pub fn change(desk: &mut Desk, person: &str, ask: &Ask) -> Result<Changed, Error
     let file = next_file(&folders.mine, operation, target.kind);
     write(&file, &format!("{heading}{text}"))?;
 
-    let read_again = |desk: &mut Desk| {
+    let read_again = |desk: &mut Desk| -> Result<(Seen, Vec<check::Failure>), Error> {
         let (_, kernel) = desk.reading(person, &variant)?;
-        kernel.view(target)?;
-        check::check(kernel, &touched)
+        let seen = kernel.view(target)?;
+        Ok((seen, check::check(kernel, &touched)?))
     };
-    let failures = match read_again(desk) {
-        Ok(failures) => failures,
+    let (seen, failures) = match read_again(desk) {
+        Ok(read) => read,
         Err(problem) => {
             let _ = std::fs::remove_file(&file);
             return Err(Error::Invalid(format!(
@@ -455,6 +468,7 @@ pub fn change(desk: &mut Desk, person: &str, ask: &Ask) -> Result<Changed, Error
         moved: asked == &Variant::Common,
         file: desk.project.shown(&file),
         what: operation.says(),
+        added: operation.adds().and_then(|named| seen.id_of(named)),
         removed: operation.removes().map(str::to_string),
         broke,
         failures,

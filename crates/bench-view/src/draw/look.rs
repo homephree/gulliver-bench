@@ -22,8 +22,9 @@ const FADED_LINE: &str = "#b6bcc5";
 /// The writing in every picture, where the reader's machine has it.
 pub const FONT: &str = "Inter, -apple-system, Helvetica, Arial, sans-serif";
 
-/// How round the corners of a container are, and of a box.
+/// How round the corners of a container are.
 pub const CONTAINER_CORNER: f64 = 8.0;
+/// How round the corners of a box are.
 pub const BOX_CORNER: f64 = 4.0;
 /// How much of a container's fill covers what is behind it.
 pub const CONTAINER_FILL_OPACITY: f64 = 0.75;
@@ -86,7 +87,9 @@ impl Tone {
 /// A drawn line: its colour, how wide it is, and its dashes if it has any.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Stroke {
+    /// The line's colour, as CSS writes it.
     pub colour: &'static str,
+    /// How wide the line is, in the picture's units.
     pub width: f64,
     /// The lengths of dash and gap, as SVG's `stroke-dasharray` takes them. `None` is a solid line.
     pub dashes: Option<&'static str>,
@@ -156,8 +159,12 @@ fn link_classes(mark: Option<Change>) -> Vec<&'static str> {
 /// How a box is drawn.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BoxLook {
+    /// The classes its element carries, which the page and the tests read: that it is a box, and
+    /// the word for what became of it when it is marked.
     pub classes: Vec<&'static str>,
+    /// The colour inside it.
     pub fill: &'static str,
+    /// The line round it.
     pub outline: Stroke,
     /// The colour of the label.
     pub ink: &'static str,
@@ -227,10 +234,14 @@ fn faded_outline() -> Stroke {
 /// How a container is drawn.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ContainerLook {
+    /// The classes its element carries: that it is a container, and the word for what became of
+    /// it when it is marked.
     pub classes: Vec<&'static str>,
+    /// The colour inside it.
     pub fill: &'static str,
     /// The colour of the outline and of the writing.
     pub line: &'static str,
+    /// How much of the outline covers what is behind it: a grouping's is quiet.
     pub line_opacity: f64,
 }
 
@@ -274,8 +285,12 @@ impl Arrowhead {
 /// How a link is drawn.
 #[derive(Debug, Clone, PartialEq)]
 pub struct LinkLook {
+    /// The classes its element carries: that it is a link, and the word for what became of it
+    /// when it is marked.
     pub classes: Vec<&'static str>,
+    /// The line itself.
     pub stroke: Stroke,
+    /// What the line ends in.
     pub head: Arrowhead,
 }
 

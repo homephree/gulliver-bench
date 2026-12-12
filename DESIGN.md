@@ -216,6 +216,8 @@ Every view Expert has.
 | Overview | both | everything as tiles, to find a way into something large |
 | Matrix | both | which of these link to which of those, as a grid |
 | **Text** | both | a model as a story in the order of the bands; a schema by package (§6) |
+| Table | both | a model's elements, a table for each class; a schema's properties, a table for each class (B2a) |
+| Changes | both | the text of only what differs from another version (0.5.2) |
 
 Any view can be coloured by **where a thing is said**: common, the shared variant, or my changes.
 
@@ -345,14 +347,15 @@ It runs on macOS, Windows and Linux through Tauri, as Expert does now.
 gulliver-bench                         the window; opens the last project, or asks for one
 gulliver-bench path/to/bench.yaml      the window on that project
 gulliver-bench call <command> <json>   any row of the command table, answered as JSON
-gulliver-bench render <target> <view>  a view as SVG, on standard output or into the file --out names
+gulliver-bench render <target> <view>  a view as SVG, or as Markdown when it is words, on standard output or into the file --out names
 gulliver-bench mcp bench.yaml --as p   the agent's face
 gulliver-bench serve bench.yaml        the window's page on this machine's loopback address, for development
 ```
 
 Rules of construction, each held by a test.
 
-1. **One table of commands.** The window, `call` and `mcp` all read it. Nothing can be done one way and not another.
+1. **One table of commands.** The window, `call`, `serve` and `mcp` all read it. Nothing can be done one way and not
+   another, but that `mcp` leaves out the four commands that reach beyond the open project (B7).
 2. **The person is an argument of every command.** No command works out who is asking from the machine. That is what lets a
    server carry many people later without rewriting anything.
 3. **The page holds no rules.** Every fact it shows came from a command; every picture arrives laid out.
@@ -370,9 +373,9 @@ Rules of construction, each held by a test.
 Documentation is in the program. A guide of short topics, one for each feature, opens from **?** beside the pane it explains,
 and from the first page of a project. Topics are Markdown files compiled in; a project may add its own in `guide/`.
 
-Topics for this phase: what this is · opening a project · the library and packages · views · selecting and the properties pane ·
-editing · variants · sharing · compacting · adopting · comparing · the text story and documents · working with an agent · reading a check · where files
-go.
+Topics, as built (nineteen): what this is · installing · opening a project · the library and packages · views · the map ·
+selecting and the properties pane · finding your way · variants · editing · sharing · compacting · adopting · comparing ·
+the text, and documents · working with an agent · reading a check · where files go · the command line.
 
 ## 10. Test projects
 
@@ -525,7 +528,8 @@ Limits, known and left:
 - `put-back` brings back an element and the links between it and the model's own elements as they stood before it was
   removed. Links from other models' elements are refused.
 - Nothing takes a class, a property or a link type away from a schema yet.
-- `render` draws common only; the other four ways in take a variant.
+- `render` draws common only; the other four ways in take a variant. (No longer so: `render` takes what `view`
+  takes, `variant` and `against` among it.)
 - `mcp` offers every command, `change` included: an agent's changes go into the folder of the person it runs as.
 - Sharing, comparing, compacting and adopting are B3 to B5. Common's tests in `tests/` are not run until B5.
 
@@ -950,6 +954,31 @@ Limits, as built:
 - `render` writes a folded picture as it writes any other, and refuses a listed one with how to draw all of it.
 - **Northvale left the Explorer's own things behind**: its exhibits, questions, routes, the legend's colourings and
   states over time. Gulliver warns of four statements PHASe 0.12 no longer declares; they are kept as written.
+
+### After B8, from use (0.12.1, 2026-12-12)
+
+The bench was used through `serve` in a browser from end to end on copies of Corner Clinic, a project made of a
+folder, and Northvale; the code was read for readability; the documents were read against the program.
+
+- **The stamp says which loading it is of** (`kernel::Edition`). Rule 5, "follows the files", had a hole: a
+  variant whose folders change (the person's first change to a shared variant, or sharing) is loaded afresh, and
+  Gulliver's count of rebuilds began again at the same number, so a page that asked for the stamp saw no change
+  when another program had made that one. A test holds it (`tests/sharing.rs`).
+- **`change` says what it added**, by its id in full, and the page selects it.
+- **The page**: Find's list read; the bar in a narrow window; Escape on every sheet; a disabled button looking
+  disabled; the bench's sentences with their names as code; a change not yet shared marked in the list; a line
+  when a variant is shared or adopted; the guide's pointers as links. None of it is a rule: each is how the page
+  shows what a command answered.
+
+Found and left, for the owner to place:
+
+- Northvale's links that have ids of their own are listed in the library pane as things under "No package",
+  where the pictures count them as links.
+- A project made while its schema is missing opens with Gulliver's own words for the command line
+  (`gulliver list`, `--library`), which mean nothing in the window.
+- The refusal to share `draft` without a name says how to name it as a command's argument, in the page too.
+- On a large project the library list opens with everything unfolded, and the texts are far down it.
+- The code's long functions and the page's one large component (`Workspace`) were read and reported, not changed.
 
 ## 13. Decisions
 

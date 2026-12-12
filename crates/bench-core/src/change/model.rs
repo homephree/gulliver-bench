@@ -307,7 +307,6 @@ impl Model<'_> {
     }
 }
 
-/// Returns whether an element has a value for a property, named bare or as `label:name`.
 /// Returns the last part of a name: what follows its prefix, or the last part of an id in full.
 fn last(name: &str) -> &str {
     name.rsplit([':', '#', '/']).next().unwrap_or(name)
@@ -330,6 +329,7 @@ fn said(element: &ThingDetails, property: &str) -> Vec<String> {
     sorted(&values)
 }
 
+/// Returns whether an element has a value for a property, named bare or as `label:name`.
 fn has(element: &ThingDetails, property: &str) -> bool {
     let name = property.rsplit(':').next().unwrap_or(property);
     element.properties.iter().any(|held| held.name == name)

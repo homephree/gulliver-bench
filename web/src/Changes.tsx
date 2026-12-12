@@ -11,6 +11,8 @@ import {
   type VariantSummary,
 } from "./bench";
 import { Adopt } from "./Adopt";
+import { useEscape } from "./escape";
+import { Said } from "./Said";
 
 /// How many of the statements that differ are shown. The answer holds them all.
 const DIFFERENCES_SHOWN = 12;
@@ -34,6 +36,7 @@ export function Changes({
   onUndone,
   onAdopted,
   onShared,
+  onCompacted,
   onGo,
   onGuide,
   onClose,
@@ -48,6 +51,8 @@ export function Changes({
   onAdopted: () => void;
   /// Called when the person's changes have been shared, with the name they are shared under.
   onShared: (name: string) => void;
+  /// Called when the variant's files have been compacted.
+  onCompacted: () => void;
   /// Goes to a thing a failure of the check names.
   onGo: (target: string, id: string) => void;
   onGuide: (topic: string) => void;
@@ -58,6 +63,7 @@ export function Changes({
   useEffect(() => {
     call<Listed>("changes", { variant }).then(setListed, (e) => setProblem(String(e)));
   }, [variant, turn]);
+  useEscape(onClose);
   const undo = () =>
     call("undo", { variant }).then(
       () => {
@@ -88,7 +94,7 @@ export function Changes({
       (answer) => {
         setProblem("");
         setCompacted(answer);
-        if (answer.written) onUndone();
+        if (answer.written) onCompacted();
       },
       (e) => setProblem(String(e)),
     );
@@ -127,7 +133,11 @@ export function Changes({
             </button>
           </span>
         </div>
-        {problem && <p className="problem">{problem}</p>}
+        {problem && (
+          <p className="problem">
+            <Said text={problem} />
+          </p>
+        )}
         {summary && summary.changes > 0 && (
           <form
             id="share"
@@ -248,14 +258,21 @@ export function Changes({
         <ol>
           {changes.map((change) => (
             <li key={change.file} className={change.broke.length ? "broke" : ""}>
-              <strong>{change.what}</strong>
+              <strong>
+                <Said text={change.what} />
+              </strong>
               <div className="soft small" title={change.file}>
                 {[change.who, change.when].filter(Boolean).join(", ")}{" "}
                 <code>{change.file.split("/").pop()}</code>
+                {change.mine && summary?.shared && (
+                  <span className="unshared" title="Only you read this change until you share it">
+                    yours, not shared yet
+                  </span>
+                )}
               </div>
               {change.broke.map((message, i) => (
                 <p key={i} className="problem small">
-                  {message}
+                  <Said text={message} />
                 </p>
               ))}
             </li>
@@ -275,7 +292,7 @@ export function Changes({
             ) : (
               listed.failures.map((failure, i) => (
                 <p key={i} className="problem small">
-                  <strong>{failure.target}</strong> {failure.message}
+                  <strong>{failure.target}</strong> <Said text={failure.message} />
                   {failure.things.map((thing) => (
                     <a
                       key={thing.id}
@@ -291,7 +308,7 @@ export function Changes({
             )}
             {listed.texts.map((wrong, i) => (
               <p key={`text-${i}`} className="problem small text-problem">
-                <code>{wrong.file}</code> line {wrong.line}: {wrong.says}
+                <code>{wrong.file}</code> line {wrong.line}: <Said text={wrong.says} />
               </p>
             ))}
           </>

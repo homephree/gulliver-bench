@@ -282,6 +282,11 @@ export type Changed = {
    */
   what: string;
   /**
+   * The id, in full, of the thing the change added or put back, when it did: it is now there
+   * to select.
+   */
+  added: string | null;
+  /**
    * The element the change removed, as the change named it, when it removed one: it is no
    * longer there to select.
    */

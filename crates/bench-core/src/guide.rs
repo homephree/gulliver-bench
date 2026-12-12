@@ -71,8 +71,17 @@ pub struct Topic {
     pub body: String,
 }
 
+/// Whose a topic is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Whose {
+    /// One of the program's, compiled in.
+    Ours,
+    /// The project's own, from its folder.
+    Projects,
+}
+
 /// Reads a topic's file: `title:` and `about:` between two lines of `---`, then the text.
-fn read(name: &str, text: &str, projects: bool) -> Topic {
+fn read(name: &str, text: &str, whose: Whose) -> Topic {
     let (mut title, mut about, mut body) = (name.replace('-', " "), String::new(), text);
     if let Some(rest) = text.strip_prefix("---\n")
         && let Some((head, after)) = rest.split_once("\n---\n")
@@ -90,7 +99,7 @@ fn read(name: &str, text: &str, projects: bool) -> Topic {
         name: name.to_string(),
         title,
         about,
-        projects,
+        projects: whose == Whose::Projects,
     };
     Topic {
         summary,
@@ -108,7 +117,7 @@ fn all(project: &Project) -> Vec<Topic> {
 pub(crate) fn read_all(ours: &[(&str, &str)], folder: &Path) -> Vec<Topic> {
     let mut topics: Vec<Topic> = ours
         .iter()
-        .map(|(name, text)| read(name, text, false))
+        .map(|(name, text)| read(name, text, Whose::Ours))
         .collect();
     let mut own: Vec<_> = std::fs::read_dir(folder)
         .into_iter()
@@ -125,7 +134,7 @@ pub(crate) fn read_all(ours: &[(&str, &str)], folder: &Path) -> Vec<Topic> {
         ) else {
             continue;
         };
-        let topic = read(name, &text, true);
+        let topic = read(name, &text, Whose::Projects);
         match topics.iter_mut().find(|ours| ours.summary.name == name) {
             Some(ours) => *ours = topic,
             None => topics.push(topic),

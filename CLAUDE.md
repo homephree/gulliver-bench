@@ -80,7 +80,7 @@ Gulliver itself is a sibling checkout at `../gulliver` and is used unchanged.
 ## Run and check
 
 ```bash
-tools/check.sh                                              # the page and its types, formatting, no warnings, clippy, every test, Corner Clinic by Gulliver
+tools/check.sh                                              # the page and its types, formatting, no warnings, clippy, every test, both examples by Gulliver
 tools/page-types.sh                                         # after changing what a command answers: writes web/src/answers.ts from the Rust structs
 cargo fmt --all && (cd web && npm run format)               # format the code: rustfmt for the program, Prettier for the page
 tools/build-web.sh && cargo build -j 4                      # after changing web/, build the page before the program
@@ -113,7 +113,7 @@ The repair, in the order proposed to the owner. Each is a step: do not begin one
 1. Formatting and lint checks. **Done.**
 2. Replace the hand-written server in `serve.rs` with a library, with honest status codes. **Done**, on `axum`.
 3. An error type; answers as structs that serialise; the page's types generated from them. **Done.** `bench_core::Error`
-   has five kinds, and `serve.rs` gives each its status. Each command's answer is a struct beside the function that
+   had five kinds then and has seven now (`ErrorKind`), and `serve.rs` gives each its status. Each command's answer is a struct beside the function that
    makes it, deriving `Serialize` and `ts_rs::TS`; `tools/page-types.sh` writes `web/src/answers.ts` from them, and no
    answer's shape is written by hand in the page. A new answer type needs `#[ts(export_to = "answers.ts")]`, and a new
    command a line in `crates/bench-core/src/bin/page-types.rs`. Left as they were: a command's **arguments** are still

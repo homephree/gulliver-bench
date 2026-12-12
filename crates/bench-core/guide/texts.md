@@ -27,8 +27,8 @@ The text arrives **in reading order, section by section**, so a large model star
 A document is a Markdown file that points at the model. It is where you explain: why a variant is proposed, what a
 map shows, what a reader should take from it.
 
-**Make a text of this**, above the text or a picture, starts one from what is on screen: the words as Markdown, or
-the picture. It goes into your own changes to the variant, in a `texts/` folder; looking at common, it goes into
+**Make a text of this**, under **Texts** in the list on the left, starts one from what is on screen: the words as
+Markdown, or the picture. Give it a title in the box above the button first, or it takes the view's. It goes into your own changes to the variant, in a `texts/` folder; looking at common, it goes into
 your variant `draft`. From then on the file is yours. The bench never writes over it.
 
 ```markdown

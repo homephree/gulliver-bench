@@ -10,8 +10,8 @@ and, for a schema, every model written with it.
 
 ## Where it is shown
 
-- When you make a change, the bar says what the change **broke**: what the check finds wrong now that it did not find
-  before.
+- When you make a change, a line at the foot of the window says what was changed and what the change **broke**: what
+  the check finds wrong now that it did not find before. It stays until you close it or make another change.
 - **Changes** lists the variant's changes, and shows beside each one what it broke that is still wrong.
 - Under the list is everything the check finds wrong in what the variant changes, whichever change it came from.
 

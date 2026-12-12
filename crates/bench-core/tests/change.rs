@@ -139,6 +139,11 @@ fn a_change_made_looking_at_common_goes_into_draft_and_common_is_untouched() {
     assert_eq!(changed["moved"], true);
     let file = format!("changes/{PERSON}/draft/0001-add-element-svc-evening.model.yaml");
     assert_eq!(changed["file"], file);
+    let added = changed["added"].as_str().unwrap();
+    assert!(
+        added.ends_with("/corner-clinic#svc-evening"),
+        "it says what there now is to select, by its id in full: {added}"
+    );
     assert_eq!(changed["broke"], json!([]));
 
     // The variant has it, common has not, and not one of common's files has changed.
@@ -696,6 +701,7 @@ fn offers_says_what_can_be_added_and_what_a_thing_may_be_given() {
     let removed = clinic.change(MODEL, "common", removal).unwrap();
     // The change says what it removed, so whoever had it selected knows it is gone.
     assert_eq!(removed["removed"], "staff-nurses");
+    assert!(removed["added"].is_null(), "and it added nothing");
     assert_eq!(
         offers(MODEL, "draft", None)["removed"],
         json!(["staff-nurses"])
@@ -703,6 +709,8 @@ fn offers_says_what_can_be_added_and_what_a_thing_may_be_given() {
     assert_eq!(offers(MODEL, "common", None)["removed"], json!([]));
     let back = clinic.model(json!({ "do": "put-back", "id": "staff-nurses" }));
     assert!(back["removed"].is_null(), "putting back removes nothing");
+    // And it says what is there again, so whoever put it back can go on with it.
+    assert!(back["added"].as_str().unwrap().ends_with("#staff-nurses"));
     assert_eq!(offers(MODEL, "draft", None)["removed"], json!([]));
 
     // A schema is offered its packages, what a property can hold, and a class's own properties.

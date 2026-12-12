@@ -200,6 +200,35 @@ fn a_change_to_a_shared_variant_is_its_makers_own_until_it_is_shared() {
 }
 
 #[test]
+fn the_stamp_follows_what_another_program_does_to_a_variant() {
+    let (bench, project) = shared_by_ann("stamp-outside");
+    let stamp = || {
+        let ask = json!({ "variant": "longer-hours" });
+        call(&bench, ANN, Command::Stamp, ask)["stamp"].clone()
+    };
+    let shared = stamp();
+    assert_eq!(stamp(), shared, "nothing changed, so the stamp is the same");
+
+    // Another program on the same folder, an agent acting for Ann or her own terminal, makes
+    // her first change of her own to the shared variant: a folder that was not there is now read.
+    let outside = Bench::open(&project).unwrap();
+    let hours = describe("staff-gps", "Five partners.");
+    change(&outside, ANN, "longer-hours", hours);
+    let changed = stamp();
+    assert_ne!(changed, shared, "her own folder for the variant appeared");
+
+    // And shares it: the folder is gone again, and the shared variant has a file more.
+    let ask = json!({ "variant": "longer-hours" });
+    call(&outside, ANN, Command::Share, ask);
+    let shared_again = stamp();
+    assert_ne!(
+        shared_again, changed,
+        "her own folder went into the shared one"
+    );
+    assert_ne!(shared_again, shared, "which now says more than it did");
+}
+
+#[test]
 fn a_fold_that_would_overrule_is_caught_before_it_is_written() {
     let (bench, project) = shared_by_ann("share-overrules");
     change(

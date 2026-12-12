@@ -16,7 +16,10 @@ button.
 
 - A variant that is not shared yet is asked for a name to share it under and a line saying what it is for. `draft`
   must be given a name of its own; any other keeps its name unless you give another.
-- A variant that is shared already keeps its name. Your changes are folded in after what is there.
+- A variant that is shared already keeps its name. Your changes are folded in after what is there. Until then the
+  list marks each of them *yours, not shared yet*.
+
+When it is done the sheet closes, and a line at the foot of the window says where your changes now are.
 
 Once it is shared, your own folder for it is gone, and the selector shows the variant as shared.
 

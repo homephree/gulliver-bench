@@ -36,6 +36,7 @@ import { Guide } from "./Guide";
 import { Find } from "./Find";
 import { Library, type Folds } from "./Library";
 import { Properties } from "./Properties";
+import { Said } from "./Said";
 import { noteRecent, useRemembered } from "./remembered";
 import { Start } from "./Start";
 import { Toolbar } from "./Toolbar";
@@ -71,8 +72,65 @@ interface Place {
   chosen: string | null;
 }
 const same = (a: Place, b: Place) => a.target === b.target && a.chosen === b.chosen;
+
+// What the page last did for the person, said in a line at the foot of the window: a change and
+// what the check says of it, something larger that was done, or why a change was not made.
+type Notice =
+  | { kind: "changed"; changed: Changed }
+  | { kind: "done"; says: string }
+  | { kind: "refused"; why: string };
 const within = (least: number, value: number, most: number) =>
   Math.min(most, Math.max(least, value));
+
+// The line at the foot of the window that says what was last done.
+function Noticed({
+  notice,
+  onGo,
+  onClose,
+}: {
+  notice: Notice;
+  onGo: (target: string, id: string) => void;
+  onClose: () => void;
+}) {
+  const wrong =
+    notice.kind === "refused" || (notice.kind === "changed" && notice.changed.broke.length > 0);
+  return (
+    <div id="made" className={wrong ? "problem" : ""}>
+      <button className="close" title="Close" aria-label="Close" onClick={onClose}>
+        ×
+      </button>
+      {notice.kind === "refused" && <Said text={notice.why} />}
+      {notice.kind === "done" && notice.says}
+      {notice.kind === "changed" && (
+        <>
+          Changed: <Said text={notice.changed.what} />.
+          {notice.changed.moved && (
+            <>
+              {" "}
+              It went into your variant <strong>{notice.changed.variant}</strong>, which is now on
+              screen. Common is as it was.
+            </>
+          )}
+          {notice.changed.broke.map((failure, i) => (
+            <div key={i}>
+              The check now says: <strong>{failure.target}</strong> <Said text={failure.message} />
+              {failure.things.map((thing) => (
+                <a
+                  key={thing.id}
+                  className="go-to"
+                  title="Go to it"
+                  onClick={() => onGo(failure.target, thing.id)}
+                >
+                  {thing.name} →
+                </a>
+              ))}
+            </div>
+          ))}
+        </>
+      )}
+    </div>
+  );
+}
 
 function First({
   project,
@@ -215,8 +273,7 @@ function Workspace({ project, onStart }: { project: ProjectSummary; onStart: () 
   // The version what is on screen is compared with, and whether the list of differences is up.
   const [against, setAgainst] = useState("");
   const [comparing, setComparing] = useState(false);
-  // What the last change did, or why it was not made.
-  const [made, setMade] = useState<{ changed: Changed | null; problem: string } | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
   // The texts of the version on screen; the one that is open, by name; and the thing picked while
   // it is, which may be of any schema or model the text points at.
   const [texts, setTexts] = useState<TextSummary[]>([]);
@@ -450,12 +507,14 @@ function Workspace({ project, onStart }: { project: ProjectSummary; onStart: () 
     try {
       const takes = { target: look.target, variant, change: asked };
       const changed = await call<Changed>("change", takes);
-      setMade({ changed, problem: "" });
+      setNotice({ kind: "changed", changed });
+      // What was added is selected, to go on with; what was removed is no longer there to be.
+      if (changed.added) setChosen(changed.added);
       if (changed.removed) setChosen(null);
       if (changed.variant === variant) read();
       else setVariant(changed.variant);
     } catch (e) {
-      setMade({ changed: null, problem: String(e) });
+      setNotice({ kind: "refused", why: String(e) });
     }
   };
   const newVariant = async (name: string, about: string) => {
@@ -578,7 +637,7 @@ function Workspace({ project, onStart }: { project: ProjectSummary; onStart: () 
           variants={variants}
           variant={variant}
           onVariant={(name) => {
-            setMade(null);
+            setNotice(null);
             setVariant(name);
           }}
           onNew={newVariant}
@@ -656,44 +715,10 @@ function Workspace({ project, onStart }: { project: ProjectSummary; onStart: () 
       <Splitter id="split-library" onDrag={(by) => widen("library", by)} />
       {problem && (
         <p id="trouble" className="problem">
-          {problem}
+          <Said text={problem} />
         </p>
       )}
-      {made && (
-        <div id="made" className={made.problem || made.changed?.broke.length ? "problem" : ""}>
-          <button className="close" title="Close" aria-label="Close" onClick={() => setMade(null)}>
-            ×
-          </button>
-          {made.problem}
-          {made.changed && (
-            <>
-              Changed: {made.changed.what}.
-              {made.changed.moved && (
-                <>
-                  {" "}
-                  It went into your variant <strong>{made.changed.variant}</strong>, which is now on
-                  screen. Common is as it was.
-                </>
-              )}
-              {made.changed.broke.map((failure, i) => (
-                <div key={i}>
-                  The check now says: <strong>{failure.target}</strong> {failure.message}
-                  {failure.things.map((thing) => (
-                    <a
-                      key={thing.id}
-                      className="go-to"
-                      title="Go to it"
-                      onClick={() => go(failure.target, thing.id)}
-                    >
-                      {thing.name} →
-                    </a>
-                  ))}
-                </div>
-              ))}
-            </>
-          )}
-        </div>
-      )}
+      {notice && <Noticed notice={notice} onGo={go} onClose={() => setNotice(null)} />}
       {reading ? (
         <main id="look" className="reading">
           <Document
@@ -775,12 +800,16 @@ function Workspace({ project, onStart }: { project: ProjectSummary; onStart: () 
           summary={current}
           turn={turn}
           onUndone={read}
+          onCompacted={read}
           onAdopted={() => {
             setListing(false);
+            setNotice({ kind: "done", says: `Adopted: common now says what ${variant} said.` });
             setVariant("common");
           }}
           onShared={(name) => {
             setListing(false);
+            const says = `Shared: your changes are in ${name}, where everyone on the project reads them.`;
+            setNotice({ kind: "done", says });
             if (name === variant) read();
             else setVariant(name);
           }}

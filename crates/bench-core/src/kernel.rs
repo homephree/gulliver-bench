@@ -31,6 +31,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
 use ts_rs::TS;
 
 /// What Gulliver found wrong, as the bench's error: the project's files are what it reads.
@@ -59,8 +60,9 @@ pub fn short(iri: &str) -> &str {
         .unwrap_or(iri)
 }
 
-/// A SELECT's answer: each cell as text, IRIs in full; an unbound cell is `None`.
+/// A SELECT's answer.
 pub struct Table {
+    /// A row for each solution: each cell as text, IRIs in full; an unbound cell is `None`.
     pub rows: Vec<Vec<Option<String>>>,
 }
 
@@ -90,7 +92,9 @@ pub struct Queried {
 /// things are its classes, and a class's `kind` is its package (`Class` when it has none); a
 /// model's are its elements, each with its class as `kind` and its literal properties as `details`.
 pub struct Seen {
+    /// The things, in the order of their ids.
     pub things: Vec<SeenThing>,
+    /// The links between them, in the order of where they leave, their name and where they arrive.
     pub links: Vec<SeenLink>,
 }
 
@@ -110,17 +114,33 @@ impl Seen {
         });
         Seen { things, links }
     }
+
+    /// Returns the id, in full, of the thing a person names by its id or the last part of it.
+    pub fn id_of(&self, named: &str) -> Option<String> {
+        let ids = self.things.iter().map(|thing| &thing.id);
+        ids.into_iter()
+            .find(|id| *id == named || short(id) == short(named))
+            .cloned()
+    }
 }
 
+/// One class or element, as Gulliver draws it.
 pub struct SeenThing {
+    /// Its id, in full.
     pub id: String,
+    /// A class's package, or an element's class, in full.
     pub kind: String,
+    /// The name Gulliver shows it by.
     pub label: String,
+    /// An element's literal properties, each with its values. A class has none.
     pub details: BTreeMap<String, Vec<String>>,
 }
 
+/// One link between two things, as Gulliver draws it.
 pub struct SeenLink {
+    /// The id of the thing it leaves.
     pub from: String,
+    /// The id of the thing it arrives at.
     pub to: String,
     /// The link's name in full: a property or a relationship type, or `extends` between classes.
     pub name: String,
@@ -148,7 +168,7 @@ pub struct Listed {
 /// Which library a kernel reads.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Reading {
-    /// Entries read in place of the library file's own. None means the library file's.
+    /// Entries read in place of the library file's own. With none, the library file's are read.
     pub instead: Vec<String>,
     /// Entries read after those: the folders of a variant, in the order they are read.
     pub after: Vec<String>,
@@ -159,6 +179,21 @@ pub struct Kernel {
     directory: PathBuf,
     reading: Reading,
     standing: Standing,
+    /// Which of the program's loads this is.
+    load: u64,
+}
+
+/// Counts the libraries this program has loaded, so that each load has a number of its own.
+static LOADS: AtomicU64 = AtomicU64::new(0);
+
+/// One state of a loaded library: which load it is, and how often Gulliver has rebuilt it since.
+/// Two editions are the same only when no file has been read again between them. A library
+/// loaded afresh is another edition even of the same folders, so a variant that gains or loses a
+/// folder, and is loaded again for it, is seen to have changed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Edition {
+    load: u64,
+    rebuilds: u64,
 }
 
 /// What became of one test when Gulliver ran it.
@@ -382,6 +417,7 @@ impl Kernel {
             directory: directory.to_path_buf(),
             reading,
             standing,
+            load: LOADS.fetch_add(1, Ordering::Relaxed),
         })
     }
 
@@ -423,11 +459,18 @@ impl Kernel {
         Ok(found.err().map(lines).unwrap_or_default())
     }
 
-    /// Looks at the files again and rebuilds if any changed. The answer counts the rebuilds, so it
-    /// changes when the library does.
-    pub fn refresh(&mut self) -> Result<u64, Error> {
+    /// Looks at the files again and rebuilds if any changed. The answer is the edition the
+    /// library is now in, which is another whenever the library has changed.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Project`] when Gulliver cannot read the library's files.
+    pub fn refresh(&mut self) -> Result<Edition, Error> {
         self.standing.refresh().map_err(problem)?;
-        Ok(self.standing.generation())
+        Ok(Edition {
+            load: self.load,
+            rebuilds: self.standing.generation(),
+        })
     }
 
     /// Lists what is on the library: every schema and model with its files, and the files that
