@@ -75,6 +75,10 @@ Gulliver itself is a sibling checkout at `../gulliver` and is used unchanged.
   page goes by the kind and never by the words.
 - `crates/gulliver-bench`: the one program: the window, `call`, `render`, `mcp` (`mcp.rs`), `serve` (`serve.rs`).
 - `web/`: the page. It draws what commands answer; which views and controls there are comes from `views`.
+  `App.tsx` is the start page or a project; `Workspace.tsx` is one open project and keeps what the person is looking
+  at; `reading.ts`, `picture.ts`, `selection.ts` and `trail.ts` are the hooks that ask the bench for what that shows;
+  `Bar.tsx`, `Library.tsx`, `Toolbar.tsx`, `Canvas.tsx`, `Properties.tsx` are its parts. The files stay flat in
+  `web/src`: the test that the page names no view reads that folder only.
 - `examples/corner-clinic`: the demo and test project, with a legend for its map.
 
 ## Run and check
@@ -125,8 +129,8 @@ The repair, in the order proposed to the owner. Each is a step: do not begin one
    attribute and text. A placed scene's shapes are structs (`PlacedBox`, `PlacedContainer`, `PlacedLink`, each on a
    `Frame`), and the theme's colours are `Tone::of(number)`. Tests read a picture with `roxmltree`, never by splitting
    its text. A new colour, dash or width goes in `look.rs` with a test; what the page and the tests read from a
-   picture is listed at the top of `draw.rs`. Left as they were: `place.rs`'s `spread` and `scene` are still long, and
-   a point is still a pair of numbers there.
+   picture is listed at the top of `draw.rs`. `place.rs`'s `spread` and `scene` were split into their steps on 2026-12-12 (`apart`, `put`, `unroute`, `routed`); a
+   point is still a pair of numbers there.
 5. The views as one list, each view's function beside its catalogue row; enums for layout and direction, and
    `library::Kind` in place of the `schema: bool` flag. **Done.** `views.rs` is now `views/`: one module a view,
    each holding its row of the catalogue (a `View`, called `VIEW`) and the function that makes it, and `VIEWS` in

@@ -978,7 +978,10 @@ Found and left, for the owner to place:
   (`gulliver list`, `--library`), which mean nothing in the window.
 - The refusal to share `draft` without a name says how to name it as a command's argument, in the page too.
 - On a large project the library list opens with everything unfolded, and the texts are far down it.
-- The code's long functions and the page's one large component (`Workspace`) were read and reported, not changed.
+- The code's long functions and the page's one large component (`Workspace`) were read and reported, and then, on
+  the owner's word, restructured the same day: `Operation` as a model's or a schema's, each command's sentence said
+  once as its documentation, the long functions split into their steps, and `Workspace` into hooks and parts.
+  Nothing the bench does changed: every picture of both examples was drawn byte for byte as before.
 
 ## 13. Decisions
 
