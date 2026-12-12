@@ -13,6 +13,7 @@ from the command line, to an agent and to a browser.
   the owner decided.
 - [CHANGELOG.md](CHANGELOG.md): what each version changed.
 - [docs/PROPOSAL.md](docs/PROPOSAL.md): the owner's proposal it is worked out from, as written.
+- [docs/QUERY-VIEWS.md](docs/QUERY-VIEWS.md): the design of the next phase, views made by asking. Not begun.
 
 The guide is in the program, behind **?**, and begins with what the program is and how to install it. Its topics are the
 files in `crates/bench-core/guide/`.

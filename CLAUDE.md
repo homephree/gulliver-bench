@@ -8,6 +8,8 @@ Gulliver itself is a sibling checkout at `../gulliver` and is used unchanged.
 - [DESIGN.md](DESIGN.md): the whole design. §12 the order of building (B0 to B8), §13 the decisions taken, §14 what
   is left out and where it is kept.
 - [docs/PROPOSAL.md](docs/PROPOSAL.md): the owner's proposal, as written. Do not edit it.
+- [docs/QUERY-VIEWS.md](docs/QUERY-VIEWS.md): the design of the next phase (steps Q1 to Q4). Not begun: its §9 is for the
+  owner to decide first.
 
 ## Where the build stands (2026-12-12)
 
