@@ -332,6 +332,8 @@ pub struct Changes {
     /// Which of its files `compact` has something to do with: the person's own changes, the
     /// shared ones, both or neither.
     pub compact: Vec<compact::Of>,
+    /// Whether `adopt` has anything to fold into common: the variant is shared.
+    pub adopt: bool,
 }
 
 /// What `undo` answers.
@@ -619,6 +621,7 @@ pub fn changes(desk: &mut Desk, person: &str, ask: &OfVariant) -> Result<Changes
         failures,
         undo: undo.map(|file| project.shown(&file)),
         compact: compact::offered(&folders),
+        adopt: folders.shared.is_dir(),
     })
 }
 

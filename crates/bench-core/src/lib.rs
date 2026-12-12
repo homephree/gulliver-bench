@@ -3,6 +3,7 @@
 //! commands, and the guide. The window, the command line and the agent all reach
 //! it the same way: `Bench::call`, with who is asking, a [`Command`] and its arguments.
 
+pub mod adopt;
 pub mod change;
 pub mod check;
 pub mod commands;
@@ -19,6 +20,7 @@ pub mod project;
 pub mod proof;
 pub mod setup;
 pub mod share;
+pub mod tested;
 pub mod thing;
 pub mod variant;
 pub mod views;

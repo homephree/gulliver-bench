@@ -171,7 +171,7 @@ impl TryFrom<String> for Target {
 }
 
 /// Every test file under a directory, in name order.
-fn test_files(directory: &Path, found: &mut Vec<std::path::PathBuf>) {
+pub(crate) fn test_files(directory: &Path, found: &mut Vec<std::path::PathBuf>) {
     let Ok(entries) = std::fs::read_dir(directory) else {
         return;
     };

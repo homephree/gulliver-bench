@@ -18,12 +18,12 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 
 /// One part of a compacted schema.
-pub(super) struct Folded {
+pub(crate) struct Folded {
     /// The package whose classes it declares. The part with none holds link types, lists of
     /// allowed values, and classes in no package.
-    pub(super) package: Option<String>,
+    pub(crate) package: Option<String>,
     /// The part.
-    pub(super) part: SchemaPart,
+    pub(crate) part: SchemaPart,
 }
 
 /// The parts read together: one for each package. A fold is a run of these, each read after the
@@ -198,15 +198,36 @@ pub(super) fn folded(
         .iter()
         .map(|file| kernel::read_schema(file))
         .collect::<Result<_, _>>()?;
+    let package = class_packages(whole, target)?;
+    Ok(fold_parts(target, &package, parts))
+}
+
+/// Reads the package each class of a schema is in, as the schema resolves, by the class's name.
+///
+/// # Errors
+///
+/// [`Error::Project`] when Gulliver cannot read the schema.
+pub(crate) fn class_packages(
+    whole: &mut Kernel,
+    target: &Target,
+) -> Result<HashMap<String, String>, Error> {
     let resolved = views::whole(whole, target, "name")?.package;
-    let package: HashMap<String, String> = resolved
-        .into_iter()
-        .map(|(class, package)| (short(&class).to_string(), package))
-        .collect();
+    let named = |(class, package): (String, String)| (short(&class).to_string(), package);
+    Ok(resolved.into_iter().map(named).collect())
+}
+
+/// Folds parts of one schema, in the order they are read, into the fewest that say the same:
+/// one for each package, and a later one only where something is said a second time that a part
+/// can say once.
+pub(crate) fn fold_parts(
+    target: &Target,
+    package: &HashMap<String, String>,
+    parts: Vec<SchemaPart>,
+) -> Vec<Folded> {
     let imports = parts.iter().map(|part| &part.imports);
     let mut fold = Fold {
         blank: kernel::schema_part(&target.id, crate::change::gathered(imports)),
-        package: &package,
+        package,
         runs: vec![Together::new()],
     };
     for part in parts {
@@ -214,8 +235,7 @@ pub(super) fn folded(
     }
     let said = fold.runs.into_iter().flatten();
     let folded = |(package, part): (Option<String>, SchemaPart)| Folded { package, part };
-    Ok(said
-        .filter(|(_, part)| says_something(part))
+    said.filter(|(_, part)| says_something(part))
         .map(folded)
-        .collect())
+        .collect()
 }

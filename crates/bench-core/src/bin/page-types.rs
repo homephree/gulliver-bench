@@ -44,6 +44,7 @@ fn main() -> Result<(), ExportError> {
     guide::Topic::export_all(&config)?;
     commands::CommandSummary::export_all(&config)?;
     bench_core::compact::Compacted::export_all(&config)?;
+    bench_core::adopt::Adopted::export_all(&config)?;
     // What a call that is refused sends in place of an answer.
     bench_core::Refused::export_all(&config)?;
     Ok(())

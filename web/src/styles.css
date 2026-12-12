@@ -970,12 +970,14 @@ main tr.absent th code {
 }
 #overrules ul,
 #compacted ul,
+#adopt ul,
 #compared ul {
   padding-left: 0;
   list-style: none;
 }
 #overrules li,
 #compacted li,
+#adopt li,
 #compared li {
   padding: 5px 0;
   border-bottom: 1px solid var(--line);
@@ -1089,4 +1091,29 @@ main tr.absent th code {
 #tables th del {
   color: #c03a3a;
   font-weight: 400;
+}
+
+/* Adopting: common's tests on the variant, each with what became of it. */
+#adopt {
+  margin: 12px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+#adopt h4 {
+  margin: 10px 0 2px;
+  font-size: 12px;
+}
+#adopt .outcome {
+  display: inline-block;
+  min-width: 3.4em;
+  font-weight: 600;
+}
+#adopt li.fail .outcome,
+#adopt li.error .outcome,
+#adopt li.xpass .outcome {
+  color: var(--bad, #b04545);
+}
+#adopt li.pass .outcome {
+  color: var(--good, #2f7d4f);
 }

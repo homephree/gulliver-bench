@@ -23,11 +23,15 @@ pub use gulliver::model::schema_source::{
     ClassSource as ClassPart, EnumSource as ListPart, PropertySource as PropertyPart,
     RelationshipSource as LinkTypePart, SchemaSource as SchemaPart,
 };
-use gulliver::model::standing::Standing;
+use gulliver::model::standing::{self, Standing};
 use gulliver::model::view::RawSelection;
 use gulliver::model::workspace::{Cell, QueryOutcome, QueryRequest, Workspace};
+use gulliver::testing::{self, TestFormat, TestOptions};
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use ts_rs::TS;
 
 /// What Gulliver found wrong, as the bench's error: the project's files are what it reads.
 fn problem(document: DiagnosticDocument) -> Error {
@@ -133,6 +137,102 @@ pub struct Kernel {
     directory: PathBuf,
     reading: Reading,
     standing: Standing,
+}
+
+/// What became of one test when Gulliver ran it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export_to = "answers.ts", rename_all = "lowercase")]
+pub enum TestOutcome {
+    /// It holds.
+    Pass,
+    /// It does not hold: the answer is not the one it expects.
+    Fail,
+    /// It could not be run: its query is wrong, or the target cannot be read.
+    Error,
+    /// It was not run, as the test itself says.
+    Skip,
+    /// It does not hold, as the test itself says it would not.
+    Xfail,
+    /// It holds, though the test says it would not.
+    Xpass,
+}
+
+impl TestOutcome {
+    /// Returns whether a test that came to this is unmet.
+    pub fn is_unmet(self) -> bool {
+        matches!(
+            self,
+            TestOutcome::Fail | TestOutcome::Error | TestOutcome::Xpass
+        )
+    }
+}
+
+/// One test of a test file, run.
+#[derive(Debug, Clone, Deserialize)]
+pub struct TestRun {
+    /// The test's id, as its file gives it.
+    pub id: String,
+    /// What became of it.
+    pub outcome: TestOutcome,
+    /// What went wrong, or what was found in place of what was expected.
+    #[serde(default)]
+    pub detail: Option<String>,
+}
+
+/// Gulliver's report of a run of tests, as much of it as the bench reads.
+#[derive(Deserialize)]
+struct TestReport {
+    suites: Vec<TestSuite>,
+}
+
+/// One test file of a report.
+#[derive(Deserialize)]
+struct TestSuite {
+    tests: Vec<TestRun>,
+}
+
+/// Held while Gulliver's test runner has a library of the bench's: it finds its library in one
+/// place for the whole program, so two runs must not be made at once.
+static TESTING: Mutex<()> = Mutex::new(());
+
+/// Runs one test file on a schema or a model, as Gulliver's `test` does, on the library found
+/// from `directory` as `reading` says.
+///
+/// # Errors
+///
+/// [`Error::Project`] when Gulliver cannot read the library, the target or the test file.
+pub fn test(
+    directory: &Path,
+    reading: &Reading,
+    target: &Target,
+    file: &Path,
+) -> Result<Vec<TestRun>, Error> {
+    let kernel = Kernel::open(directory, reading.clone())?;
+    let options = TestOptions {
+        tests: vec![file.display().to_string()],
+        format: TestFormat::Yaml,
+        ..Default::default()
+    };
+    let alone = TESTING
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    standing::install(kernel.standing);
+    let ran = testing::run_test_command(Path::new(&target.to_string()), &options);
+    standing::uninstall();
+    drop(alone);
+    let _ = gulliver::diagnostic::take_warnings();
+    let (report, _) = ran.map_err(problem)?;
+    let report: TestReport = serde_saphyr::from_str(&report).map_err(|problem| {
+        Error::Internal(format!(
+            "Gulliver's report of its tests cannot be read: {problem}"
+        ))
+    })?;
+    Ok(report
+        .suites
+        .into_iter()
+        .flat_map(|suite| suite.tests)
+        .collect())
 }
 
 /// Reads one model file as Gulliver does.

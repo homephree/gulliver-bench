@@ -1,8 +1,10 @@
 # The library of Corner Clinic: what common is (see `gulliver doc library`).
 # PHASe is a sibling checkout of this repository (../phase from the repository's root). Only its core is used: one schema id,
 # `phase`, one file for each package. It is read and never written.
+# `schemas/` is where a variant's changes to the schema land when the variant is adopted: PHASe itself is never written.
 library:
   - "../../../phase/schemas/core/*.schema.yaml"
+  - "schemas/*.schema.yaml"
   - "models/*.model.yaml"
 
 # Ids that state no namespace get <base>/<kind>/<id>#.

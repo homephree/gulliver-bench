@@ -13,10 +13,13 @@
 mod model;
 mod schema;
 
+pub(crate) use model::{bare, element_packages};
+pub(crate) use schema::{Folded, class_packages, fold_parts};
+
 use crate::Error;
 use crate::change::{self, Heading};
 use crate::commands::library_directory;
-use crate::kernel::{Kernel, Reading};
+use crate::kernel::{Kernel, ModelPart, Reading, SchemaPart};
 use crate::library::{Kind, Target};
 use crate::project::Project;
 use crate::proof::{Difference, Graphs};
@@ -106,6 +109,46 @@ pub(crate) fn offered(folders: &Folders) -> Vec<Of> {
     offered.map(|(of, _)| of).collect()
 }
 
+/// What one compacted file says: a part of a model, or of a schema.
+pub(crate) enum Part {
+    /// A model's difference: what is declared, and what is taken away.
+    Model(Box<ModelPart>),
+    /// A schema's declarations.
+    Schema(Box<SchemaPart>),
+}
+
+/// One compacted file before it is written: a schema or model, a package of it, and what the
+/// file is to say.
+pub(crate) struct Piece {
+    /// The schema or model.
+    pub(crate) target: Target,
+    /// The package, or nothing for what is in none.
+    pub(crate) package: Option<String>,
+    /// What it says.
+    pub(crate) part: Part,
+}
+
+/// Works out what a shared variant says as the fewest parts: what compacting it would write.
+/// Nothing is written.
+///
+/// # Errors
+///
+/// [`Error::Invalid`] when the variant shares no changes, or holds something the bench cannot
+/// write again; [`Error::Project`] when Gulliver cannot read it.
+pub(crate) fn pieces_of_shared(project: &Project, name: &str) -> Result<Vec<Piece>, Error> {
+    let shared = Folders::of(project, "", name).shared;
+    let compaction = Compaction {
+        person: String::new(),
+        variant: name.to_string(),
+        of: Of::Shared,
+        old: variant::change_files(&shared),
+        folder: shared,
+        beneath: Vec::new(),
+        above: Vec::new(),
+    };
+    compaction.pieces(&library_directory(project))
+}
+
 /// One file a compaction writes.
 #[derive(Debug, Clone)]
 struct NewFile {
@@ -162,7 +205,7 @@ fn reading<'a>(folders: impl Iterator<Item = &'a PathBuf>) -> Reading {
 }
 
 /// Makes a name fit to be part of a file's name.
-fn fit(name: &str) -> String {
+pub(crate) fn fit(name: &str) -> String {
     let fit = |c: char| match c {
         c if c.is_ascii_alphanumeric() => c.to_ascii_lowercase(),
         _ => '-',
@@ -245,6 +288,47 @@ impl Compaction {
     /// [`Error::Invalid`] when the old files hold something the bench cannot write again, and
     /// [`Error::Project`] when Gulliver cannot read the variant.
     fn files(&self, directory: &Path) -> Result<Vec<NewFile>, Error> {
+        let mut new: Vec<NewFile> = Vec::new();
+        let mut headed: Vec<Target> = Vec::new();
+        for piece in self.pieces(directory)? {
+            let files = self.files_of(&piece.target);
+            let text = match &piece.part {
+                Part::Model(part) => change::yaml(part)?,
+                Part::Schema(part) => change::yaml(part)?,
+            };
+            // What the changes broke when they were made is kept with the first of their files.
+            let first = !headed.contains(&piece.target);
+            let broke: String = files
+                .iter()
+                .filter(|_| first)
+                .map(|file| Heading::read(file).broke())
+                .collect();
+            headed.push(piece.target.clone());
+            let heading = self.heading(&piece.target, piece.package.as_deref(), &files);
+            let within = piece.package.map(|package| format!("-{}", fit(&package)));
+            let name = format!(
+                "{:04}-{COMPACT}-{}{}.{}.yaml",
+                new.len() + 1,
+                fit(&piece.target.id),
+                within.unwrap_or_default(),
+                piece.target.kind
+            );
+            new.push(NewFile {
+                name,
+                text: format!("{heading}{broke}{text}"),
+            });
+        }
+        Ok(new)
+    }
+
+    /// Works out what the old files say as the fewest parts: for each schema and model they
+    /// change, one for each package.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Invalid`] when the old files hold something the bench cannot write again, and
+    /// [`Error::Project`] when Gulliver cannot read the variant.
+    fn pieces(&self, directory: &Path) -> Result<Vec<Piece>, Error> {
         let mut beneath = Kernel::open(directory, reading(self.beneath.iter()))?;
         let with = self.beneath.iter().chain([&self.folder]);
         let mut whole = Kernel::open(directory, reading(with))?;
@@ -254,42 +338,29 @@ impl Compaction {
                 targets.push(target);
             }
         }
-        let mut new: Vec<NewFile> = Vec::new();
-        for target in &targets {
-            let files = self.files_of(target);
-            let parts: Vec<(Option<String>, String)> = match target.kind {
+        let mut pieces: Vec<Piece> = Vec::new();
+        for target in targets {
+            let files = self.files_of(&target);
+            match target.kind {
                 Kind::Model => {
-                    let parts = model::difference(&mut beneath, &mut whole, target, &files)?;
-                    let text = |(package, part)| Ok((package, change::yaml(&part)?));
-                    parts.into_iter().map(text).collect::<Result<_, Error>>()?
+                    let parts = model::difference(&mut beneath, &mut whole, &target, &files)?;
+                    pieces.extend(parts.into_iter().map(|(package, part)| Piece {
+                        target: target.clone(),
+                        package,
+                        part: Part::Model(Box::new(part)),
+                    }));
                 }
                 Kind::Schema => {
-                    let parts = schema::folded(&mut whole, target, &files)?;
-                    let text =
-                        |folded: schema::Folded| Ok((folded.package, change::yaml(&folded.part)?));
-                    parts.into_iter().map(text).collect::<Result<_, Error>>()?
+                    let parts = schema::folded(&mut whole, &target, &files)?;
+                    pieces.extend(parts.into_iter().map(|folded| Piece {
+                        target: target.clone(),
+                        package: folded.package,
+                        part: Part::Schema(Box::new(folded.part)),
+                    }));
                 }
-            };
-            // What the changes broke when they were made is kept with the first of their files.
-            let mut broke: String = files
-                .iter()
-                .map(|file| Heading::read(file).broke())
-                .collect();
-            for (package, text) in parts {
-                let heading = self.heading(target, package.as_deref(), &files);
-                let within = package.map(|package| format!("-{}", fit(&package)));
-                let name = format!(
-                    "{:04}-{COMPACT}-{}{}.{}.yaml",
-                    new.len() + 1,
-                    fit(&target.id),
-                    within.unwrap_or_default(),
-                    target.kind
-                );
-                let text = format!("{heading}{}{text}", std::mem::take(&mut broke));
-                new.push(NewFile { name, text });
             }
         }
-        Ok(new)
+        Ok(pieces)
     }
 
     /// Returns the folder new files are written into before they are proved: beside the folder

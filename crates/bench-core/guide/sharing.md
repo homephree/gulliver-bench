@@ -41,6 +41,9 @@ says now, what it would say, and who put it there. Then it is your choice:
 
 What you shared yourself you may change again without being asked.
 
+A test file you changed for the variant, in a `tests/` folder of your own changes to it, is shared with it (see
+*Adopting a variant*).
+
 ## With no server
 
 "Everyone on the project" is everyone who can read the project folder: a shared drive, or a repository the team

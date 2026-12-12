@@ -9,9 +9,9 @@ Gulliver itself is a sibling checkout at `../gulliver` and is used unchanged.
   is left out and where it is kept.
 - [docs/PROPOSAL.md](docs/PROPOSAL.md): the owner's proposal, as written. Do not edit it.
 
-## Where the build stands (2026-12-10)
+## Where the build stands (2026-12-12)
 
-**B0, the frame, B1, looking, B2, changing, B2a, using it, and B3, sharing and comparing, are built** (DESIGN.md §12, "What B0 built" to "What B3 built"). B4 to B8 are not begun.
+**B0, the frame, B1, looking, B2, changing, B2a, using it, B3, sharing and comparing, B4, compacting, and B5, adopting, are built** (DESIGN.md §12, "What B0 built" to "What B5 built"). B6 to B8 are not begun.
 
 - `crates/bench-view`: view data to ELK to SVG. Knows no Gulliver.
 - `crates/bench-core`: the project file, Gulliver linked in (`kernel.rs` only), the library by package, the views
@@ -35,6 +35,12 @@ Gulliver itself is a sibling checkout at `../gulliver` and is used unchanged.
   schema and model in two readings, compared; B5 uses it too). Nothing is replaced unless the proof finds no
   difference. `kernel.rs` gives things and links in an order of its own (`Seen::in_order`), so that the same model
   draws the same however its files are split. In the page: Compact in `Changes.tsx`.
+- Adopting (B5) in `bench-core`: `adopt/mod.rs` (the command: tests, the plan of common's files, the staging
+  folder, the two proofs, the write with a way back, the variant taken away), `adopt/model.rs` (a compacted part
+  carried out on common's own model files), `adopt/schema.rs` (a compacted part as a file of common's), `tested.rs`
+  (common's tests with the variant's in their place, run by Gulliver's own runner through `kernel::test`, each
+  said to be added, changed or removed). **This is the only code that writes common's own files**, and it writes
+  none outside the project folder. In the page: `Adopt.tsx`, in the Changes sheet.
 - What became of a thing (0.6.0) is said one way and worked out in one place. `bench_view::Change` is the word:
   `added`, `changed`, `removed`. `compare/comparison.rs` has `Comparison`, every thing that differs between two
   versions of one target and what differs in each, made once by `Comparison::between` from what each version says

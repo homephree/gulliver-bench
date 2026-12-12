@@ -684,6 +684,10 @@ function Workspace({ project, onStart }: { project: ProjectSummary; onStart: () 
           summary={current}
           turn={turn}
           onUndone={read}
+          onAdopted={() => {
+            setListing(false);
+            setVariant("common");
+          }}
           onShared={(name) => {
             setListing(false);
             if (name === variant) read();

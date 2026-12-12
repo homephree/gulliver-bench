@@ -52,7 +52,7 @@ who made the changes in it and when it was compacted. **Changes** lists it as on
   changes. Compact when you are sure of what is there.
 - Sharing, comparing and every view work as before: a compacted variant is a variant.
 
-Compacting is also the first step of adopting a variant into common.
+Adopting a variant into common compacts it first, in memory: see *Adopting a variant*.
 
 ## From the command line
 

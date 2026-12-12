@@ -3,6 +3,26 @@
 The bench is versioned by [Semantic Versioning](https://semver.org). What counts as its public face, and when each
 number moves, is in CLAUDE.md under "Versions". Newest first.
 
+## 0.9.0 (2026-12-12)
+
+B5, adopt: common moved on by a variant, under common's tests and a proof.
+
+- Added: `adopt` folds a shared variant into common's own files and takes the variant out of `variants/`. It takes
+  the `variant` and `write`: without `write: yes` it writes nothing and says what adopting would do. Common's
+  tests are run on the variant first, and any that does not hold stops it. The variant is compacted in memory, each
+  part is carried out on common's file for that package or becomes a file, and the result is proved to say what
+  the variant said, before anything is written and again after; if the second proof fails every file is put back.
+  The answer's `outcome` is `ready`, `adopted`, `tests-unmet`, `not-the-same` or `not-read`.
+- Added: a variant may carry test files of its own, in a `tests/` folder, which are read in place of common's of
+  the same name when it is adopted. `adopt` shows each test as `added`, `changed` or `removed` by the variant, and
+  the variant's file becomes common's.
+- Changed: `share` carries the test files in `changes/<person>/<variant>/tests/` into the shared variant.
+- Added: `changes` says in `adopt` whether the variant can be adopted. The Changes sheet has **Adopt into common**.
+- Changed: Corner Clinic's `gulliver.yaml` reads `schemas/*.schema.yaml`, where an adopted change to the schema
+  lands. A project whose schema lies outside its folder needs such an entry before a variant that changes the
+  schema can be adopted; without it `adopt` answers `not-read` and keeps nothing.
+- Added: the guide topic `adopting`.
+
 ## 0.8.0 (2026-12-11)
 
 B4, compact: a long variant made short, and proved to say the same.

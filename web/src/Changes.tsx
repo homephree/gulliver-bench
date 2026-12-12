@@ -10,6 +10,7 @@ import {
   type Shared,
   type VariantSummary,
 } from "./bench";
+import { Adopt } from "./Adopt";
 
 /// How many of the statements that differ are shown. The answer holds them all.
 const DIFFERENCES_SHOWN = 12;
@@ -31,6 +32,7 @@ export function Changes({
   summary,
   turn,
   onUndone,
+  onAdopted,
   onShared,
   onGo,
   onGuide,
@@ -42,6 +44,8 @@ export function Changes({
   /// Counts the times the library has been read again, so the list is too.
   turn: number;
   onUndone: () => void;
+  /// Called when the variant has been adopted into common, and is gone.
+  onAdopted: () => void;
   /// Called when the person's changes have been shared, with the name they are shared under.
   onShared: (name: string) => void;
   /// Goes to a thing a failure of the check names.
@@ -257,6 +261,7 @@ export function Changes({
             </li>
           ))}
         </ol>
+        {listed?.adopt && <Adopt variant={variant} onAdopted={onAdopted} onGuide={onGuide} />}
         {listed && (
           <>
             <h3>

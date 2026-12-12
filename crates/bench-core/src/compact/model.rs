@@ -25,7 +25,7 @@ type Says = BTreeSet<(String, Term)>;
 type Reading = BTreeMap<String, Says>;
 
 /// Returns a name without the label before it: `Service` of `phase:Service`.
-fn bare(written: &str) -> &str {
+pub(crate) fn bare(written: &str) -> &str {
     written.rsplit(':').next().unwrap_or(written)
 }
 
@@ -355,6 +355,12 @@ fn packages(kernel: &mut Kernel, target: &Target) -> HashMap<String, String> {
         .into_iter()
         .filter_map(pair)
         .collect()
+}
+
+/// Reads the package of each class a model's elements may be of, by the class's name.
+pub(crate) fn element_packages(kernel: &mut Kernel, target: &Target) -> HashMap<String, String> {
+    let named = |(class, package): (String, String)| (short(&class).to_string(), package);
+    packages(kernel, target).into_iter().map(named).collect()
 }
 
 /// Writes the difference `files` make to a model as the fewest parts that say it: one for each

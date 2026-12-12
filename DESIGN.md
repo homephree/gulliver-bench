@@ -168,13 +168,17 @@ Any two of common and the variants can be compared. A comparison is three things
 **Adopt** folds a shared variant into common. It is how common moves on, and the only time the bench writes common's files.
 
 - **Common's tests decide.** Common carries its regression tests in `tests/`. The bench runs them on the variant before anything
-  is written. Each must either still pass, or have been changed by the variant itself: a test is a file, so a variant that means
-  to change an answer changes the test that holds it, and that change is shown as part of what is being adopted. A test that
-  fails and was not changed stops the adoption, and the bench says which.
-- **It is compacted first**, so what is folded in is one file for each id and package. Each is merged into common's own file for
-  that id and package, or becomes it.
+  is written, and every one must hold. A test is a file, so a variant that means to change an answer carries its own file of
+  the same name, in `variants/<V>/tests/`, which is read in place of common's; each test is shown with what the variant did to
+  it (added, changed, removed), as part of what is being adopted. A test that does not hold stops the adoption, and the bench
+  says which.
+- **It is compacted first**, in memory, so what is folded in is one part for each id and package. A model's part is carried
+  out on common's own file for that package, or becomes it; a schema's part joins common as a file, or is folded into the file
+  common has for exactly that package. No file outside the project folder is written.
 - **It is proved**, as compacting is: common after the adoption must resolve to the same graph the variant did before. If it
-  does not, nothing is written.
+  does not, nothing is written. It is proved twice: on common's files as they would be, before any is written, and on the
+  library as it is afterwards; if the second fails, every file is put back.
+- **It looks before it writes.** `adopt` writes only when told to; otherwise it says what adopting would do.
 - The variant's folder then leaves `variants/`: what it said is common now. Anyone's unshared changes to it stay in their own
   folder, as a variant of their own on the new common.
 - In this phase anyone on the project may adopt. With sign-in it becomes something a role allows.
@@ -724,6 +728,69 @@ What it does not do, and what it costs:
   shared variant. On Corner Clinic that is a second or two.
 - The count of statements is not compared, only which are made: Gulliver writes the shapes it checks by once for
   each file, and they have no ids.
+
+### What B5 built (2026-12-12)
+
+Adopting: common moved on by a variant, under common's tests and the proof. Version 0.9.0.
+
+- **Adopt** (§4.8, `adopt/`): `adopt` takes a shared `variant` and `write`: `no` (the default: say what adopting
+  would do, and write nothing) or `yes`. The answer has an `outcome` (`ready`, `adopted`, `tests-unmet`,
+  `not-the-same`, `not-read`), each of common's `tests` with what became of it and what the variant did to it,
+  common's `files` with how each is written (`merged`, `new`, `replaced`), what `differs` when the proof fails, and
+  the new files the library does not read (`unread`).
+- **Common's tests, run on the variant** (`tested.rs`; Gulliver's own test runner, through `kernel::test`). The
+  tests in force are common's test files with the variant's file of the same name, in `variants/<V>/tests/`, in
+  its place. Each file is for the schema or model its `id:` names, or its file's name. Each test is compared by id
+  with common's, so the answer says `added`, `changed` or `removed`; a removed test is listed and not run. Any test
+  that does not hold stops the adoption: outcome `tests-unmet`, and no file is worked out. `share` now carries a
+  person's `changes/<P>/<V>/tests/` into the shared variant.
+- **Compacted first, in memory** (`compact::pieces_of_shared`): the variant's files in `variants/` are not touched
+  until the adoption is made.
+- **A model's part is carried out on common's own files** (`adopt/model.rs`): a `retract` removes the element from
+  the file that declares it, `unset` and `unlink` remove the values and links where the element lies, what an
+  element is declared to say is merged into it, and a new element goes to the file holding most elements of its
+  package, or to a new file `<model>-<package>.model.yaml`. Common's files take nothing away afterwards. Only the
+  files touched are written.
+- **A schema's part joins common as a file** (`adopt/schema.rs`): `<schema>-<package>.schema.yaml`, beside common's
+  files of the schema that lie in the project, or in the project's `schemas/`. It is folded into a file of common's
+  only when that file lies in the project and holds exactly that package. A schema read from outside the project
+  (PHASe) is never written: it gains a file in the project. Corner Clinic's `gulliver.yaml` has a
+  `schemas/*.schema.yaml` entry for that; the bench does not edit `gulliver.yaml`.
+- **Proved twice** (`proof.rs`). The files as they would be are written into `variants/.<name>-adopting/`, which
+  nothing reads; Gulliver reads the library with each of its files, the copy in place of one written again, and
+  the new ones, and every statement is compared with the variant's. If anything differs: `not-the-same`, nothing
+  written. Told to write, the files are written with what was there kept, and the library as it now is is proved
+  again; if it differs every file is put back (and a folder made for one taken away), and the outcome is `not-read`
+  when a new file is not among those the library reads, else `not-the-same`.
+- **The variant leaves `variants/`**: its change files, `variant.yaml` and its test files are removed, and the
+  folder if nothing else is in it. A test file the variant changed becomes common's. Unshared changes stay in
+  `changes/<person>/<V>/`, a variant of the person's own on the new common, and read as they did.
+- **`changes` says `adopt`** when the variant is shared, and the Changes sheet shows **Adopt into common**
+  (`Adopt.tsx`): look first, then adopt. The page holds no rule of its own.
+- Checked by `tests/adopting.rs`: a variant that changes the schema and three packages of the model is adopted, and
+  common says what it said (text and tables of both), with the variant gone, only the named files written and no
+  `retract` in them; looking writes nothing; **an unmet test stops it**; **a changed test is shown**, passes in its
+  changed form and becomes common's; **the graphs are equal** or nothing is adopted (a hand-written link with an id
+  of its own); a new file the library does not read is put back; unshared changes stay and read the same; only a
+  shared variant is adopted.
+- Guide: `adopting`.
+
+What it does not do, and what it costs:
+
+- A file of common's that is written is written afresh from what Gulliver reads of it: the comments at its head are
+  kept; comments further in, the order of keys and the layout are not.
+- What the bench itself cannot write (as B4) cannot be adopted: the proof finds it and nothing is written.
+- Other variants are not looked at. One that takes away, or changes, what the adopted variant also removed is
+  refused by Gulliver afterwards until its file is mended. The bench does not yet say which variants those are.
+- The files are written one after another, not in one step. If the program is stopped between them, common is part
+  written and the files as they should be are in `variants/.<name>-adopting/`. A project in a repository can be
+  put back from it.
+- A test the variant changed must hold in its changed form. The bench shows that it was changed; whether the change
+  is right is for the people adopting to say.
+- Tests are run on the variant before the adoption, not on common after it: the proof says common is the same
+  graph, so they would answer the same.
+- Gulliver is asked to read the library five times to look, and once more to write.
+- Anyone may adopt (§4.8). No one is asked twice beyond the look-then-write of the page.
 
 ## 13. Decisions
 

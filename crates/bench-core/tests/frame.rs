@@ -48,6 +48,9 @@ fn example(command: Command, folder: &Path) -> Vec<Value> {
         Command::Changes | Command::Undo => vec![json!({ "variant": "draft" })],
         Command::Share => vec![json!({ "variant": "evening" })],
         Command::Compact => vec![json!({ "variant": "draft" })],
+        // Adopting is the one command that writes common's own files, and only when it is told
+        // to (`tests/adopting.rs`). Here it says what it would do, and writes nothing.
+        Command::Adopt => vec![json!({ "variant": "evening" })],
         Command::Compare => vec![
             json!({ "to": "evening" }),
             json!({ "from": "evening", "to": "draft", "target": "model:@corner-clinic" }),
@@ -456,6 +459,7 @@ fn the_guide_lists_its_topics_and_a_project_may_add_its_own() {
             "editing",
             "sharing",
             "compacting",
+            "adopting",
             "comparing",
             "reading-a-check",
             "where-files-go",

@@ -11,6 +11,7 @@ use crate::compare::{Change, Comparison, Detail, Said, ThingCompared, What};
 use crate::kernel::{Kernel, Reading, short};
 use crate::library::Target;
 use crate::project::Project;
+use crate::tested::TESTS_FOLDER;
 use crate::variant::{self, ABOUT_FILE, DRAFT, Folders, Variant};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -125,6 +126,16 @@ fn shared_name(project: &Project, person: &str, from: &str, ask: &Ask) -> Result
     }
 }
 
+/// Lists the test files a person changed in a variant, each with its name under the variant's
+/// `tests/` folder.
+fn test_files_of(mine: &Path) -> Vec<(PathBuf, PathBuf)> {
+    let folder = mine.join(TESTS_FOLDER);
+    let mut files = Vec::new();
+    crate::library::test_files(&folder, &mut files);
+    let named = |file: PathBuf| Some((file.strip_prefix(&folder).ok()?.to_path_buf(), file));
+    files.into_iter().filter_map(named).collect()
+}
+
 /// Returns a change file's name without the number it begins with.
 fn unnumbered(file: &Path) -> &str {
     let name = file
@@ -148,7 +159,8 @@ impl Fold {
         };
         let folders = Folders::of(project, person, from);
         let files = variant::change_files(&folders.mine);
-        if files.is_empty() {
+        let tests = test_files_of(&folders.mine);
+        if files.is_empty() && tests.is_empty() {
             return Err(Error::Invalid(format!(
                 "you have no changes of your own in `{from}` to share."
             )));
@@ -171,11 +183,15 @@ impl Fold {
         } else {
             variant::about(&folders.mine)
         };
+        // A test file the person changed takes the place of the variant's file of that name.
+        let in_place =
+            |(name, file): (PathBuf, PathBuf)| (file, into.join(TESTS_FOLDER).join(name));
+        let moves = (0..).zip(&files).map(place);
         Ok(Fold {
             about: ask.about.clone().unwrap_or(kept),
             from: from.clone(),
             to,
-            moves: (0..).zip(&files).map(place).collect(),
+            moves: moves.chain(tests.into_iter().map(in_place)).collect(),
             folders,
             into,
         })
@@ -194,9 +210,13 @@ impl Fold {
             variant::begin(&self.into, &self.about)?;
         }
         for (from, to) in &self.moves {
-            std::fs::rename(from, to).map_err(|problem| failed(to, problem))?;
+            let folder = to.parent().map(std::fs::create_dir_all).unwrap_or(Ok(()));
+            let moved = folder.and_then(|()| std::fs::rename(from, to));
+            moved.map_err(|problem| failed(to, problem))?;
         }
         let mine = &self.folders.mine;
+        // The folder the person's test files were in is empty now, or is left with what is.
+        let _ = std::fs::remove_dir(mine.join(TESTS_FOLDER));
         let about = mine.join(ABOUT_FILE);
         let left = std::fs::read_dir(mine).map_err(|problem| failed(mine, problem))?;
         if left.flatten().all(|entry| entry.path() == about) {
