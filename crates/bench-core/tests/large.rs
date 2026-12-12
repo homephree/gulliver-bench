@@ -155,3 +155,65 @@ fn the_large_model_is_told_in_the_order_of_its_map() {
     assert_eq!(titles[..3], ["People", "What they need", "Services"]);
     assert_eq!(titles.last(), Some(&"Not on the map"));
 }
+
+#[test]
+fn every_model_together_is_looked_at_as_one_and_filtered_down() {
+    let bench = northvale();
+    let library = bench.call(PERSON, Command::Library, &json!({})).unwrap();
+    // Offered where there is more than one model, and it is not one of the library's own.
+    let together = library["together"].as_str().unwrap();
+    assert!(!ids_of(&library).contains(&together.to_string()));
+
+    // It holds what every model holds: more than the largest alone.
+    let things = |target: &str| {
+        view(&bench, json!({"target": target, "view": "flow"}))["over"]["things"].clone()
+    };
+    assert!(things(together).as_u64() > things(LARGE).as_u64());
+    // Large, it opens folded, as any large model does: nothing is drawn that cannot be read.
+    let all = view(&bench, json!({"target": together, "view": "flow"}));
+    assert_eq!(all["over"]["kept"], "folded");
+
+    // Filtered down, it is small enough to draw whole.
+    let only = json!({"form": {"classes": ["Population"]}});
+    let few = view(
+        &bench,
+        json!({"target": together, "view": "flow", "select": only}),
+    );
+    assert_eq!(few["over"], Value::Null);
+    assert!(few["selected"]["kept"].as_u64().unwrap() > 0);
+
+    // A query of it is written as a query of one model is: `default:` is the models' schema.
+    let count = "SELECT ?e WHERE { ?e a/rdfs:subClassOf* default:Population }";
+    let asked = json!({"target": together, "query": count});
+    let answer = bench.call(PERSON, Command::Query, &asked).unwrap();
+    assert_eq!(
+        json!(answer["found"]["rows"].as_array().unwrap().len()),
+        few["selected"]["kept"]
+    );
+
+    // It is looked at and asked of, and not changed.
+    let change = json!({"do": "add-element", "id": "svc-x", "class": "Service"});
+    let refused = bench.call(
+        PERSON,
+        Command::Change,
+        &json!({"target": together, "change": change}),
+    );
+    assert!(
+        refused
+            .unwrap_err()
+            .to_string()
+            .contains("every model together")
+    );
+    // And the whole check does not count it as a model of the project's.
+    let checked = bench.call(PERSON, Command::Check, &json!({})).unwrap();
+    assert_eq!(checked["failures"], json!([]));
+}
+
+#[test]
+fn a_project_of_one_model_is_offered_nothing_together() {
+    let clinic = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/corner-clinic");
+    let library = Bench::open(&clinic)
+        .unwrap()
+        .call(PERSON, Command::Library, &json!({}));
+    assert_eq!(library.unwrap()["together"], Value::Null);
+}

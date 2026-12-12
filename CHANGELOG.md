@@ -3,6 +3,15 @@
 The bench is versioned by [Semantic Versioning](https://semver.org). What counts as its public face, and when each
 number moves, is in CLAUDE.md under "Versions". Newest first.
 
+## 0.15.1 (2026-12-12)
+
+- Added: **a map without a legend**. A project that names no legend has a map whose bands are the packages, a
+  package whose things point at another's above it. The view no longer refuses.
+- Added: **every model together**. `library` answers `together` (`model:@all-models`) where there is more than one
+  model, and the heading **Models** in the window shows it. It is a model that imports each of the others, made by
+  the bench outside the project; every view, the filter, `query` and a saved view take it. A large one opens folded
+  or listed, as any large model does. It is not changed: `change` refuses it.
+
 ## 0.15.0 (2026-12-12)
 
 Q3 of the phase after B8 (docs/QUERY-VIEWS.md): a view made by asking an agent for it in words.

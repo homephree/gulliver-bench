@@ -490,7 +490,7 @@ fn the_map_has_the_legends_bands_from_top_to_bottom() {
 }
 
 #[test]
-fn a_project_with_no_legend_is_told_how_to_have_a_map() {
+fn a_project_with_no_legend_has_a_map_of_its_packages() {
     let project = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .parent()
         .unwrap()
@@ -507,19 +507,20 @@ fn a_project_with_no_legend_is_told_how_to_have_a_map() {
     }
     std::fs::write(project.join("bench.yaml"), "title: No legend\n").unwrap();
     let bench = Bench::open(&project).unwrap();
-    let problem = bench
-        .call(
-            PERSON,
-            Command::View,
-            &json!({ "target": MODEL, "view": "map" }),
-        )
-        .unwrap_err();
-    // The call is sound; it is the project that has no legend.
-    assert!(
-        matches!(&problem, Error::Project(why)
-            if why.contains("legend: legend.yaml") && why.contains("the-map")),
-        "{problem:?}"
-    );
+    let map = view(&bench, json!({ "target": MODEL, "view": "map" }));
+    sound(&map);
+    // A band for each package, and the key says them. Operations' things point at the others'
+    // more than they are pointed at, so it stands first; Interest is only pointed at, and is last.
+    let bands: Vec<&str> = map["key"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|band| band["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(bands, ["Operations", "Control", "Interest"]);
+    // Nothing is left off: every thing has a package, so every thing is in a band.
+    let flow = view(&bench, json!({ "target": MODEL, "view": "flow" }));
+    assert_eq!(map["things"], flow["things"]);
     // Every other view of it is still there.
     sound(&view(&bench, json!({ "target": MODEL, "view": "flow" })));
 }

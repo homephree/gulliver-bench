@@ -124,7 +124,7 @@ a person, and its wording may change.
 | 404 | `no-such-command` | there is no command of that name |
 | 404 | `not-found` | what the call names is not there: the schema or model, the thing, the view, the topic |
 | 404 | `no-project` | no project is open, and the command is about one |
-| 409 | `project` | the project's own files stop the call: Gulliver cannot read the library, or a map has no legend |
+| 409 | `project` | the project's own files stop the call: Gulliver cannot read the library, or the legend cannot be read |
 | 500 | `internal` | the bench itself failed |
 
 `call` writes the same JSON on standard error, and ends with a status that is not zero. To an agent, the sentence

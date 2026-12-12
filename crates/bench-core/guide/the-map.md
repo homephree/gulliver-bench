@@ -1,6 +1,6 @@
 ---
 title: The map
-about: A model in bands a room can read, and the legend file that says which class sits in which band.
+about: A model in bands a room can read. Without a legend the bands are the packages; a legend file says which class sits in which band.
 ---
 
 # The map
@@ -8,8 +8,12 @@ about: A model in bands a room can read, and the legend file that says which cla
 The **Map** is a view of a model in **bands**, top to bottom: the people at the top, then what they need, down to the
 systems underneath. It is the picture to put in front of people who do not read models.
 
-The bands are not in the schema. The project says them, in a file called the **legend**, and names that file in its
-project file:
+**A project that has written nothing still has a map.** Its bands are then the schema's packages, one band each:
+a package whose things point at another's stands above it, so the map reads the way the links run. That is a map
+to start from, not one to put in front of a room.
+
+The bands a room reads are not in the schema. The project says them, in a file called the **legend**, and names
+that file in its project file:
 
 ```yaml
 # bench.yaml
@@ -38,7 +42,6 @@ links:                # optional: only these links are drawn, in these words
 - Without `links:`, every link between things on the map is drawn under its own name.
 - Links that run up the page are drawn as they are; the bands keep their order whichever way the links point.
 
-A project with no legend has no map, and choosing the view says how to write one. Another schema needs another
-legend, not another program.
+Another schema needs another legend, not another program.
 
 The same bands order the text of a model: see *The text, and documents*.

@@ -980,6 +980,11 @@ export type Library = {
    */
   ids: Array<LibraryEntry>;
   /**
+   * The target that is every model together, when there are two models or more: it is looked
+   * at and asked of as a model is, and is not written to.
+   */
+  together: string | null;
+  /**
    * Common's test files, in name order, as the project shows them.
    */
   tests: Array<string>;

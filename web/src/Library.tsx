@@ -163,7 +163,8 @@ export function Library({
     );
   const isOpen = (key: string, otherwise: boolean) => folds[key] ?? otherwise;
   const of = (kind: Kind) => library.ids.filter((id) => id.kind === kind);
-  const group = (kind: Kind, title: string) => {
+  // `together` is what shows every one of the kind at once, when the bench offers that.
+  const group = (kind: Kind, title: string, together: string | null = null) => {
     const key = `group:${kind}`;
     const open = isOpen(key, true);
     return (
@@ -171,9 +172,19 @@ export function Library({
         <section className="group" data-kind={kind}>
           <h3>
             <Twist open={open} what={title} onToggle={() => onFold(key, !open)} />
-            <a onClick={() => onFold(key, !open)}>
-              {title} ({of(kind).length})
-            </a>
+            {together ? (
+              <a
+                className={shown === together ? "on" : undefined}
+                title={`Look at every one of them together: ${together}`}
+                onClick={() => onShow(together)}
+              >
+                {title} ({of(kind).length})
+              </a>
+            ) : (
+              <a onClick={() => onFold(key, !open)}>
+                {title} ({of(kind).length})
+              </a>
+            )}
           </h3>
           {open && (
             <ul>
@@ -216,7 +227,7 @@ export function Library({
           are.
         </p>
       )}
-      {group("model", "Models")}
+      {group("model", "Models", library.together)}
       {group("schema", "Schemas")}
       {views.length > 0 && (
         <section id="saved-views">

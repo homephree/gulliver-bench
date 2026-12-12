@@ -96,6 +96,19 @@ pub struct Target {
 }
 
 impl Target {
+    /// Returns the target that is every model on the library together.
+    pub fn all_models() -> Target {
+        Target {
+            kind: Kind::Model,
+            id: crate::kernel::ALL_MODELS.to_string(),
+        }
+    }
+
+    /// Whether this is every model on the library together.
+    pub fn is_all_models(&self) -> bool {
+        self.kind == Kind::Model && self.id == crate::kernel::ALL_MODELS
+    }
+
     /// Returns the target that is the schema of this id.
     pub fn schema(id: &str) -> Target {
         Target {
@@ -210,6 +223,9 @@ pub(crate) fn test_files(directory: &Path, found: &mut Vec<std::path::PathBuf>) 
 pub struct Library {
     /// Every schema and model on the library.
     pub ids: Vec<LibraryEntry>,
+    /// The target that is every model together, when there are two models or more: it is looked
+    /// at and asked of as a model is, and is not written to.
+    pub together: Option<String>,
     /// Common's test files, in name order, as the project shows them.
     pub tests: Vec<String>,
     /// One line for each file the library selects that could not be read.
@@ -255,10 +271,14 @@ pub fn listed(project: &Project, kernel: &Kernel) -> Result<Library, Error> {
             schemas: listed.schemas,
         })
         .collect();
+    let ids: Vec<LibraryEntry> = ids;
+    let models = ids.iter().filter(|entry| entry.kind == Kind::Model);
+    let together = (models.count() > 1).then(|| Target::all_models().to_string());
     let mut tests = Vec::new();
     test_files(&project.tests, &mut tests);
     Ok(Library {
         ids,
+        together,
         tests: tests.iter().map(|path| project.shown(path)).collect(),
         skipped: listing.skipped,
     })

@@ -12,15 +12,19 @@
 //!   realisedBy: rests on
 //! ```
 //!
+//! A project that writes none still has a map: [`Legend::by_package`] makes its bands of the
+//! schema's packages.
+//!
 //! Brought across from Gulliver Expert's `legend.rs`, less its colourings and states (DESIGN.md
 //! §14). Nothing here knows a schema: another schema needs another legend, not new code.
 
 use crate::Error;
+use crate::library::NO_PACKAGE;
 use crate::project::Project;
 use crate::views::reshape::flat;
 use bench_view::{Graph, Node};
 use serde::Deserialize;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 /// A project's legend: how its map is laid out. It is read from the file the project names.
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -61,13 +65,14 @@ impl Legend {
     /// # Errors
     ///
     /// [`Error::Project`] when the project names no legend, which says how to have one, and when
-    /// the legend cannot be read or has no bands.
+    /// the legend cannot be read or has no bands. A map of a project with none goes by
+    /// [`Legend::by_package`] instead.
     pub fn of(project: &Project) -> Result<Legend, Error> {
         let Some(file) = &project.legend else {
             return Err(Error::Project(format!(
-                "a map needs a legend, and this project names none. Write one, say `legend.yaml`, \
-                 beside {}, and add `legend: legend.yaml` to the project file. The guide's topic \
-                 `the-map` shows what a legend says.",
+                "this project names no legend. Write one, say `legend.yaml`, beside {}, and add \
+                 `legend: legend.yaml` to the project file. The guide's topic `the-map` shows \
+                 what a legend says.",
                 project.shown(&project.file)
             )));
         };
@@ -95,6 +100,44 @@ impl Legend {
             legend.title = project.title.clone();
         }
         Ok(legend)
+    }
+
+    /// Makes a legend for a project that has written none: a band for each package that has
+    /// things, holding the classes of those things. A package whose things point at another's
+    /// more than they are pointed at stands above it, so the map reads the way the links run;
+    /// packages that are level are in the order of their names, and things in no package last.
+    pub fn by_package(graph: &Graph, package: &HashMap<String, String>, title: &str) -> Legend {
+        let things = flat(graph.clone()).nodes;
+        let of = |id: &str| package.get(id).map_or(NO_PACKAGE, String::as_str);
+        let mut classes: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+        for thing in &things {
+            if let Some(class) = thing.kind.as_deref() {
+                classes.entry(of(&thing.id)).or_default().insert(class);
+            }
+        }
+        // How far each package is pointed at, less how far it points: the lower, the higher up.
+        let mut depth: BTreeMap<&str, i64> = BTreeMap::new();
+        for link in &graph.links {
+            let (from, to) = (of(&link.from), of(&link.to));
+            if from != to {
+                *depth.entry(from).or_default() -= 1;
+                *depth.entry(to).or_default() += 1;
+            }
+        }
+        let mut order: Vec<&str> = classes.keys().copied().collect();
+        let depth_of = |name: &str| depth.get(name).copied().unwrap_or_default();
+        order.sort_by_key(|name| (*name == NO_PACKAGE, depth_of(name), *name));
+        let band = |name: &str| Band {
+            title: name.to_string(),
+            classes: classes[name].iter().map(ToString::to_string).collect(),
+        };
+        Legend {
+            title: title.to_string(),
+            name: "name".into(),
+            bands: order.into_iter().map(band).collect(),
+            abreast: 6,
+            links: BTreeMap::new(),
+        }
     }
 
     /// Which band a class sits in.

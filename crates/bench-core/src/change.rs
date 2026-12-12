@@ -94,6 +94,12 @@ impl Operation {
 
     /// Holds the operation to the kind of thing it is asked of.
     fn fits(&self, target: &Target) -> Result<(), Error> {
+        if target.is_all_models() {
+            return Err(Error::Invalid(format!(
+                "`{target}` is every model together: it is looked at and asked of, and not \
+                 changed. Make the change to the model the thing belongs in."
+            )));
+        }
         if self.kind() == target.kind {
             return Ok(());
         }

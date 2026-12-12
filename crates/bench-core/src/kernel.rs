@@ -31,6 +31,8 @@ use gulliver::model::workspace::{
 use gulliver::testing::{self, TestFormat, TestOptions};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use std::fmt::Write as _;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -191,11 +193,58 @@ pub struct Reading {
     pub after: Vec<String>,
 }
 
+/// The id of the model that is every model on the library together. No file of the project
+/// declares it: the bench makes it, as a model that imports each of the others, so that Gulliver
+/// reads them as one. A project that has a model of this id of its own keeps its own.
+pub const ALL_MODELS: &str = "all-models";
+
+/// The model that is every model together, as one kernel last gave it to Gulliver. Its file is
+/// kept in a folder of the machine's own for passing files, never in the project: one folder for
+/// each library read, used again whenever that library is read, so they do not pile up.
+#[derive(Debug, Default)]
+struct Together {
+    /// What the file said when Gulliver last read it: empty until it first has.
+    says: String,
+}
+
+impl Together {
+    /// What the model says when it imports these models. It writes with the labels they write
+    /// their schemas with, so a query of it says `default:` as a query of one of them does.
+    fn of(models: &[&Listed]) -> String {
+        let mut says = format!("id: {ALL_MODELS}\nschemas:\n");
+        for (label, schema) in Together::labels(models) {
+            let _ = writeln!(says, "  - \"{label}:{schema}\"");
+        }
+        says.push_str("imports:\n");
+        for (place, model) in models.iter().enumerate() {
+            let _ = writeln!(says, "  - \"m{place}:@{}\"", model.target.id);
+        }
+        says.push_str("elements: []\n");
+        says
+    }
+
+    /// The labels these models write their schemas with, each with the schema it stands for. Where
+    /// two models give one label to different schemas, the first model's stands.
+    fn labels(models: &[&Listed]) -> BTreeMap<String, String> {
+        let mut labels = BTreeMap::new();
+        let parts = models.iter().flat_map(|model| &model.files);
+        for part in parts.filter_map(|file| read_model(file).ok()) {
+            for (label, schema) in part.schemas.iter().filter_map(|said| said.split_once(':')) {
+                labels
+                    .entry(label.to_string())
+                    .or_insert_with(|| schema.to_string());
+            }
+        }
+        labels
+    }
+}
+
 /// One loaded library.
 pub struct Kernel {
     directory: PathBuf,
     reading: Reading,
     standing: Standing,
+    together: Together,
     /// Which of the program's loads this is.
     load: u64,
 }
@@ -434,8 +483,60 @@ impl Kernel {
             directory: directory.to_path_buf(),
             reading,
             standing,
+            together: Together::default(),
             load: LOADS.fetch_add(1, Ordering::Relaxed),
         })
+    }
+
+    /// Where this kernel keeps the model that is every model together.
+    fn together_file(&self) -> PathBuf {
+        let mut which = DefaultHasher::new();
+        (&self.directory, &self.reading.instead, &self.reading.after).hash(&mut which);
+        std::env::temp_dir()
+            .join("gulliver-bench")
+            .join(format!("{:016x}", which.finish()))
+            .join(format!("{ALL_MODELS}.model.yaml"))
+    }
+
+    /// Sees that the model that is every model together says the models there now are, and that
+    /// Gulliver has read it.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Project`] when its file cannot be written, or Gulliver cannot read the library
+    /// with it.
+    fn gather(&mut self) -> Result<(), Error> {
+        let listing = self.listing()?;
+        let models = || {
+            listing
+                .entries
+                .iter()
+                .filter(|entry| entry.target.kind == Kind::Model)
+        };
+        if models().any(|entry| entry.target.id == ALL_MODELS) {
+            return Ok(());
+        }
+        let all: Vec<&Listed> = models().collect();
+        let says = Together::of(&all);
+        if says == self.together.says {
+            return Ok(());
+        }
+        let file = self.together_file();
+        let unwritten = |e: std::io::Error| {
+            Error::Project(format!("{} cannot be written: {e}", file.display()))
+        };
+        if std::fs::read_to_string(&file).ok().as_ref() != Some(&says) {
+            std::fs::create_dir_all(file.parent().unwrap_or(&file)).map_err(unwritten)?;
+            std::fs::write(&file, &says).map_err(unwritten)?;
+        }
+        if self.together.says.is_empty() {
+            let entry = file.display().to_string();
+            self.standing.add_entries(&[entry]).map_err(problem)?;
+        } else {
+            self.standing.refresh().map_err(problem)?;
+        }
+        self.together.says = says;
+        Ok(())
     }
 
     /// Returns the folder the library file lies in, where Gulliver was opened.
@@ -450,7 +551,10 @@ impl Kernel {
 
     /// Returns every file the library selects, in the order Gulliver reads them.
     pub fn files(&self) -> Vec<PathBuf> {
-        self.standing.files()
+        let together = self.together_file();
+        let mut files = self.standing.files();
+        files.retain(|file| *file != together);
+        files
     }
 
     /// Checks a schema or a model as Gulliver's `check` does, and returns what it found wrong, a
@@ -508,6 +612,9 @@ impl Kernel {
     /// [`Error::NotFound`] when no file on the library declares the id, and [`Error::Project`]
     /// when Gulliver cannot read the library.
     fn workspace_with(&mut self, target: &Target) -> Result<&mut Workspace, Error> {
+        if target.is_all_models() {
+            self.gather()?;
+        }
         let workspace = self.standing.workspace().map_err(problem)?;
         let Target { kind, id } = target;
         if workspace.part_paths(gulliver_kind(*kind), id).is_empty() {
@@ -529,6 +636,8 @@ impl Kernel {
             sparql: sparql.to_string(),
             own: false,
             edges: false,
+            // The query is written with the target's own labels.
+            prefixes: None,
         };
         let workspace = self.workspace_with(target)?;
         let answer = workspace.query_id(gulliver_kind(target.kind), &target.id, &[], &request);
@@ -658,7 +767,7 @@ impl Kernel {
     /// `GRAPH ?g` names a part as `gulliver:model/<id>/<number>`, and the number is a place in this
     /// list.
     pub fn parts(&mut self, target: &Target) -> Result<Vec<PathBuf>, Error> {
-        let workspace = self.standing.workspace().map_err(problem)?;
+        let workspace = self.workspace_with(target)?;
         Ok(workspace.part_paths(gulliver_kind(target.kind), &target.id))
     }
 }

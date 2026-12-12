@@ -210,7 +210,7 @@ Every view Expert has.
 | Around a class | schema | one class, what it refers to and what refers to it |
 | Usage | schema | each class shaded by how much the models use it |
 | Flow | model | elements along the direction of their links |
-| Map | model | elements in bands a room can read; the project's legend says which class sits in which band |
+| Map | model | elements in bands a room can read; the project's legend says which class sits in which band, and with no legend the bands are the packages (0.15.1) |
 | Containment | model | elements nested by a chosen link |
 | Neighbourhood | model | one element outwards, a step at a time |
 | Trace | model | every path from these elements to those |
@@ -468,6 +468,11 @@ Looking: every view in the catalogue but the text, grouping by package, selectin
   thing keeps its colour from one view to the next.
 - **Colour by the file that says it**: the form "where a thing is said" takes while there is only common. Common, the variant
   and mine come with B2.
+- **Every model together** (0.15.1, `kernel.rs` `ALL_MODELS`): `model:@all-models` is a model that imports each of the
+  others, written by the bench in the machine's folder for passing files, never in the project, and given to Gulliver
+  as one more entry when it is first asked for. `library` answers it as `together` where there are two models or more;
+  it is not listed among the ids, not checked as a model of the project's, and `change` refuses it. The budget (§5.6)
+  is what keeps a large one from being drawn whole.
 - **The map and its legend**: `legend.yaml` says the bands, the property that is a name, how many abreast, and optionally the
   links and their words. Corner Clinic has one, with six bands. Colourings and states are left out (§14).
 - **Selecting**: the properties pane says what a thing is, its properties each with the file that says it and whose that file

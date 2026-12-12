@@ -79,6 +79,9 @@ shut anything in is drawn as you left it.
 The views to read a large model by are the **text**, the **overview**, and **Neighbourhood** and **Trace** from one
 thing. Or show less of it: see *Filtering*.
 
+Every model together (the heading **Models** in the library) is a large model like any other, and is folded or
+listed the same way.
+
 ## What else can be set
 
 - **Colour by**: by package or class, or by **the file that says it**, which shows how a model is spread across its

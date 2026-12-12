@@ -1402,3 +1402,7 @@ main tr.absent th code {
   flex: 0 0 100%;
   margin: 0;
 }
+/* The library's heading, when every model together is what is shown. */
+#library h3 a.on {
+  text-decoration: underline;
+}
