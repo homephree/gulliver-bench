@@ -55,12 +55,14 @@ tests carried over.
 
 ## 4. The server
 
-A program that is the bench with no window: the same `bench-core`, the same page, the same command table.
+The one program, started another way (decided 2026-12-12, §10): the same `bench-core`, the same page, the same
+command table, and no window opened.
 
 ```
-gulliver-bench-server serve --config bench-server.yaml
-gulliver-bench-server hash-password            a local account's password, from standard input
-gulliver-bench-server check --config ...       reads the configuration and every project it names, and says what is wrong
+gulliver-bench serve --config bench-server.yaml   the server: many people, many projects
+gulliver-bench serve bench.yaml                  as now: one person, one project, this machine, no sign-in
+gulliver-bench hash-password                     a local account's password, from standard input
+gulliver-bench serve --config ... --check        reads the configuration and every project it names, and says what is wrong
 ```
 
 ```yaml
@@ -91,9 +93,9 @@ projects:
 - **The `Host` check stays, turned round**: a request is answered only if its `Host` is `public_url`'s. A `POST`
   must also carry an `Origin` that is `public_url`. With `SameSite=Lax` that is two closed doors against a page
   from another site.
-- **`gulliver-bench serve` stays as it is**: one person, one project, this machine, no sign-in. It is for
-  development, and for a person who wants the page in a browser.
-- **Both use one router.** The handlers of `serve.rs` move to where both programs reach them; the server adds the
+- **`gulliver-bench serve` with a project file stays as it is**: one person, one project, this machine, no
+  sign-in. It is for development, and for a person who wants the page in a browser.
+- **Both use one router.** The handlers of `serve.rs` are the same for both; given a configuration, the server adds the
   session and the project in front. So a command cannot be answered one way by the window and another by the
   server (rule 1).
 
@@ -186,10 +188,11 @@ Little, which is what rules 1 to 3 were for.
 
 ## 10. For the owner to decide
 
-1. **One program or two.** Decision 9 of DESIGN.md is "One program". A server on a machine with no screen should
-   not need the window's libraries, which the one program links. Recommended: a second program,
-   `gulliver-bench-server`, built from the same crates in the same repository, with the desk program unchanged. The
-   other choice is `gulliver-bench serve --config`, and a server that carries the window it never opens.
+1. **One program or two.** Decision 9 of DESIGN.md is "One program". A second, `gulliver-bench-server`, was
+   recommended, so that a server with no screen need not carry the window's libraries.
+
+   **Decided, 2026-12-12: one program.** The server is `gulliver-bench serve --config`. Decision 9 stands. What
+   it costs is that the machine it runs on has the window's libraries installed, though no window opens (§11).
 2. **The roles.** Reader, author, steward, with compacting open to an author. Or compacting kept for a steward; or
    two roles only.
 3. **Whether a reader may keep a view.** As drawn, a reader writes nothing, so a filter of theirs is gone when they
@@ -209,8 +212,9 @@ Little, which is what rules 1 to 3 were for.
 - **How long one person's slow view holds up the rest** of a project, since one thread owns it. Measured at a desk:
   Northvale's largest views take about 0.2 s. To be measured with several pages open.
 - **What the stamp costs with many pages open** on a large library (§7).
-- **Whether the page compiled into a program with no window** can be the same embedded files, or is a folder beside
-  it as the Explorer's `web` setting is.
+- **Whether the one program starts on a machine with no screen.** On Linux it is linked to the window's libraries
+  (WebKitGTK), so they must be installed there; whether `serve` then runs with no display at all is to be tried
+  first in S1, in a container. The page is the one compiled in, as `serve` has it now.
 
 ## 12. Order of building
 
@@ -218,7 +222,7 @@ Each step is usable and tested alone. A step is a command or address, a test and
 
 | step | what | done when |
 |---|---|---|
-| **S1** | **The server program and many projects.** The configuration, the shared router, `/api/projects` and `/p/{project}/`, the page's project list. This machine only; the person is the one account in the configuration | Two projects are opened in one browser, and a change in one is not seen in the other |
+| **S1** | **`serve --config` and many projects.** The configuration, the shared router, `/api/projects` and `/p/{project}/`, the page's project list. This machine only; the person is the one account in the configuration | Two projects are opened in one browser, and a change in one is not seen in the other |
 | **S2** | **Sign-in and the cookie.** Local accounts, sessions kept in `state`, sign in and out, the lock on wrong tries, the `Host` and `Origin` checks, the content security policy. The person in every call comes from the session | Two people in two browsers each see only their own changes, and each other's once shared; a session outlasts a restart; a request with no session gets 401 |
 | **S3** | **Roles.** Each command's least role in the table; the page drawn for the role | A reader is refused every command that writes; only a steward adopts; a test fails for a command with no role |
 | **S4** | **Single sign-on, and out onto a network.** OpenID Connect, `public_url`, behind a proxy. Listening beyond this machine is refused without it | The Explorer's stand-in provider tests pass here: the forged, expired, replayed and misdirected sign-in are refused; then one real provider |
