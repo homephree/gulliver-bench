@@ -3,6 +3,13 @@
 The bench is versioned by [Semantic Versioning](https://semver.org). What counts as its public face, and when each
 number moves, is in CLAUDE.md under "Versions". Newest first.
 
+## 0.12.2 (2026-12-12)
+
+- Fixed: `gulliver-bench call` panicked when what read its answer stopped reading (`| head`). Every form now ends
+  quietly then.
+- Checked: every option of the command line, right and wrong. `--version` says the version of the program that is
+  run: the one on a terminal's path is whatever `tools/install.sh` last installed, and was a week old.
+
 ## 0.12.1 (2026-12-12)
 
 From use: the bench used through `serve` from end to end, the code read for readability, the documents read

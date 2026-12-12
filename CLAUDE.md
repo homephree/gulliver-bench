@@ -175,6 +175,8 @@ their arguments and answers, the command line, `bench.yaml`, and the files the b
   `tools/version.sh X.Y.Z` writes all three; `tools/check.sh` fails if they disagree or `CHANGELOG.md` has no entry for it.
 - Every commit that changes the public face or fixes a fault moves the version and adds to `CHANGELOG.md` in the same
   commit, saying plainly what is breaking. Work in progress inside a step does not: the step's last commit does.
+- The `gulliver-bench` on the owner's path is the one `tools/install.sh` last installed, and says its own version. Run
+  `tools/install.sh` when the version moves, so `gulliver-bench --version` in a terminal says the new one.
 
 ## Working rules
 

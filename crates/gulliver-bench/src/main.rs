@@ -17,6 +17,7 @@ use bench_core::views::{Shown, Text};
 use bench_core::{Bench, Command, Error, Part, Refused, commands, project};
 use clap::{Args, CommandFactory, FromArgMatches, Parser, Subcommand};
 use serde_json::Value;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use tauri::Manager;
@@ -134,6 +135,18 @@ fn json_object(text: &str) -> Result<Value, String> {
 /// How one form of the program ends: done, or with what to tell whoever started it.
 type Outcome = Result<(), Box<dyn std::error::Error>>;
 
+/// Writes an answer on standard output. `print!` would panic where the reader has stopped
+/// reading, as `head` does; this says so, and `main` ends quietly on it.
+fn say(answer: impl std::fmt::Display) -> Outcome {
+    Ok(write!(std::io::stdout().lock(), "{answer}")?)
+}
+
+/// Returns whether a form ended because whatever read its answer stopped reading.
+fn reader_left(problem: &(dyn std::error::Error + 'static)) -> bool {
+    let unwritten = problem.downcast_ref::<std::io::Error>();
+    unwritten.is_some_and(|e| e.kind() == std::io::ErrorKind::BrokenPipe)
+}
+
 impl Common {
     /// Settles who is asking: `--as`, else this machine's name for them, made fit to be a
     /// folder's name.
@@ -183,7 +196,7 @@ fn call(common: &Common, command: Command, arguments: Option<Value>) -> Outcome 
     let bench = common.bench(None)?;
     let arguments = arguments.unwrap_or(Value::Null);
     match bench.call(&common.person()?, command, &arguments) {
-        Ok(answer) => println!("{answer:#}"),
+        Ok(answer) => say(format_args!("{answer:#}\n"))?,
         // A refusal is JSON as an answer is, with its kind: what `serve` sends.
         Err(problem) => return Err(format!("{:#}", serde_json::json!(problem.refused())).into()),
     }
@@ -197,7 +210,7 @@ fn call_in_parts(common: &Common, command: Command, arguments: Option<Value>) ->
     let arguments = arguments.unwrap_or(Value::Null);
     for part in bench.call_in_parts(&common.person()?, command, &arguments)? {
         match part {
-            Ok(part) => println!("{}", serde_json::json!(part)),
+            Ok(part) => say(format_args!("{}\n", serde_json::json!(part)))?,
             Err(problem) => {
                 return Err(format!("{:#}", serde_json::json!(problem.refused())).into());
             }
@@ -284,7 +297,7 @@ fn render(common: &Common, target: &Target, words: Vec<Word>, out: Option<&Path>
     match out {
         Some(file) => std::fs::write(file, written)
             .map_err(|e| format!("{} could not be written: {e}", file.display()))?,
-        None => print!("{written}"),
+        None => say(written)?,
     }
     Ok(())
 }
@@ -516,7 +529,9 @@ fn main() {
             Ok(serve::serve(bench, &common.person()?, port, page)?)
         }),
     };
-    if let Err(problem) = outcome {
+    if let Err(problem) = outcome
+        && !reader_left(problem.as_ref())
+    {
         eprintln!("{problem}");
         std::process::exit(1);
     }
