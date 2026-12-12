@@ -15,6 +15,8 @@ function drawPictures(within: HTMLElement) {
   within.querySelectorAll<HTMLElement>("span.view[data-ask]").forEach((place) => {
     call<Shown>("view", JSON.parse(place.dataset.ask!)).then(
       (shown) => {
+        // A view too large to draw says so, in the bench's words, where the picture would be.
+        if (shown.kind === "tables" && shown.over) place.append(` ${shown.over.says}`);
         if (shown.kind !== "picture") return;
         const picture = document.createElement("span");
         picture.className = "drawn";

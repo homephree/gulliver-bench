@@ -3,6 +3,26 @@
 The bench is versioned by [Semantic Versioning](https://semver.org). What counts as its public face, and when each
 number moves, is in CLAUDE.md under "Versions". Newest first.
 
+## 0.12.0 (2026-12-12)
+
+B8, out: something to hand to a colleague. The last step of this phase.
+
+- Changed, breaking: `view`'s `shut`, not said, lets the view choose. A picture of more than 150 links or 400
+  things is then drawn folded, every container shut, or answered as tables where there is nothing to fold. Said,
+  `shut` is done whatever the size, and `[]` draws everything open.
+- Added: a picture says which containers are `shut`, and a picture or tables say in `over` what was done for size.
+  `views` reports the limits as `budget`. The page shows the line, with **Draw all of it**.
+- Added: Northvale, the large example, in `examples/northvale/`, brought across from the Explorer and adapted to
+  PHASe 0.12.
+- Added: packaging. `tools/package.sh` makes an application and disk image on macOS, an installer on Windows, a
+  `.deb` and an `.rpm` on Linux; a workflow run by hand on GitHub does all three. Nothing is signed.
+- Changed: `serve` gives a browser the page compiled into the program, so an installed program needs no checkout.
+  `GULLIVER_BENCH_WEB` still names a folder to serve another from.
+- Added: `serve --port 0` takes any port that is free, and says which.
+- Added: the guide topic `installing`. The guide is read through and says what the program does now.
+- Changed: `render` of a view that is listed for its size says so, and how to draw all of it.
+- Changed: the program's icon is drawn from `icons/icon.svg`, in every size a package needs.
+
 ## 0.11.0 (2026-12-12)
 
 B7, the agent: Claude Code, or any other agent, working on a variant beside the person.

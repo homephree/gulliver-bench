@@ -11,7 +11,7 @@ Gulliver itself is a sibling checkout at `../gulliver` and is used unchanged.
 
 ## Where the build stands (2026-12-12)
 
-**B0, the frame, B1, looking, B2, changing, B2a, using it, B3, sharing and comparing, B4, compacting, B5, adopting, B6, text, and B7, the agent, are built** (DESIGN.md §12, "What B0 built" to "What B7 built"). B8 is not begun.
+**B0, the frame, B1, looking, B2, changing, B2a, using it, B3, sharing and comparing, B4, compacting, B5, adopting, B6, text, B7, the agent, and B8, out, are built** (DESIGN.md §12, "What B0 built" to "What B8 built"). Every step of this phase is done; what was left out of it is in DESIGN.md §14.
 
 - `crates/bench-view`: view data to ELK to SVG. Knows no Gulliver.
 - `crates/bench-core`: the project file, Gulliver linked in (`kernel.rs` only), the library by package, the views
@@ -53,6 +53,11 @@ Gulliver itself is a sibling checkout at `../gulliver` and is used unchanged.
   writing by path is in `files::Place::of`**, and holds for every way in. `query.rs`, `digest.rs`, `check.rs`
   (`check`, and `Checked`, what a write is answered with) and `skills.rs` (compiled in from
   `crates/bench-core/skills/`, read as guide topics are). `Error::NotAllowed` is what a refused write is.
+- Out (B8): `views/budget.rs` holds a picture to the budget (**the limits are `BUDGET` there, and nowhere else**):
+  `view`'s `shut` not said lets the view choose, and a picture over the budget is folded or answered as tables.
+  `serve.rs` gives the page compiled into the program (`Page`). `tools/package.sh` and
+  `.github/workflows/package.yml` package it; the workflow is run by hand. `examples/northvale/` is the large
+  example. `tests/guide.rs` holds the guide to the program as it is.
 - What became of a thing (0.6.0) is said one way and worked out in one place. `bench_view::Change` is the word:
   `added`, `changed`, `removed`. `compare/comparison.rs` has `Comparison`, every thing that differs between two
   versions of one target and what differs in each, made once by `Comparison::between` from what each version says

@@ -255,9 +255,9 @@ place, and over a budget it folds:
   page holds no rule.
 
 The budget is on links before boxes. Measured on a model of 397 elements and 1,023 links (2026-12-09): with no links it is
-placed in a tenth of a second; with them, layered, in one to five seconds, as a picture 59,000 points wide. It is built in B8,
-when Northvale, the first large test project, is brought across. Until then a large model is an edge case, and the views to use
-on one are the overview, the neighbourhood and the trace.
+placed in a tenth of a second; with them, layered, in one to five seconds, as a picture 59,000 points wide. It was built in B8,
+when Northvale, the first large test project, was brought across: "What B8 built" (§12) says the limits and how it is
+answered. The views to read a large model by are still the text, the overview, the neighbourhood and the trace.
 
 ## 6. Text
 
@@ -380,7 +380,8 @@ go.
   About twenty things across the core's packages, a legend, and in time one shared variant and one text. It is what the tests
   run on and what a new person opens first. It lives in `examples/`; PHASe is a sibling checkout (`../phase`), read and never
   written.
-- **Northvale** (from the Explorer, large): brought across at B8, to try the bench at size and with PHASe's profiles.
+- **Northvale** (from the Explorer, large): brought across at B8, to try the bench at size and with PHASe's profiles. It
+  lives in `examples/northvale/`, and its README says what changed on the way.
 
 ## 11. What is carried over
 
@@ -894,6 +895,61 @@ Limits, as built:
 - There is no conversation pane in the window (§14). The window shows what the agent did because it follows the
   files, every three seconds while it is on screen.
 - `mcp` speaks on standard input and output only; `serve` is not an MCP server.
+
+### What B8 built (2026-12-12)
+
+Out: something to hand to a colleague. Version 0.12.0. It is the last step of this phase.
+
+- **The budget on what is drawn** (§5.6, `views/budget.rs`): a picture counts the boxes and the links it is about to
+  place, and over **150 links or 400 things** it is not drawn as it stands. It is **folded**, every container shut;
+  or, where there is nothing to shut or that is still too much, **listed**: answered as tables, a table for each
+  package or class, each thing with how many links go in and out. The answer says so in `over` (how much there was,
+  what was done, and a line for a person), and a picture says which containers are `shut`. `views` reports the
+  limits as `budget`. **`shut` not said lets the view choose; said, it is done whatever the size**, and `[]` draws
+  everything. The page shows the line with **Draw all of it**, and starts what it shuts and opens from what the
+  picture says is shut: it holds no rule of its own.
+- **Northvale** (§10, `examples/northvale/`): the large example, brought across from the Explorer and adapted to PHASe
+  0.12. Four models, a profile, thirteen tests, a legend, and the board paper as eight texts whose 169 links all lead
+  somewhere. Its largest model (200 things, 335 links in the flow) opens folded.
+- **Packaging** (`tauri.conf.json`, `tools/package.sh`, `.github/workflows/package.yml`): an application and a disk
+  image on macOS, an installer on Windows, a `.deb` and an `.rpm` on Linux. The workflow builds all three when it is
+  run by hand, and keeps what each made with the run for a fortnight.
+- **The page is in the program** (`serve.rs`, `Page`): `serve` gives a browser the page compiled into the program, the
+  one the window shows, so what is installed needs nothing of a checkout. `GULLIVER_BENCH_WEB` still names a folder
+  to serve another from. `serve --port 0` takes any free port and says which.
+- **The guide, read through whole**: what it said of the build ("so far", "a later step") is now what the program
+  does; a topic on **installing** stands second; large models, texts in sharing and adopting, skills and where the
+  program is are said where they belong.
+
+Checked by: the guide's own test (`tests/guide.rs`: it does not speak of the build, every topic it points at is one,
+and every call it shows names a command and gives it what it takes); the three builds (the workflow, run once on
+GitHub on 2026-12-12, on the commit before the version was moved: macOS made a `.dmg`, Windows a `-setup.exe`, Linux
+a `.deb` and an `.rpm`, and all three succeeded; the macOS application was also built here and run from outside the
+checkout); a large model opens folded (`tests/large.rs`).
+
+Limits, as built:
+
+- **Nothing is signed with a developer's name**, and nothing is notarised. Each system asks before it opens the
+  program the first time; the guide says what to do. Signing needs the owner's certificates, and is the owner's to
+  decide.
+- **Windows and Linux were built and not run.** There is no machine of either kind here: their packages come from
+  the workflow, and nobody has opened one. On Windows a console window opens beside the program's window, because
+  the one program is also its command line.
+- macOS is packaged for Apple silicon only.
+- **The package carries no project and no schema.** The two examples are in the repository and read PHASe from a
+  checkout beside it.
+- Nothing is published: there is no release and no way to update but to install the newer one over the old.
+- The workflow packages, and does not run the tests: those need PHASe beside the repository and are
+  `tools/check.sh`'s.
+- **The budget counts, it does not measure.** A picture under it can still be wide: Northvale today, 57 things and 39
+  links, is 6,900 points across when layered. The limits are the bench's, not a project's to set.
+- Folding shuts every container, not the fewest that would do. A listing is not marked in a comparison. In a
+  document, a picture that would be listed is not drawn, and the bench's line stands where it would be.
+- "Text when folding is not enough" (§5.6) is answered as tables, which the bench already had, not as a third kind
+  of answer.
+- `render` writes a folded picture as it writes any other, and refuses a listed one with how to draw all of it.
+- **Northvale left the Explorer's own things behind**: its exhibits, questions, routes, the legend's colourings and
+  states over time. Gulliver warns of four statements PHASe 0.12 no longer declares; they are kept as written.
 
 ## 13. Decisions
 
