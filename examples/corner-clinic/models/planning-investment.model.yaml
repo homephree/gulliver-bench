@@ -10,3 +10,5 @@ elements:
   - {id: cost-saturday-staff, type: Cost, properties: {name: ["Saturday staffing"], amount: ["31000"]}}
   - {id: ben-fewer-missed, type: Benefit, properties: {name: ["Fewer missed appointments"], amount: ["9000"], description: ["People book a time they can keep."]}}
   - {id: con-lease, type: Condition, properties: {name: ["The building's lease allows opening until eight"]}}
+  # A problem is a condition that hinders an objective (PHASe 0.13).
+  - {id: prob-no-evening, type: Condition, properties: {name: ["Nobody who works nine to five can be seen without taking time off"]}, references: {hinders: [obj-seen-within-a-week]}}

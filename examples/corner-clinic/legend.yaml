@@ -6,8 +6,8 @@ abreast: 5
 bands:
   - title: People
     classes: [Population]
-  - title: What they need
-    classes: [Need, Problem]
+  - title: What they need, and what bears on it
+    classes: [Need, Condition]
   - title: What is aimed for and proposed
     classes: [Objective, Intervention, Option]
   - title: Services

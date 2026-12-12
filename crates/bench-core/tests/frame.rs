@@ -251,11 +251,11 @@ fn a_model_and_a_schema_are_listed_by_package() {
             ("Control", 3),
             ("Interest", 4),
             ("Operations", 9),
-            ("Planning and Investment", 6),
-            ("Policy", 3)
+            ("Planning and Investment", 7),
+            ("Policy", 2)
         ])
     );
-    // All of PHASe's core: 29 classes in seven packages, and Element, which has none, last.
+    // All of PHASe's core: 28 classes in seven packages, and Element, which has none, last.
     assert_eq!(
         packages("schema:@phase"),
         named(&[
@@ -265,7 +265,7 @@ fn a_model_and_a_schema_are_listed_by_package() {
             ("Interest", 2),
             ("Operations", 4),
             ("Planning and Investment", 8),
-            ("Policy", 5),
+            ("Policy", 4),
             ("No package", 1)
         ])
     );

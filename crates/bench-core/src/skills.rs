@@ -18,6 +18,7 @@ macro_rules! skills {
 pub const SKILLS: &[(&str, &str)] = skills![
     "working-in-a-variant",
     "querying",
+    "making-a-view",
     "reading-a-check",
     "the-schema-loop"
 ];

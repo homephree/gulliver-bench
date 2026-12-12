@@ -90,7 +90,7 @@ fn a_model_is_told_in_the_order_of_its_maps_bands() {
         titles(&text),
         [
             "People",
-            "What they need",
+            "What they need, and what bears on it",
             "What is aimed for and proposed",
             "Services",
             "Who does the work, and how",

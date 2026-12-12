@@ -380,7 +380,7 @@ the text, and documents · working with an agent · reading a check · where fil
 
 ## 10. Test projects
 
-- **Corner Clinic** (new, invented, small): a small model in the whole of PHASe's core, which is small itself (29 classes).
+- **Corner Clinic** (new, invented, small): a small model in the whole of PHASe's core, which is small itself (28 classes).
   About twenty things across the core's packages, a legend, and in time one shared variant and one text. It is what the tests
   run on and what a new person opens first. It lives in `examples/`; PHASe is a sibling checkout (`../phase`), read and never
   written.
@@ -889,7 +889,7 @@ The agent: Claude Code, or any other agent, working on a variant beside the pers
   variant as it now stands; `change` already answered with what it broke, and `write-text` with the text's links.
 - **The skills** (`skills.rs`, `crates/bench-core/skills/`): `skill` lists them and gives one. Four, rewritten from
   Expert's to this design's words: `working-in-a-variant`, `querying`, `reading-a-check`, `the-schema-loop`. A
-  project adds its own, or replaces one, in a `skills/` folder.
+  project adds its own, or replaces one, in a `skills/` folder. A fifth, `making-a-view`, came with Q3 (0.15.0).
 - The guide topic `working-with-an-agent`.
 
 Checked by: a write outside my changes is refused (common's files, a shared variant, another person's changes,
@@ -1056,7 +1056,7 @@ Asked for and not placed in a step. Each is kept here until the owner places it.
 
 | asked | what | when it might come |
 |---|---|---|
-| 2026-12-12 | **Views made by asking**: a filter by boxes, by SPARQL or by a prompt, shown in any view and kept as a saved view in the person's own changes. | Q1, Select, built in 0.13.0: a filter on any view, by boxes, a query or a viewpoint. Q2, Keep, built in 0.14.0: saved views, in `views/` folders that go with a variant as texts do. Q3 (ask) and Q4 not begun: [docs/QUERY-VIEWS.md](docs/QUERY-VIEWS.md), with three decisions left for the owner |
+| 2026-12-12 | **Views made by asking**: a filter by boxes, by SPARQL or by a prompt, shown in any view and kept as a saved view in the person's own changes. | Q1, Select, built in 0.13.0: a filter on any view, by boxes, a query or a viewpoint. Q2, Keep, built in 0.14.0: saved views, in `views/` folders that go with a variant as texts do. Q3, Ask, built in 0.15.0: the skill `making-a-view`, and a saved view that says the words it was asked for as. Q4 (a prompt box in the window) not begun: [docs/QUERY-VIEWS.md](docs/QUERY-VIEWS.md), with three decisions left for the owner |
 | 2026-12-10 | **A project made by prompting**: point the bench at a folder of things (documents, sheets, models) and say what is wanted; the agent proposes the project file and its library, and the person agrees. | after B7, as a function of the agent; `new-project` (B2a) is what it would call |
 
 ### For Gulliver

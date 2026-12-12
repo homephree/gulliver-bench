@@ -39,6 +39,16 @@ import { proposing, useOffers, useSelected, type About } from "./selection";
 import { Toolbar } from "./Toolbar";
 import { useTrail, type Place } from "./trail";
 
+/// The saved view that what is on screen came from: its name and title, what it is for, the words
+/// it was made from when it was made by asking, and what it is a view of.
+interface Kept {
+  name: string;
+  title: string;
+  about: string | null;
+  prompt: string | null;
+  target: string;
+}
+
 export function Workspace({ project, onStart }: { project: ProjectSummary; onStart: () => void }) {
   // What is kept of how this person left this project.
   const scope = `${project.file}|${project.person}`;
@@ -68,7 +78,7 @@ export function Workspace({ project, onStart }: { project: ProjectSummary; onSta
   const [picked, setPicked] = useState<About | null>(null);
   // The saved view that what is on screen came from, and how many have been shown: a view shown
   // fills the toolbar in afresh.
-  const [kept, setKept] = useState<{ name: string; title: string; target: string } | null>(null);
+  const [kept, setKept] = useState<Kept | null>(null);
   const [shown, setShown] = useState(0);
   // Kept from one time to the next: what is folded in the library, the view the person chose (the
   // last, and the last of a schema and of a model), and what they were looking at.
@@ -228,7 +238,8 @@ export function Workspace({ project, onStart }: { project: ProjectSummary; onSta
       setLook({ ...asked, view: asked.view || catalogue.views[0].name });
       setChosen(asked.focus);
       setReading(null);
-      setKept({ name: saved.name, title: saved.title, target: asked.target });
+      const { name, title, about, prompt } = saved;
+      setKept({ name, title, about, prompt, target: asked.target });
       setShown((now) => now + 1);
     } catch (e) {
       setProblem(String(e));
@@ -238,11 +249,20 @@ export function Workspace({ project, onStart }: { project: ProjectSummary; onSta
   // that view written again; under another, a new one.
   const keep = async (title: string) => {
     if (!look) return;
+    // Kept again, a view still says what it is for and the words it was first made from.
+    const about = keptHere?.about ? { about: keptHere.about } : {};
+    const prompt = keptHere?.prompt ? { prompt: keptHere.prompt } : {};
     const name = keptHere?.title === title ? { name: keptHere.name } : {};
     try {
-      const takes = { variant, title, ...name, view: asking(look, view) };
+      const takes = { variant, title, ...name, ...about, ...prompt, view: asking(look, view) };
       const made = await call<KeptView>("save-view", takes);
-      setKept({ name: made.name, title, target: look.target });
+      setKept({
+        name: made.name,
+        title,
+        about: keptHere?.about ?? null,
+        prompt: keptHere?.prompt ?? null,
+        target: look.target,
+      });
       setNotice({
         kind: "done",
         says: `Kept: the view ${title} is in your changes to ${made.variant}.`,
@@ -387,6 +407,7 @@ export function Workspace({ project, onStart }: { project: ProjectSummary; onSta
             onLook={looked}
             onFilter={filtered}
             keptAs={keptHere?.title ?? ""}
+            madeFrom={keptHere?.prompt ?? null}
             onKeep={keep}
             onAdd={edit ? () => setChosen(null) : null}
             onGuide={(topic) => setGuide({ topic })}

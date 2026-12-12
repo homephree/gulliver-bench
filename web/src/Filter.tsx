@@ -43,6 +43,7 @@ export function Filter({
   onFilter,
   keptAs,
   onKeep,
+  madeFrom,
   onGuide,
 }: {
   target: string;
@@ -59,6 +60,8 @@ export function Filter({
   keptAs: string;
   /// Keeps what is on screen as a saved view of that title.
   onKeep: (title: string) => void;
+  /// The words the saved view on screen was made from, when it was made by asking.
+  madeFrom: string | null;
   onGuide: (topic: string) => void;
 }) {
   // The title a view is being kept under, while the person is asked for it.
@@ -208,6 +211,11 @@ export function Filter({
             ))}
           </select>
         </label>
+      )}
+      {madeFrom && (
+        <p id="made-from" className="soft small" title="The words this view was made from">
+          Asked for as: <q>{madeFrom}</q>
+        </p>
       )}
       {selected?.warnings.map((warning) => (
         <p key={warning} className="warning">

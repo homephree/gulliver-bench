@@ -226,7 +226,9 @@ export function Library({
               <li key={view.name} className={kept === view.name ? "on" : ""}>
                 <a
                   onClick={() => onView(view)}
-                  title={[view.about, view.file].filter(Boolean).join("\n")}
+                  title={[view.about, view.prompt && `Asked for as: ${view.prompt}`, view.file]
+                    .filter(Boolean)
+                    .join("\n")}
                 >
                   {view.title}
                 </a>

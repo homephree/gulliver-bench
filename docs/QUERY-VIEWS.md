@@ -1,8 +1,8 @@
 # The next phase: views you make by asking
 
 **A design to work through, written 2026-12-12 at the owner's asking.** It follows [DESIGN.md](../DESIGN.md), keeps
-its rules, and uses its words. **Q1, Select, is built (0.13.0)**, and **Q2, Keep (0.14.0)**: §12 and §13 say what was
-built and where it differs from what is written here. Q3 and Q4 are not begun. Of what section 9 leaves to the
+its rules, and uses its words. **Q1, Select, is built (0.13.0)**, **Q2, Keep (0.14.0)** and **Q3, Ask (0.15.0)**: §12 to
+§14 say what was built and where it differs from what is written here. Q4 is not begun. Of what section 9 leaves to the
 owner, Q2 took the recommended answer to the first and the fourth; they can still be changed.
 
 ## 1. What is asked for
@@ -267,3 +267,23 @@ Built as §5 to §7 say, with these differences and additions:
 
 Where it is: `saved.rs`, `layers.rs` (what texts and saved views share); in the page `Library.tsx`, `Filter.tsx`,
 `picture.ts`; `tests/saving.rs`; the guide topic *Saved views*.
+
+## 14. Q3 as built (0.15.0)
+
+Built as §4 (the first way) says. It is small, as §8 expected:
+
+- **The skill `making-a-view`**: find what the view is of; say which things, by a form where a form can say it
+  (a person can then change it in the boxes), by a viewpoint, or by a query; try it in the table and read
+  `selected` and the rows; choose how it is shown; keep it with `save-view`, giving the person's words as
+  `prompt`; say what was done.
+- **The prompt is recorded and shown.** `save-view` had `prompt` since Q2. The page now shows it under the filter
+  of a saved view that has one, as **Asked for as:**, and in the library's tooltip; kept again from the page, the
+  view keeps it.
+- **An agent is told** of `saved-views` and `save-view` when it connects, and the skill is in its list.
+- **No new command.** The agent needs `selectable`, `query`, `view`, `views` and `save-view`, which were there.
+- **Not tried with a model.** The steps the skill gives were run by hand over `mcp`, and the test keeps a view as
+  an agent would. No agent was run against it in building.
+
+Where it is: `skills/making-a-view.md`; in the page `Filter.tsx`, `Workspace.tsx`; `tests/saving.rs`
+(`a_view_made_by_asking_runs_and_says_where_it_came_from`); the guide topics *Working with an agent* and *Saved
+views*.

@@ -25,7 +25,7 @@ bands:                # top to bottom
   - title: People
     classes: [Population]
   - title: What they need
-    classes: [Need, Problem]
+    classes: [Need, Condition]
   - title: Services
     classes: [Service]
 links:                # optional: only these links are drawn, in these words

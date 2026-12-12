@@ -32,6 +32,11 @@ Change anything, press **Keep as a view…** again and keep the same title: your
 **Remove** beside a view of your own takes it away. A view that is the shared variant's or common's has no
 **Remove**: it is not yours alone.
 
+## Made by asking
+
+An agent can make a saved view from a request in words (see *Working with an agent*). Such a view keeps the words,
+and shows them under its filter as **Asked for as:**. They stay with it when you change it and keep it again.
+
 ## It shows what the version holds
 
 A saved view keeps the question, not the answer. Shown of common it is of what common holds; shown of a variant, of

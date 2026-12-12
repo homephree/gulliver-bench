@@ -63,8 +63,8 @@ every schema's classes. Two commands give it the rest:
 
 - `digest` says a schema whole: every package, every class with what it is for, every property with what it
   holds. It is made from the schema as Gulliver reads it, so it is never out of date.
-- `skill` lists the skills, and gives one: `working-in-a-variant`, `querying`, `reading-a-check` and
-  `the-schema-loop`. A project may add its own, or replace one of these, as Markdown files in a `skills/`
+- `skill` lists the skills, and gives one: `working-in-a-variant`, `querying`, `making-a-view`,
+  `reading-a-check` and `the-schema-loop`. A project may add its own, or replace one of these, as Markdown files in a `skills/`
   folder beside the project file.
 
 Both are commands like any other: `gulliver-bench call digest '{"target": "schema:@phase"}'` shows you what the
@@ -78,6 +78,22 @@ make the changes with `change`, read the check after each, and tell you what it 
 
 To see it: choose the variant in the window. To undo it: `undo` takes back the last change, and the files are
 in `changes/<person>/<variant>/` to read or remove. To keep it: **Share**, and later **Adopt**, are yours.
+
+## Asking it for a view
+
+Ask in your own words for a view of some of the things: "a view of every service nobody owns, in the evening
+variant". The agent finds the filter that says it (boxes where they can say it, a query where they cannot), tries
+it, and keeps it as a saved view with `save-view`. Within a few seconds it is listed under **Views** in the
+window, in the variant you named.
+
+- Open it as any saved view. Under its filter the bench shows **Asked for as:** and your words, so a view always
+  says where it came from.
+- It is yours to change: alter the filter or the view, and **Keep as a view…** under the same title writes it
+  again. It still says what it was first asked for as.
+- The agent is asked nothing when the view is drawn. What it kept is a filter, and the bench runs it, so the same
+  model gives the same view every time.
+
+The skill `making-a-view` is the method the agent follows. *Saved views* says what a saved view is.
 
 ## Asking a question in SPARQL
 

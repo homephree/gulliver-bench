@@ -50,8 +50,8 @@ fn briefing(bench: &Bench, person: &str) -> Result<String, Error> {
     let mut said = format!(
         "Gulliver Bench, open on the project \"{}\". You act for {person}.\n\
          - Read anything in the project: `library`, `contents`, `view`, `thing`, `find`, \
-         `query`, `check`, `compare`, `texts`, `read-file`.\n\
-         - Write only {person}'s own changes: `change`, `write-text`, and `write-file` inside \
+         `query`, `check`, `compare`, `texts`, `saved-views`, `read-file`.\n\
+         - Write only {person}'s own changes: `change`, `write-text`, `save-view`, and `write-file` inside \
          `changes/{person}/<variant>/`. Anywhere else is refused. Every write is answered with \
          the variant's check: read it.\n\
          - `new-variant`, `share`, `compact` and `adopt` are {person}'s decisions: do them when \

@@ -314,3 +314,40 @@ fn a_text_shows_a_saved_view() {
     assert_eq!(problems.len(), 1, "{problems:?}");
     assert!(problems[0]["says"].as_str().unwrap().contains("gone"));
 }
+
+#[test]
+fn a_view_made_by_asking_runs_and_says_where_it_came_from() {
+    let (bench, _) = opened("saving-asked");
+    // What an agent does with a request in words: it finds a query, and keeps it with the words.
+    let asked = "everyone who works here";
+    let query = "SELECT ?e WHERE { ?e a/rdfs:subClassOf* default:Staff }";
+    let ask = json!({ "variant": EVENING, "title": "Who works here", "prompt": asked,
+                      "view": { "target": MODEL, "view": "table", "select": { "query": query } } });
+    let kept = call(&bench, Command::SaveView, ask);
+    assert!(kept["selected"]["kept"].as_u64().unwrap() > 0, "{kept}");
+    assert_eq!(kept["selected"]["warnings"], json!([]));
+
+    let view = &saved(&bench, EVENING)[0];
+    assert_eq!(
+        (&view["prompt"], &view["problems"]),
+        (&json!(asked), &json!([]))
+    );
+    let shown = call(
+        &bench,
+        Command::View,
+        json!({ "saved": "who-works-here", "variant": EVENING }),
+    );
+    assert_eq!(json!(rows(&shown)), kept["selected"]["kept"]);
+
+    // Kept again by a person who changed it, it still says the words it was made from.
+    let mut again = view["ask"].clone();
+    again["view"] = "text".into();
+    let ask = json!({ "variant": EVENING, "title": "Who works here", "name": "who-works-here",
+                      "prompt": view["prompt"], "view": again });
+    assert_eq!(call(&bench, Command::SaveView, ask)["replaced"], true);
+    assert_eq!(saved(&bench, EVENING)[0]["prompt"], asked);
+
+    // The skill that says how is one of the skills.
+    let skill = call(&bench, Command::Skill, json!({ "name": "making-a-view" }));
+    assert!(skill["body"].to_string().contains("save-view"), "{skill}");
+}

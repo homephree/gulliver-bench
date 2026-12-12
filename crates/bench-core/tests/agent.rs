@@ -487,6 +487,7 @@ fn the_skills_are_listed_and_a_project_may_add_its_own() {
         [
             "working-in-a-variant",
             "querying",
+            "making-a-view",
             "reading-a-check",
             "the-schema-loop",
             "our-rules"
@@ -541,6 +542,13 @@ fn a_skill_names_only_commands_there_are() {
         "around",
         "rows",
         "selected",
+        "table",
+        "title",
+        "prompt",
+        "about",
+        "name",
+        "replaced",
+        "variant",
     ];
     let listed = call(&bench, PERSON, Command::Skill, Value::Null);
     for skill in listed["topics"].as_array().unwrap() {

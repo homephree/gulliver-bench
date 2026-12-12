@@ -35,9 +35,9 @@ tests:
 
   # ---- the strategic movers -------------------------------------------------------------------------------------------------------
   - id: every-problem-has-a-strategy
-    description: "Each problem the partnership faces is remediated by at least one strategy or intervention."
+    description: "Each problem the partnership faces is remediated by at least one strategy or intervention. A problem is a condition (PHASe 0.13); Northvale's are told from its other conditions by their ids, since today's model does not yet say which objective each hinders."
     query: |
-      SELECT ?name WHERE { ?p a default:Problem ; default:name ?name . FILTER NOT EXISTS { [] default:remediates ?p } }
+      SELECT ?name WHERE { ?p a default:Condition ; default:name ?name . FILTER(CONTAINS(STR(?p), "#prob-")) FILTER NOT EXISTS { [] default:remediates ?p } }
     expect: {empty: true}
   - id: every-strategy-achieves-an-objective
     description: "Each strategic move or intervention achieves an objective. Sourcing strategies are strategies too, but they serve an option, not an objective, so they are left out."

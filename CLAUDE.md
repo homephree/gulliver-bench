@@ -8,8 +8,8 @@ Gulliver itself is a sibling checkout at `../gulliver` and is used unchanged.
 - [DESIGN.md](DESIGN.md): the whole design. §12 the order of building (B0 to B8), §13 the decisions taken, §14 what
   is left out and where it is kept.
 - [docs/PROPOSAL.md](docs/PROPOSAL.md): the owner's proposal, as written. Do not edit it.
-- [docs/QUERY-VIEWS.md](docs/QUERY-VIEWS.md): the design of the phase after B8 (steps Q1 to Q4). Q1 and Q2 are built: its §12
-  and §13 say what they are. Q3 is not begun.
+- [docs/QUERY-VIEWS.md](docs/QUERY-VIEWS.md): the design of the phase after B8 (steps Q1 to Q4). Q1 to Q3 are built: its §12
+  to §14 say what they are. Q4 is not begun, and is the owner's to decide.
 
 ## Where the build stands (2026-12-12)
 
@@ -69,7 +69,8 @@ Gulliver itself is a sibling checkout at `../gulliver` and is used unchanged.
   back into a `views::Ask` to be checked, and `saved::filled` fills a call to `view` that names one. `layers.rs` is
   what texts and saved views share: three folders, the nearest file of a name stands. `share`, `adopt`, `check`,
   `changes` and `stamp` each carry saved views as they do texts. In the page: `Library.tsx` (Views), `Filter.tsx`
-  (Keep), `picture.ts` (`asking`, `lookOf`). `tests/saving.rs`.
+  (Keep), `picture.ts` (`asking`, `lookOf`). `tests/saving.rs`. Q3 (0.15.0) is the skill
+  `skills/making-a-view.md`, and the `prompt` a saved view keeps, which the page shows.
 - What an element is (0.13.1): `change-class` and `rename` in `change/model.rs`, both a `retract` and a declaration
   in one part; `change/ids.rs` proposes ids (`suggest-id`) and finds an id other variants gave. A rename is
   recorded as `# was:` in its file (`Heading.was`), read by `Said::of` and paired by `Renamed` in

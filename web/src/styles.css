@@ -1397,3 +1397,8 @@ main tr.absent th code {
   border: 1px solid var(--line);
   border-radius: 4px;
 }
+/* The words a saved view was made from, under its filter. */
+#made-from {
+  flex: 0 0 100%;
+  margin: 0;
+}

@@ -227,7 +227,7 @@ fn every_view_of_a_model_is_drawn() {
     // The flow: every element, every link, by package.
     assert_eq!(
         (of("flow")["things"].as_u64(), of("flow")["links"].as_u64()),
-        (Some(25), Some(31))
+        (Some(25), Some(32))
     );
     assert_eq!(
         key(of("flow")),
@@ -305,7 +305,7 @@ fn every_view_of_a_schema_is_drawn() {
     let of = |name: &str| &drawn.iter().find(|(known, _)| known == name).unwrap().1;
     // The class map: every class, in its package, each package a container.
     let map = svg(of("class-map"));
-    assert_eq!(shapes(map, "box").len(), 30);
+    assert_eq!(shapes(map, "box").len(), 29);
     let packages: Vec<String> = shapes(map, "container")
         .iter()
         .map(|placed| placed.id.clone())
@@ -445,7 +445,7 @@ fn the_map_has_the_legends_bands_from_top_to_bottom() {
         key(&map),
         [
             "People",
-            "What they need",
+            "What they need, and what bears on it",
             "What is aimed for and proposed",
             "Services",
             "Who does the work, and how",
@@ -472,7 +472,7 @@ fn the_map_has_the_legends_bands_from_top_to_bottom() {
     }
     // Only what the legend places is on the map: a cost is in no band.
     let boxes = shapes(svg(&map), "box");
-    assert_eq!(boxes.len(), 18);
+    assert_eq!(boxes.len(), 19);
     assert!(
         boxes
             .iter()

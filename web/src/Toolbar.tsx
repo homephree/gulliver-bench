@@ -25,6 +25,7 @@ export function Toolbar({
   onFilter,
   keptAs,
   onKeep,
+  madeFrom,
   onAdd,
   onGuide,
 }: {
@@ -43,6 +44,8 @@ export function Toolbar({
   /// What the saved view on screen is called, and what keeps what is on screen as one.
   keptAs: string;
   onKeep: (title: string) => void;
+  /// The words the saved view on screen was made from, when it was made by asking.
+  madeFrom: string | null;
   /// The name of the thing a view that starts from one is starting from.
   from: string | null;
   onLook: (next: Look) => void;
@@ -171,6 +174,7 @@ export function Toolbar({
           onFilter={onFilter}
           keptAs={keptAs}
           onKeep={onKeep}
+          madeFrom={madeFrom}
           onGuide={onGuide}
         />
       )}

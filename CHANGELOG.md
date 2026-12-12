@@ -3,6 +3,19 @@
 The bench is versioned by [Semantic Versioning](https://semver.org). What counts as its public face, and when each
 number moves, is in CLAUDE.md under "Versions". Newest first.
 
+## 0.15.0 (2026-12-12)
+
+Q3 of the phase after B8 (docs/QUERY-VIEWS.md): a view made by asking an agent for it in words.
+
+- Added: the skill `making-a-view`: how an agent turns a request into a selection, tries it, and keeps it with
+  `save-view`, giving the person's words as `prompt`.
+- In the page: a saved view made by asking says **Asked for as:** and the words, under its filter and in the
+  library's tooltip. Kept again from the page, it keeps them.
+- Changed: an agent is told of `saved-views` and `save-view` when it connects.
+- Changed: the examples follow PHASe 0.13, which retired `Problem`. Corner Clinic's problem is a Condition that
+  hinders its objective, and its map's second band is "What they need, and what bears on it". Northvale's six
+  problems are Conditions; its test tells them from other conditions by their ids.
+
 ## 0.14.0 (2026-12-12)
 
 Q2 of the phase after B8 (docs/QUERY-VIEWS.md): a filtered view kept under a name.
