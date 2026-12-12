@@ -289,6 +289,11 @@ export function Changes({
                 </p>
               ))
             )}
+            {listed.texts.map((wrong, i) => (
+              <p key={`text-${i}`} className="problem small text-problem">
+                <code>{wrong.file}</code> line {wrong.line}: {wrong.says}
+              </p>
+            ))}
           </>
         )}
       </section>

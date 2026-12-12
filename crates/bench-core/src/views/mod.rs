@@ -60,7 +60,7 @@ pub use catalogue::{Catalogue, CatalogueView, Form, catalogue};
 pub use controls::{CatalogueControl, Choice, Control, Start};
 pub use matrix::{Cell, Grid};
 pub use table::{TableOf, TableRow, Tables};
-pub use text::{Text, TextLine, TextLink, TextPackage, TextThing};
+pub use text::{NOT_ON_THE_MAP, Text, TextLine, TextLink, TextSection, TextThing, ToldBy};
 pub use versions::{Against, Marking, Versions};
 pub use whole::{Fit, Whole, fitted, in_full, named, whole};
 
@@ -68,6 +68,7 @@ use crate::Error;
 use crate::compare::picture::Before;
 use crate::compare::{self, Comparison, Said};
 use crate::kernel::Kernel;
+use crate::legend::Legend;
 use crate::library::{Kind, Target};
 use crate::project::Project;
 use crate::variant::Variant;
@@ -104,14 +105,18 @@ pub enum Show {
     Picture(fn(&mut Scene) -> Result<Graph, Error>),
     /// A grid of words. The function answers it whole.
     Grid(fn(&mut Kernel, &Target) -> Result<Grid, Error>),
-    /// Words, thing by thing. The function words everything in the target.
-    Text(fn(&Whole, &Target) -> Text),
+    /// Words, thing by thing. The function words everything in the target, in the order of the
+    /// legend's bands when it is given one that places any of it.
+    Text(Worded),
     /// Tables of things. The function makes them from everything in the target.
     Tables(fn(&Whole, &Target) -> Tables),
     /// Words, of only the things that differ from another version: common, if none is named.
     /// The function words everything; the comparison marks it, and what is the same is left out.
-    Changes(fn(&Whole, &Target) -> Text),
+    Changes(Worded),
 }
+
+/// What puts a target into words: everything in it, and the project's legend if it has one.
+pub type Worded = fn(&Whole, &Target, Option<&Legend>) -> Text;
 
 impl Show {
     /// Returns the form the view's answer takes.
@@ -165,7 +170,7 @@ impl View {
     /// # Errors
     ///
     /// [`Error::NotFound`], which lists the views there are of a target of that kind.
-    fn named(kind: Kind, name: &str) -> Result<&'static View, Error> {
+    pub fn named(kind: Kind, name: &str) -> Result<&'static View, Error> {
         View::of_kind(kind)
             .find(|view| view.name == name)
             .ok_or_else(|| {
@@ -246,6 +251,30 @@ pub struct Ask {
 }
 
 impl Ask {
+    /// Returns what asks for a view of a target as it starts, with nothing set: the view named,
+    /// or the first, starting from `focus` if it starts from one thing.
+    pub fn of(target: &Target, variant: &Variant, view: Option<&str>, focus: Option<&str>) -> Ask {
+        Ask {
+            target: target.clone(),
+            variant: variant.clone(),
+            view: view.map(str::to_string),
+            focus: focus.map(str::to_string),
+            against: None,
+            to: None,
+            depth: None,
+            group: None,
+            nest: None,
+            colour: None,
+            shut: Vec::new(),
+            properties: None,
+            links: None,
+            extends: None,
+            names: None,
+            layout: None,
+            direction: None,
+        }
+    }
+
     /// Returns the controls the person set, each with what they set it to.
     fn said(&self) -> Vec<Setting> {
         let said = [
@@ -433,6 +462,16 @@ impl Key {
 }
 
 impl Shown {
+    /// Returns the name of the view this is an answer of, as `views` gives it.
+    pub fn view(&self) -> &'static str {
+        match self {
+            Shown::Picture(picture) => picture.view,
+            Shown::Grid(grid) => grid.view,
+            Shown::Words(text) => text.view,
+            Shown::Tables(tables) => tables.view,
+        }
+    }
+
     /// Says which versions the view is of.
     fn of(mut self, versions: Versions) -> Shown {
         match &mut self {
@@ -482,11 +521,23 @@ pub fn view(
         }
         Show::Text(words) => {
             let whole = in_full(kernel, target)?;
-            Shown::Words(worded(words, &whole, target, beside, &comparison))
+            let legend = legend_of(project, target);
+            let told = Told {
+                words,
+                target,
+                legend: legend.as_ref(),
+            };
+            Shown::Words(told.worded(&whole, beside, &comparison))
         }
         Show::Changes(words) => {
             let whole = in_full(kernel, target)?;
-            let mut text = worded(words, &whole, target, beside, &comparison);
+            let legend = legend_of(project, target);
+            let told = Told {
+                words,
+                target,
+                legend: legend.as_ref(),
+            };
+            let mut text = told.worded(&whole, beside, &comparison);
             compare::words::only_changed(&mut text);
             Shown::Words(text)
         }
@@ -498,29 +549,41 @@ pub fn view(
     Ok(shown.of(versions))
 }
 
-/// Puts a target into words, then marks or signs them with how they differ from the version
-/// they are set beside, when there is one.
-fn worded(
-    words: fn(&Whole, &Target) -> Text,
-    whole: &Whole,
-    target: &Target,
-    beside: Option<Beside>,
-    comparison: &Comparison,
-) -> Text {
-    let mut text = words(whole, target);
-    match beside.as_ref().map(|beside| beside.marking) {
-        Some(Marking::Full) => {
-            let before = beside.as_ref().and_then(Beside::whole);
-            let before = before.map(|whole| words(whole, target));
-            compare::words::mark_text(&mut text, before, comparison);
-        }
-        Some(Marking::Signs) => compare::words::sign_text(&mut text, comparison),
-        None => {}
+/// Returns the legend a model's text is told by: the project's, when it has one that can be
+/// read. A schema is told by its packages.
+fn legend_of(project: &Project, target: &Target) -> Option<Legend> {
+    match target.kind {
+        Kind::Model => Legend::of(project).ok(),
+        Kind::Schema => None,
     }
-    text
 }
 
-/// Puts a target into tables, then marks or signs them as [`worded`] does words.
+/// How one target is put into words.
+struct Told<'a> {
+    words: Worded,
+    target: &'a Target,
+    legend: Option<&'a Legend>,
+}
+
+impl Told<'_> {
+    /// Puts the target into words, then marks or signs them with how they differ from the
+    /// version they are set beside, when there is one.
+    fn worded(&self, whole: &Whole, beside: Option<Beside>, comparison: &Comparison) -> Text {
+        let words = |whole: &Whole| (self.words)(whole, self.target, self.legend);
+        let mut text = words(whole);
+        match beside.as_ref().map(|beside| beside.marking) {
+            Some(Marking::Full) => {
+                let before = beside.as_ref().and_then(Beside::whole);
+                compare::words::mark_text(&mut text, before.map(words), comparison);
+            }
+            Some(Marking::Signs) => compare::words::sign_text(&mut text, comparison),
+            None => {}
+        }
+        text
+    }
+}
+
+/// Puts a target into tables, then marks or signs them as [`Told::worded`] does words.
 fn tabled(
     tables: fn(&Whole, &Target) -> Tables,
     whole: &Whole,

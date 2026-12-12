@@ -51,6 +51,14 @@ fn example(command: Command, folder: &Path) -> Vec<Value> {
         // Adopting is the one command that writes common's own files, and only when it is told
         // to (`tests/adopting.rs`). Here it says what it would do, and writes nothing.
         Command::Adopt => vec![json!({ "variant": "evening" })],
+        Command::Texts => vec![Value::Null, json!({ "variant": "evening" })],
+        Command::NewText => vec![
+            json!({ "target": "model:@corner-clinic", "title": "Why" }),
+            json!({ "target": "model:@corner-clinic", "variant": "evening", "view": "flow" }),
+        ],
+        Command::ReadText => vec![json!({ "variant": "draft", "name": "why" })],
+        Command::WriteText => vec![json!({ "variant": "draft", "name": "why",
+                                           "markdown": "A [surgery](@corner-clinic#svc-day-surgery).\n" })],
         Command::Compare => vec![
             json!({ "to": "evening" }),
             json!({ "from": "evening", "to": "draft", "target": "model:@corner-clinic" }),
@@ -116,6 +124,7 @@ fn a_project_file_says_what_the_project_is_and_where_things_are() {
             ("gulliver.yaml", true),
             ("legend.yaml", true),
             ("tests/", true),
+            ("texts", false),
             ("variants", false),
             ("changes/tester", false)
         ]
@@ -461,6 +470,7 @@ fn the_guide_lists_its_topics_and_a_project_may_add_its_own() {
             "compacting",
             "adopting",
             "comparing",
+            "texts",
             "reading-a-check",
             "where-files-go",
             "the-command-line",

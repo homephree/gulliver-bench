@@ -127,9 +127,9 @@ fn said(bench: &Bench, person: &str, variant: &str) -> Vec<Value> {
         unmarked(call(bench, person, Command::View, ask)[part].clone())
     };
     vec![
-        view(MODEL, "text", "packages"),
+        view(MODEL, "text", "sections"),
         view(MODEL, "table", "tables"),
-        view(SCHEMA, "text", "packages"),
+        view(SCHEMA, "text", "sections"),
         view(SCHEMA, "table", "tables"),
     ]
 }

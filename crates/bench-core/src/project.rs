@@ -22,6 +22,10 @@ fn variants() -> String {
 fn changes() -> String {
     "changes".into()
 }
+fn texts() -> String {
+    "texts".into()
+}
+
 fn tests() -> String {
     "tests".into()
 }
@@ -42,6 +46,8 @@ struct Written {
     changes: String,
     #[serde(default = "tests")]
     tests: String,
+    #[serde(default = "texts")]
+    texts: String,
     #[serde(default)]
     legend: Option<String>,
 }
@@ -65,6 +71,8 @@ pub struct Project {
     pub changes: PathBuf,
     /// Common's regression tests.
     pub tests: PathBuf,
+    /// Common's texts: Markdown that points at the model.
+    pub texts: PathBuf,
     /// The legend the project's map goes by, when the project has one.
     pub legend: Option<PathBuf>,
 }
@@ -130,7 +138,7 @@ impl Project {
         let written: Written = serde_saphyr::from_str(&text).map_err(|e| {
             Error::Project(format!(
                 "{}: {e}\n\nA project file may say: title, about, library, variants, changes, \
-                 tests, legend.",
+                 tests, texts, legend.",
                 file.display()
             ))
         })?;
@@ -165,6 +173,7 @@ impl Project {
             variants: directory.join(&written.variants),
             changes: directory.join(&written.changes),
             tests: directory.join(&written.tests),
+            texts: directory.join(&written.texts),
             legend: written.legend.map(|legend| directory.join(legend)),
             library,
             file,
@@ -215,6 +224,10 @@ impl Project {
             self.place(
                 &self.tests,
                 "Common's regression tests: what the agreed model must say.",
+            ),
+            self.place(
+                &self.texts,
+                "Common's texts: Markdown that points at the model.",
             ),
             self.place(&self.variants, "Shared variants, one folder each."),
             self.place(

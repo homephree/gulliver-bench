@@ -21,22 +21,54 @@ pub mod proof;
 pub mod setup;
 pub mod share;
 pub mod tested;
+pub mod texts;
 pub mod thing;
 pub mod variant;
 pub mod views;
 
-pub use commands::Command;
+pub use commands::{Command, Part};
 pub use error::{Error, ErrorKind, Refused};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
+
+/// Where a call's answer goes.
+enum Answer {
+    /// Whole, when it is ready.
+    Whole(mpsc::Sender<Result<Value, Error>>),
+    /// In parts, each as it is ready. A call that fails sends its error and nothing else.
+    InParts(mpsc::Sender<Result<Part, Error>>),
+}
 
 /// One call waiting for its answer.
 struct Job {
     person: String,
     command: Command,
     arguments: Value,
-    answer: mpsc::Sender<Result<Value, Error>>,
+    answer: Answer,
+}
+
+impl Job {
+    /// Runs the call and sends its answer where it is waited for. If no one is waiting any
+    /// more, what is sent is dropped.
+    fn run(self, desk: &mut Option<commands::Desk>) {
+        let (person, command, arguments) = (&self.person, self.command, &self.arguments);
+        match self.answer {
+            Answer::Whole(answer) => {
+                let _ = answer.send(commands::call(desk, person, command, arguments));
+            }
+            Answer::InParts(parts) => {
+                let mut send = |part: Part| {
+                    let _ = parts.send(Ok(part));
+                };
+                if let Err(problem) =
+                    commands::call_in_parts(desk, person, command, arguments, &mut send)
+                {
+                    let _ = parts.send(Err(problem));
+                }
+            }
+        }
+    }
 }
 
 /// The bench, on an open project or on none yet. One thread owns the project and every workspace Gulliver has loaded for it; a call is a
@@ -85,12 +117,7 @@ impl Bench {
                 };
                 let _ = opened.send(Ok(()));
                 for job in waiting {
-                    let _ = job.answer.send(commands::call(
-                        &mut desk,
-                        &job.person,
-                        job.command,
-                        &job.arguments,
-                    ));
+                    job.run(&mut desk);
                 }
             })
             .map_err(|e| Error::Internal(format!("the bench could not start: {e}")))?;
@@ -114,10 +141,35 @@ impl Bench {
                 person: person.to_string(),
                 command,
                 arguments: arguments.clone(),
-                answer,
+                answer: Answer::Whole(answer),
             })
             .map_err(|_| stopped("before it was asked"))?;
         said.recv().map_err(|_| stopped("before it answered"))?
+    }
+
+    /// Runs a command for one person, and gives its answer in parts, each as the bench has it
+    /// ready: see [`Part`]. A text is given section by section, in reading order; any other
+    /// answer is one part. A call the bench refuses gives its error as the only item.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Internal`] when the bench's thread has stopped.
+    pub fn call_in_parts(
+        &self,
+        person: &str,
+        command: Command,
+        arguments: &Value,
+    ) -> Result<impl Iterator<Item = Result<Part, Error>> + use<>, Error> {
+        let (answer, said) = mpsc::channel();
+        self.jobs
+            .send(Job {
+                person: person.to_string(),
+                command,
+                arguments: arguments.clone(),
+                answer: Answer::InParts(answer),
+            })
+            .map_err(|_| stopped("before it was asked"))?;
+        Ok(said.into_iter())
     }
 }
 

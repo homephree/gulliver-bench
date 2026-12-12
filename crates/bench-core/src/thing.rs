@@ -10,6 +10,7 @@ use crate::compare::{Comparison, ThingCompared};
 use crate::kernel::{Kernel, short};
 use crate::library::{Kind, Parts, Target};
 use crate::project::Project;
+use crate::texts::{Mention, written};
 use crate::variant::Variant;
 use crate::views::{self, Whole};
 use bench_view::{Link, LinkKind, Node};
@@ -107,6 +108,10 @@ pub struct ThingDetails {
     pub into: Vec<Linked>,
     /// The name of the view that shows it with what is around it.
     pub around: &'static str,
+    /// A link to it, as a text writes one: `[Evening clinic](@corner-clinic#svc-evening)`.
+    pub link: String,
+    /// The places the version's texts link to it. `thing` fills this in for the person asking.
+    pub mentioned: Vec<Mention>,
     /// Which version this is of, and what became of the thing since the version it is set
     /// beside.
     pub versions: ThingVersions,
@@ -696,6 +701,12 @@ pub fn thing(project: &Project, kernel: &mut Kernel, ask: &Ask) -> Result<ThingD
         out: told.out,
         into: told.into,
         around: views::around_a(target.kind).name,
+        link: written::link(
+            &target.id,
+            &node.id,
+            whole.name.get(&node.id).unwrap_or(&node.label),
+        ),
+        mentioned: Vec::new(),
         versions: ThingVersions {
             variant: ask.variant.clone(),
             ..ThingVersions::default()

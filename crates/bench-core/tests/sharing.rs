@@ -607,7 +607,7 @@ fn the_difference_is_marked_in_the_text_and_the_table() {
     let text = view("text", Some("common"));
     assert_eq!(text["versions"]["against"]["variant"], "common");
     assert_eq!(text["versions"]["against"]["marking"], "full");
-    let things: Vec<&Value> = text["packages"]
+    let things: Vec<&Value> = text["sections"]
         .as_array()
         .unwrap()
         .iter()
@@ -665,30 +665,34 @@ fn the_difference_is_marked_in_the_text_and_the_table() {
         (&changes["view"], &changes["versions"]["against"]["variant"]),
         (&json!("changes"), &json!("common"))
     );
-    let names: Vec<&str> = changes["packages"][0]["things"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|thing| thing["name"].as_str().unwrap())
+    // Only the bands that hold something that differs are there, in the map's order.
+    let names = |section: &Value| -> Vec<String> {
+        let things = section["things"].as_array().unwrap().iter();
+        things
+            .map(|thing| thing["name"].as_str().unwrap().to_string())
+            .collect()
+    };
+    let sections = changes["sections"].as_array().unwrap().iter();
+    let differs: Vec<(&str, Vec<String>)> = sections
+        .map(|section| (section["title"].as_str().unwrap(), names(section)))
         .collect();
+    let section = |title: &'static str, names: &[&str]| {
+        (title, names.iter().map(|name| name.to_string()).collect())
+    };
     assert_eq!(
-        changes["packages"].as_array().unwrap().len(),
-        1,
-        "only Operations differs"
-    );
-    assert_eq!(
-        names,
+        differs,
         [
-            "Consultation",
-            "Daytime surgery",
-            "Evening clinic",
-            "Patient record",
-            "Practice nurses"
+            section("Services", &["Daytime surgery", "Evening clinic"]),
+            section(
+                "Who does the work, and how",
+                &["Consultation", "Practice nurses"]
+            ),
+            section("Systems", &["Patient record"]),
         ]
     );
     let ask = json!({ "target": MODEL, "view": "changes" });
     assert_eq!(
-        call(&bench, ANN, Command::View, ask)["packages"],
+        call(&bench, ANN, Command::View, ask)["sections"],
         json!([]),
         "common is as common"
     );

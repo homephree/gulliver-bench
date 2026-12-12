@@ -4,7 +4,7 @@
 //! be listed in beside what is there now.
 
 use super::comparison::{Comparison, ThingCompared, What};
-use crate::views::{TableOf, TableRow, Tables, Text, TextPackage, TextThing};
+use crate::views::{TableOf, TableRow, Tables, Text, TextSection, TextThing};
 use bench_view::Change;
 use std::collections::HashMap;
 
@@ -54,9 +54,9 @@ fn mark_lines(thing: &mut TextThing, was: &TextThing) {
 
 /// Gathers the things of a text by their ids, each with the name of its package.
 fn things_of(text: Option<Text>) -> HashMap<String, (String, TextThing)> {
-    let packages = text.into_iter().flat_map(|text| text.packages);
+    let packages = text.into_iter().flat_map(|text| text.sections);
     let things = packages.flat_map(|package| {
-        let name = package.name;
+        let name = package.title;
         let things = package.things.into_iter();
         things.map(move |thing| (thing.id.clone(), (name.clone(), thing)))
     });
@@ -66,16 +66,19 @@ fn things_of(text: Option<Text>) -> HashMap<String, (String, TextThing)> {
 /// Lists a thing into the package of a text that it belongs to, in name order. A package the
 /// text has not is added for it.
 fn list_in(text: &mut Text, package: String, thing: TextThing) {
-    let at = text.packages.iter().position(|known| known.name == package);
+    let at = text
+        .sections
+        .iter()
+        .position(|known| known.title == package);
     let at = at.unwrap_or_else(|| {
         let things = Vec::new();
-        text.packages.push(TextPackage {
-            name: package,
+        text.sections.push(TextSection {
+            title: package,
             things,
         });
-        text.packages.len() - 1
+        text.sections.len() - 1
     });
-    let things = &mut text.packages[at].things;
+    let things = &mut text.sections[at].things;
     things.push(thing);
     things.sort_by(|a, b| a.name.cmp(&b.name));
 }
@@ -92,7 +95,7 @@ fn removed(comparison: &Comparison) -> impl Iterator<Item = &ThingCompared> {
 /// target.
 pub fn mark_text(text: &mut Text, before: Option<Text>, comparison: &Comparison) {
     let mut before = things_of(before);
-    let things = text.packages.iter_mut();
+    let things = text.sections.iter_mut();
     for thing in things.flat_map(|package| &mut package.things) {
         thing.change = comparison.change(&thing.id);
         if let (Some(Change::Changed), Some((_, was))) = (thing.change, before.get(&thing.id)) {
@@ -110,7 +113,7 @@ pub fn mark_text(text: &mut Text, before: Option<Text>, comparison: &Comparison)
 /// Says of each thing of a text what became of it, and no more: no line is marked and nothing
 /// that was removed is listed in.
 pub fn sign_text(text: &mut Text, comparison: &Comparison) {
-    let things = text.packages.iter_mut();
+    let things = text.sections.iter_mut();
     for thing in things.flat_map(|package| &mut package.things) {
         thing.change = comparison.change(&thing.id);
     }
@@ -118,10 +121,10 @@ pub fn sign_text(text: &mut Text, comparison: &Comparison) {
 
 /// Leaves in a marked text only the things that differ, and the packages that have any.
 pub fn only_changed(text: &mut Text) {
-    for package in &mut text.packages {
+    for package in &mut text.sections {
         package.things.retain(|thing| thing.change.is_some());
     }
-    text.packages.retain(|package| !package.things.is_empty());
+    text.sections.retain(|package| !package.things.is_empty());
 }
 
 /// A row of the version compared from, with the columns of the table it is in.

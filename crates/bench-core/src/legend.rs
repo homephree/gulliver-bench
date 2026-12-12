@@ -106,6 +106,11 @@ impl Legend {
         })
     }
 
+    /// What the legend calls a link, when it names it.
+    pub fn words_for(&self, link: &str) -> Option<&str> {
+        self.links.get(plain(link)).map(String::as_str)
+    }
+
     /// The map: the things whose class the legend places, each in its band, the bands in the
     /// legend's order; the links the legend names, in its words. A link that runs up the page is
     /// placed as if it ran down, so the bands keep their order whichever way the model's links

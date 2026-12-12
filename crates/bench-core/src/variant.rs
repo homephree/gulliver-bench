@@ -212,6 +212,47 @@ fn folders_in(folder: &Path) -> Vec<String> {
     names
 }
 
+/// Finds where a person's writing to a version goes: the variant of that name, or, for common,
+/// their own variant `draft`. Nothing is written.
+///
+/// # Errors
+///
+/// [`Error::NotFound`] when the version is a variant that is not there.
+pub(crate) fn written_in(
+    project: &Project,
+    person: &str,
+    asked: &Variant,
+) -> Result<(String, Folders), Error> {
+    let name = match asked {
+        Variant::Common => DRAFT.to_string(),
+        Variant::Named(name) => name.clone(),
+    };
+    let folders = Folders::of(project, person, &name);
+    if !folders.exist() && matches!(asked, Variant::Named(_)) {
+        return Err(Error::NotFound(format!(
+            "there is no variant named `{name}`. `new-variant` makes one."
+        )));
+    }
+    Ok((name, folders))
+}
+
+/// Begins a person's own folder of a variant, if it is not there, saying what `draft` is for.
+///
+/// # Errors
+///
+/// As [`begin`].
+pub(crate) fn begin_mine(folders: &Folders, name: &str) -> Result<(), Error> {
+    if folders.mine.is_dir() {
+        return Ok(());
+    }
+    let says = if name == DRAFT {
+        "Changes not yet given a name."
+    } else {
+        ""
+    };
+    begin(&folders.mine, says)
+}
+
 /// Returns the change files in a variant's folder, oldest first: its schema and model files, in
 /// the order Gulliver reads them.
 pub fn change_files(folder: &Path) -> Vec<PathBuf> {

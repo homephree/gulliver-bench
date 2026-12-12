@@ -3,6 +3,30 @@
 The bench is versioned by [Semantic Versioning](https://semver.org). What counts as its public face, and when each
 number moves, is in CLAUDE.md under "Versions". Newest first.
 
+## 0.10.0 (2026-12-12)
+
+B6, text: the model told as a story, and documents that point at it.
+
+- Changed, breaking: the `text` and `changes` views answer with `sections`, each a `title` and its `things`, and
+  `by` (`bands` or `packages`), in place of `packages` with a `name`. A model in a project with a legend is told
+  band by band in the map's order, then `Not on the map`; a schema, and a model with no legend, by package. Each
+  link has `words`, the sentence it is read as, from the legend's `links:` or the link's own name.
+- Added: any command answered in parts. `gulliver-bench call --parts` prints a part a line; `serve` answers
+  `POST /parts/<command>` as lines of JSON. A view that is words gives `begin`, a `section` at a time, then `end`;
+  anything else one part, `whole`. The page draws a text as it arrives.
+- Added: `render <target> text` writes the story as Markdown. A grid or tables are still refused.
+- Added: texts. `texts`, `read-text`, `new-text` and `write-text`: Markdown files in `texts` folders (common's,
+  a shared variant's, a person's) whose links `[name](@id#thing)` and pictures `![caption](view:name)` point at
+  the model. The project file may say `texts:`; it is `texts` unless said.
+- Added: links are checked. A link to something not in the version is reported with its file and line by
+  `read-text`, counted by `texts`, and listed by `changes` in `texts`.
+- Added: `thing` answers with `mentioned`, the texts that mention the thing, and `link`, how a text links to it.
+- Changed: `share` carries a person's texts into the shared variant, and `adopt` makes a variant's texts common's.
+- Changed: `stamp` covers the texts of the version as well as the library's files.
+- Added: in the page, the Texts list and **Make a text of this**, a document with **Write**, **Link to this** and
+  **Save**, **Mentioned in** in the properties pane, and links that point at nothing in the Changes sheet.
+- Added: the guide topic `texts`.
+
 ## 0.9.0 (2026-12-12)
 
 B5, adopt: common moved on by a variant, under common's tests and a proof.

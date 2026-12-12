@@ -14,6 +14,7 @@ A project is a folder. This is what is in it.
 | `models/`, `schemas/` | Common's own files. One file for each package, where that can be done. | you, and the bench when a variant is adopted |
 | `legend.yaml` | The bands of the map: which class sits in which. Optional; see *The map*. | you |
 | `tests/` | Common's regression tests. | you, and the bench when a variant that changes a test is adopted |
+| `texts/` | Common's texts: Markdown that points at the model. | you, and the bench when a variant that has texts is adopted |
 | `variants/` | Shared variants, one folder each. | the bench, when a variant is shared or compacted |
 | `changes/<your name>/` | Your own changes, one folder for each variant you are working on. | the bench, when you change something or compact |
 | `guide/` | The project's own topics for this guide, one Markdown file each. Optional. | you |

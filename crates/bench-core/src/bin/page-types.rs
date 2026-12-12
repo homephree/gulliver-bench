@@ -45,6 +45,10 @@ fn main() -> Result<(), ExportError> {
     commands::CommandSummary::export_all(&config)?;
     bench_core::compact::Compacted::export_all(&config)?;
     bench_core::adopt::Adopted::export_all(&config)?;
+    bench_core::Part::export_all(&config)?;
+    bench_core::texts::Texts::export_all(&config)?;
+    bench_core::texts::Document::export_all(&config)?;
+    bench_core::texts::Begun::export_all(&config)?;
     // What a call that is refused sends in place of an answer.
     bench_core::Refused::export_all(&config)?;
     Ok(())

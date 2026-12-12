@@ -86,6 +86,24 @@ export type Argument = {
 };
 
 /**
+ * What `new-text` answers.
+ */
+export type Begun = {
+  /**
+   * The variant the text went into: `draft`, when it was asked of common.
+   */
+  variant: string;
+  /**
+   * The text's name.
+   */
+  name: string;
+  /**
+   * The file that was written, as the project shows it.
+   */
+  file: string;
+};
+
+/**
  * What `views` answers: the views there are of one target, each with what a person can set about
  * it. The page draws its selectors from this, and holds no list of its own.
  */
@@ -288,6 +306,10 @@ export type Changes = {
    * Whether `adopt` has anything to fold into common: the variant is shared.
    */
   adopt: boolean;
+  /**
+   * What is wrong in the variant's texts: every link and picture that points at nothing.
+   */
+  texts: Array<TextProblem>;
 };
 
 /**
@@ -345,6 +367,10 @@ export type Command =
   | "share"
   | "compact"
   | "adopt"
+  | "texts"
+  | "new-text"
+  | "read-text"
+  | "write-text"
   | "compare"
   | "offers"
   | "stamp"
@@ -534,6 +560,54 @@ export type Difference = {
    * What it says of it.
    */
   value: string;
+};
+
+/**
+ * What `read-text` and `write-text` answer: one text, as it is written and as it is shown.
+ */
+export type Document = {
+  /**
+   * The version it was read in.
+   */
+  variant: string;
+  /**
+   * Its name.
+   */
+  name: string;
+  /**
+   * What it is called: its front matter's `title`, or its name.
+   */
+  title: string;
+  /**
+   * Its file, as the project shows it.
+   */
+  file: string;
+  /**
+   * Whose the file is.
+   */
+  whose: Owner;
+  /**
+   * How it differs from common's text of that name.
+   */
+  change: Change | null;
+  /**
+   * What it was made from, as its front matter says: `text of @corner-clinic`.
+   */
+  made_from: string | null;
+  /**
+   * The file's text, as it is written: what `write-text` takes back.
+   */
+  markdown: string;
+  /**
+   * The text as HTML. A link to a thing is `<a class="thing" data-thing=ID data-target=TARGET>`;
+   * a picture is `<span class="view" data-ask=JSON>`, where the JSON is what `view` is to be
+   * asked. What points at nothing has the class `missing`.
+   */
+  html: string;
+  /**
+   * Every link and picture that points at nothing.
+   */
+  problems: Array<TextProblem>;
 };
 
 /**
@@ -804,6 +878,24 @@ export type Made = {
 export type Marking = "signs" | "full";
 
 /**
+ * One place a text mentions a thing.
+ */
+export type Mention = {
+  /**
+   * The text's name.
+   */
+  text: string;
+  /**
+   * What the text is called.
+   */
+  title: string;
+  /**
+   * The line of its file, counted from one.
+   */
+  line: number;
+};
+
+/**
  * A thing that a failure's words name.
  */
 export type Mentioned = {
@@ -985,6 +1077,34 @@ export type Package = {
    */
   things: Array<Thing>;
 };
+
+/**
+ * One part of an answer that is sent in parts (DESIGN.md §6.1): a text arrives in reading
+ * order, section by section, so that a large one starts to read at once.
+ */
+export type Part =
+  | {
+      part: "whole";
+      /**
+       * The answer, as the command gives it.
+       */
+      answer: unknown;
+    }
+  | {
+      part: "begin";
+      /**
+       * The answer, with `sections` empty.
+       */
+      answer: Shown;
+    }
+  | {
+      part: "section";
+      /**
+       * The section.
+       */
+      section: TextSection;
+    }
+  | { part: "end" };
 
 /**
  * A view as a picture, laid out and drawn, with what the page needs beside it.
@@ -1226,7 +1346,7 @@ export type Source = {
  */
 export type Stamp = {
   /**
-   * A number that changes whenever a file of the library has.
+   * A number that changes whenever a file of the library has, or a text of the version.
    */
   stamp: number;
 };
@@ -1440,9 +1560,14 @@ export type Text = {
    */
   title: string;
   /**
-   * The packages in name order, then what has no package.
+   * What its sections are.
    */
-  packages: Array<TextPackage>;
+  by: ToldBy;
+  /**
+   * The sections in reading order: the bands from the first to the last and then what is on
+   * none, or the packages in name order and then what has none.
+   */
+  sections: Array<TextSection>;
   /**
    * Which version this is of, and what it is set beside. Things, and where the difference is
    * shown in full their lines, say what became of them.
@@ -1482,6 +1607,11 @@ export type TextLink = {
    */
   name: string;
   /**
+   * The link as words that make a sentence with the name of the thing it reaches: `is realised
+   * by`. They are the legend's words for the link, or its name set out as words.
+   */
+  words: string;
+  /**
    * The id of the thing it reaches.
    */
   to: string;
@@ -1496,17 +1626,71 @@ export type TextLink = {
 };
 
 /**
- * The things of one package, as words.
+ * Something wrong in a text: a link or a picture that points at nothing.
  */
-export type TextPackage = {
+export type TextProblem = {
   /**
-   * The package's name. For the things that have none, `No package`.
+   * The text's name.
    */
-  name: string;
+  text: string;
+  /**
+   * Its file, as the project shows it.
+   */
+  file: string;
+  /**
+   * The line of the file, counted from one.
+   */
+  line: number;
+  /**
+   * What is wrong, in a sentence.
+   */
+  says: string;
+};
+
+/**
+ * The things of one band or package, as words.
+ */
+export type TextSection = {
+  /**
+   * The band's title, or the package's name. For the things that are in none, `Not on the
+   * map` or `No package`.
+   */
+  title: string;
   /**
    * Its things, in name order.
    */
   things: Array<TextThing>;
+};
+
+/**
+ * One text of a version, as `texts` lists it.
+ */
+export type TextSummary = {
+  /**
+   * Its name: what `read-text` and `write-text` take.
+   */
+  name: string;
+  /**
+   * What it is called.
+   */
+  title: string;
+  /**
+   * Its file, as the project shows it.
+   */
+  file: string;
+  /**
+   * Whose the file is: common's, the shared variant's, or the person's own.
+   */
+  whose: Owner;
+  /**
+   * How it differs from common's text of that name: `added` or `changed`. Nothing when it
+   * is common's.
+   */
+  change: Change | null;
+  /**
+   * How many of its links and pictures point at nothing.
+   */
+  problems: number;
 };
 
 /**
@@ -1541,6 +1725,20 @@ export type TextThing = {
    * In a comparison: the name it had in the other version, when that was another name.
    */
   was_name: string | null;
+};
+
+/**
+ * What `texts` answers.
+ */
+export type Texts = {
+  /**
+   * The version.
+   */
+  variant: string;
+  /**
+   * Its texts, by name.
+   */
+  texts: Array<TextSummary>;
 };
 
 /**
@@ -1655,6 +1853,14 @@ export type ThingDetails = {
    */
   around: string;
   /**
+   * A link to it, as a text writes one: `[Evening clinic](@corner-clinic#svc-evening)`.
+   */
+  link: string;
+  /**
+   * The places the version's texts link to it. `thing` fills this in for the person asking.
+   */
+  mentioned: Array<Mention>;
+  /**
    * Which version this is of, and what became of the thing since the version it is set
    * beside.
    */
@@ -1685,6 +1891,11 @@ export type ThingVersions = {
    */
   change: ThingCompared | null;
 };
+
+/**
+ * What the sections of a text are.
+ */
+export type ToldBy = "bands" | "packages";
 
 /**
  * What `guide` answers for one topic: the topic with its text.

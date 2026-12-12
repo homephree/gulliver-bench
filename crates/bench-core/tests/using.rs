@@ -43,8 +43,10 @@ fn a_target_opens_as_text_with_every_thing_and_what_it_says() {
         (text["kind"].as_str(), text["view"].as_str()),
         (Some("words"), Some("text"))
     );
-    let operations = entry(&text["packages"], "name", "Operations");
-    let surgery = entry(&operations["things"], "name", "Daytime surgery");
+    // A model in a project with a legend is told in the order of its map's bands.
+    assert_eq!(text["by"], "bands");
+    let services = entry(&text["sections"], "title", "Services");
+    let surgery = entry(&services["things"], "name", "Daytime surgery");
     assert_eq!(surgery["class"], "Service");
     assert!(
         surgery["id"]
@@ -55,10 +57,12 @@ fn a_target_opens_as_text_with_every_thing_and_what_it_says() {
     assert!(!surgery["says"].as_array().unwrap().is_empty());
     let link = &surgery["links"][0];
     assert!(link["name"].is_string() && link["to"].is_string() && link["to_name"].is_string());
+    assert!(link["words"].is_string());
 
     // A schema: each class with what its properties hold; one that refers says which class.
     let text = call(&bench, Command::View, json!({ "target": SCHEMA }));
-    let operations = entry(&text["packages"], "name", "Operations");
+    assert_eq!(text["by"], "packages");
+    let operations = entry(&text["sections"], "title", "Operations");
     let service = entry(&operations["things"], "name", "Service");
     let serves = entry(&service["says"], "name", "serves");
     assert_eq!(serves["value"], "Population");
@@ -68,7 +72,7 @@ fn a_target_opens_as_text_with_every_thing_and_what_it_says() {
         "Element"
     );
     assert_eq!(
-        text["packages"].as_array().unwrap().last().unwrap()["name"],
+        text["sections"].as_array().unwrap().last().unwrap()["title"],
         "No package"
     );
 }

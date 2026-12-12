@@ -106,6 +106,7 @@ export function Properties({
   onAround,
   onClose,
   onGuide,
+  onRead,
 }: {
   selected: ThingDetails | null;
   problem: string;
@@ -122,6 +123,8 @@ export function Properties({
   onAround: () => void;
   onClose: () => void;
   onGuide: (topic: string) => void;
+  /// Opens a text that mentions the thing.
+  onRead: (name: string) => void;
 }) {
   const element = selected?.kind === "element" && offers ? selected : null;
   // A change names a thing by the last part of its id, as its file does.
@@ -284,6 +287,19 @@ export function Properties({
             }
           />
           <Links title="Links in" links={selected.in} onChoose={onChoose} />
+          {selected.mentioned.length > 0 && (
+            <section id="mentioned">
+              <h3>Mentioned in ({selected.mentioned.length})</h3>
+              <ul>
+                {selected.mentioned.map((mention, i) => (
+                  <li key={i}>
+                    <a onClick={() => onRead(mention.text)}>{mention.title}</a>
+                    <span className="soft small"> line {mention.line}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {element && offers && (
             <EditElement key={element.id} selected={element} offers={offers} onChange={onChange} />
           )}

@@ -31,7 +31,7 @@ use crate::library::{OfLibrary, OfTarget};
 use crate::project::{self, Project};
 use crate::variant::{self, Folders, Variant};
 use crate::{
-    Error, adopt, change, compact, find, guide, library, offers, setup, share, thing, views,
+    Error, adopt, change, compact, find, guide, library, offers, setup, share, texts, thing, views,
 };
 use schemars::generate::SchemaSettings;
 use schemars::transform::RecursiveTransform;
@@ -41,6 +41,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 use strum::{Display, EnumString, VariantArray};
 use ts_rs::TS;
@@ -219,6 +220,14 @@ pub enum Command {
     Compact,
     /// Folds a shared variant into common, under common's tests.
     Adopt,
+    /// The texts of a version: Markdown that points at the model.
+    Texts,
+    /// Starts a text from a view.
+    NewText,
+    /// One text, as it is written and as it is shown.
+    ReadText,
+    /// Writes a text of the person's own.
+    WriteText,
     /// How two versions differ: common and a variant, or two variants.
     Compare,
     /// What can be added or set.
@@ -254,8 +263,20 @@ pub struct CommandSummary {
 #[derive(Debug, Clone, Copy, Serialize, TS)]
 #[ts(export_to = "answers.ts")]
 pub struct Stamp {
-    /// A number that changes whenever a file of the library has.
+    /// A number that changes whenever a file of the library has, or a text of the version.
     pub stamp: u64,
+}
+
+impl Stamp {
+    /// Makes one number of the two that change: how often the library has been read again, and
+    /// the fingerprint of the version's texts. It is kept small enough for a page to hold whole.
+    fn of(library: u64, texts: u64) -> Stamp {
+        let mut hasher = DefaultHasher::new();
+        (library, texts).hash(&mut hasher);
+        Stamp {
+            stamp: hasher.finish() >> 11,
+        }
+    }
 }
 
 impl Command {
@@ -343,6 +364,23 @@ impl Command {
                  the variant first, and what would be written is proved to say the same. Nothing \
                  is written unless the call says `write: yes`."
             }
+            Command::Texts => {
+                "The texts of a version: Markdown files that point at the model. Each says whose \
+                 it is, how it differs from common's, and how many of its links point at nothing."
+            }
+            Command::ReadText => {
+                "One text: its Markdown as it is written, the same as HTML with its links to \
+                 things and its pictures found, and every link and picture that points at \
+                 nothing, with its line."
+            }
+            Command::NewText => {
+                "Starts a text from a view: the view's words as Markdown, or its picture, in a \
+                 file among your own changes to the variant. It does not write over a text."
+            }
+            Command::WriteText => {
+                "Writes a text of your own: the whole file, as given, among your own changes to \
+                 the variant. Answers the text as `read-text` does, with what its links point at."
+            }
             Command::Compare => {
                 "How two versions differ, common or any variant with any other: every class and \
                  element added, removed or changed, with what changed in each, and what the \
@@ -379,6 +417,10 @@ impl Command {
             Command::Share => schema_of::<share::Ask>(),
             Command::Compact => schema_of::<compact::Ask>(),
             Command::Adopt => schema_of::<adopt::Ask>(),
+            Command::Texts => schema_of::<texts::OfVariant>(),
+            Command::ReadText => schema_of::<texts::OfText>(),
+            Command::NewText => schema_of::<texts::New>(),
+            Command::WriteText => schema_of::<texts::Write>(),
             Command::Compare => schema_of::<compare::Ask>(),
             Command::Changes | Command::Undo => schema_of::<change::OfVariant>(),
             Command::Contents | Command::Views => schema_of::<OfTarget>(),
@@ -418,6 +460,27 @@ impl Command {
 
     /// Runs the command for one person, and gives its answer as JSON. `held` is the open project,
     /// if there is one; `open` and `new-project` put another in its place.
+    /// Answers `view`, as what it is before it is written as JSON: a picture, a grid, words or
+    /// tables.
+    fn shown(
+        self,
+        held: &mut Option<Desk>,
+        person: &str,
+        arguments: &Value,
+    ) -> Result<views::Shown, Error> {
+        let ask: views::Ask = self.read(arguments)?;
+        let desk = opened(held)?;
+        let beside = match ask.set_beside()? {
+            Some(beside) => {
+                let (project, kernel) = desk.reading(person, &beside.0)?;
+                Some(views::Beside::read(project, kernel, &ask, beside)?)
+            }
+            None => None,
+        };
+        let (project, kernel) = desk.reading(person, &ask.variant)?;
+        views::view(project, kernel, &ask, beside)
+    }
+
     fn run(self, held: &mut Option<Desk>, person: &str, arguments: &Value) -> Result<Value, Error> {
         match self {
             Command::Project => {
@@ -456,24 +519,14 @@ impl Command {
                 opened(held)?;
                 json(Ok(views::catalogue(&target)))
             }
-            Command::View => {
-                let ask: views::Ask = self.read(arguments)?;
-                let desk = opened(held)?;
-                let beside = match ask.set_beside()? {
-                    Some(beside) => {
-                        let (project, kernel) = desk.reading(person, &beside.0)?;
-                        Some(views::Beside::read(project, kernel, &ask, beside)?)
-                    }
-                    None => None,
-                };
-                let (project, kernel) = desk.reading(person, &ask.variant)?;
-                json(views::view(project, kernel, &ask, beside))
-            }
+            Command::View => json(self.shown(held, person, arguments)),
             Command::Thing => {
                 let ask: thing::Ask = self.read(arguments)?;
                 let desk = opened(held)?;
                 let (project, kernel) = desk.reading(person, &ask.variant)?;
-                let details = thing::thing(project, kernel, &ask)?;
+                let mut details = thing::thing(project, kernel, &ask)?;
+                let variant = &ask.variant;
+                details.mentioned = texts::mentions(project, kernel, person, variant, &details.id)?;
                 json(match ask.set_beside() {
                     Some(against) => {
                         let versions = (&against, &ask.variant);
@@ -524,6 +577,24 @@ impl Command {
                 let ask: adopt::Ask = self.read(arguments)?;
                 json(adopt::adopt(&opened(held)?.project, &ask))
             }
+            Command::Texts => {
+                let ask: texts::OfVariant = self.read(arguments)?;
+                let (project, kernel) = opened(held)?.reading(person, &ask.variant)?;
+                json(texts::texts(project, kernel, person, &ask.variant))
+            }
+            Command::ReadText => {
+                let ask: texts::OfText = self.read(arguments)?;
+                let (project, kernel) = opened(held)?.reading(person, &ask.variant)?;
+                json(texts::read(project, kernel, person, &ask))
+            }
+            Command::NewText => {
+                let ask: texts::New = self.read(arguments)?;
+                json(texts::new(opened(held)?, person, &ask))
+            }
+            Command::WriteText => {
+                let ask: texts::Write = self.read(arguments)?;
+                json(texts::write(opened(held)?, person, &ask))
+            }
             Command::Compare => {
                 let ask: compare::Ask = self.read(arguments)?;
                 let desk = opened(held)?;
@@ -540,8 +611,9 @@ impl Command {
             }
             Command::Stamp => {
                 let OfLibrary { variant } = self.read(arguments)?;
-                let (_, kernel) = opened(held)?.reading(person, &variant)?;
-                json(kernel.refresh().map(|stamp| Stamp { stamp }))
+                let (project, kernel) = opened(held)?.reading(person, &variant)?;
+                let texts = texts::fingerprint(project, person, &variant);
+                json(kernel.refresh().map(|library| Stamp::of(library, texts)))
             }
             Command::Guide => {
                 let project = &opened(held)?.project;
@@ -680,4 +752,68 @@ pub fn call(
 ) -> Result<Value, Error> {
     let person = project::person(person)?;
     command.run(desk, person, arguments)
+}
+
+/// One part of an answer that is sent in parts (DESIGN.md §6.1): a text arrives in reading
+/// order, section by section, so that a large one starts to read at once.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(tag = "part", rename_all = "lowercase")]
+#[ts(export_to = "answers.ts")]
+pub enum Part {
+    /// The whole answer: of any command but `view`, and of a view that is not words.
+    Whole {
+        /// The answer, as the command gives it.
+        #[ts(type = "unknown")]
+        answer: Value,
+    },
+    /// A text begins: the answer of `view` with no section in it yet.
+    Begin {
+        /// The answer, with `sections` empty.
+        answer: Box<views::Shown>,
+    },
+    /// The next section of the text.
+    Section {
+        /// The section.
+        section: views::TextSection,
+    },
+    /// The text is all sent.
+    End,
+}
+
+/// Runs one command for one person, and gives its answer in parts, each to `send` as it is
+/// ready. A view that is words is sent as its beginning, then each section, then its end. Any
+/// other answer is one part, whole.
+///
+/// # Errors
+///
+/// As [`call`]. Nothing is sent of a call that fails.
+pub fn call_in_parts(
+    desk: &mut Option<Desk>,
+    person: &str,
+    command: Command,
+    arguments: &Value,
+    send: &mut dyn FnMut(Part),
+) -> Result<(), Error> {
+    let person = project::person(person)?;
+    if command != Command::View {
+        let answer = command.run(desk, person, arguments)?;
+        send(Part::Whole { answer });
+        return Ok(());
+    }
+    match command.shown(desk, person, arguments)? {
+        views::Shown::Words(mut text) => {
+            let sections = std::mem::take(&mut text.sections);
+            send(Part::Begin {
+                answer: Box::new(views::Shown::Words(text)),
+            });
+            for section in sections {
+                send(Part::Section { section });
+            }
+            send(Part::End);
+        }
+        whole => send(Part::Whole {
+            answer: json(Ok(whole))?,
+        }),
+    }
+    Ok(())
 }

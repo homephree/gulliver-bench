@@ -216,6 +216,65 @@ fn one_command_answers_the_same_from_call_from_mcp_and_from_the_page() {
 }
 
 #[test]
+fn a_text_comes_in_parts_from_call_and_to_the_page_and_together_they_are_the_answer() {
+    let ask = json!({ "target": "model:@corner-clinic" });
+    let (_, whole, _) = call(&["view", &ask.to_string()]);
+    let whole: Value = serde_json::from_str(&whole).unwrap();
+    // Each line is a part: the beginning, a section at a time, the end.
+    let gathered = |lines: &str| -> Value {
+        let mut parts = lines
+            .lines()
+            .map(|line| serde_json::from_str::<Value>(line).unwrap());
+        let begin = parts.next().unwrap();
+        assert_eq!(begin["part"], "begin");
+        let mut text = begin["answer"].clone();
+        let sections: Vec<Value> = parts
+            .by_ref()
+            .take_while(|part| part["part"] == "section")
+            .map(|part| part["section"].clone())
+            .collect();
+        assert!(parts.next().is_none(), "the end is the last part");
+        text["sections"] = Value::Array(sections);
+        text
+    };
+    let (ok, lines, _) = call(&["--parts", "view", &ask.to_string()]);
+    assert!(ok && lines.ends_with("{\"part\":\"end\"}\n"), "{lines}");
+    assert_eq!(gathered(&lines), whole);
+
+    let serving = Serving::start();
+    let mut served = ureq::post(&serving.url("/parts/view"))
+        .send_json(&ask)
+        .unwrap();
+    let kind = served
+        .headers()
+        .get("content-type")
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .to_string();
+    assert_eq!(kind, "application/x-ndjson");
+    assert_eq!(
+        gathered(&served.body_mut().read_to_string().unwrap()),
+        whole
+    );
+
+    // A call that is refused is refused as it is whole: no part is sent.
+    let nothing = json!({ "target": "model:@nothing" });
+    let refused = ureq::post(&serving.url("/parts/view"))
+        .config()
+        .http_status_as_error(false)
+        .build()
+        .send_json(&nothing)
+        .unwrap();
+    assert_eq!(refused.status(), 404);
+    let (ok, out, problem) = call(&["--parts", "view", &nothing.to_string()]);
+    assert!(
+        !ok && out.is_empty() && problem.contains("not-found"),
+        "{problem}"
+    );
+}
+
+#[test]
 fn a_refusal_says_its_kind_to_call_and_to_an_agent() {
     let nobody = json!({ "target": "model:@corner-clinic", "id": "nobody" });
     let (ok, _, problem) = call(&["thing", &nobody.to_string()]);
@@ -370,10 +429,14 @@ fn render_writes_the_picture_that_view_answers_with() {
         written.starts_with("<svg ")
             && written.contains("data-element=\"https://humphries.tech/phase#Service\"")
     );
-    // A grid has no picture, and a render with no target is told how.
+    // The text is written as Markdown, each name a link a document can keep.
+    let (ok, printed, _) = run(&["model:@corner-clinic", "text"]);
+    assert!(ok && printed.starts_with("## People\n"), "{printed}");
+    assert!(printed.contains("### [Daytime surgery](@corner-clinic#svc-day-surgery)\n"));
+    // A grid is neither, and a render with no target is told how.
     let (ok, _, problem) = run(&["model:@corner-clinic", "matrix"]);
     assert!(
-        !ok && problem.contains("is words, not a picture"),
+        !ok && problem.contains("is neither a picture nor a text"),
         "{problem}"
     );
     let (ok, _, problem) = run(&[]);

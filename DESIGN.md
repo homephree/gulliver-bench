@@ -792,6 +792,58 @@ What it does not do, and what it costs:
 - Gulliver is asked to read the library five times to look, and once more to write.
 - Anyone may adopt (§4.8). No one is asked twice beyond the look-then-write of the page.
 
+### What B6 built (2026-12-12)
+
+Text: the model told as a story, and documents that point at it. Version 0.10.0.
+
+- **The story** (§6.1, `views/text.rs`): the `text` view of a model whose project has a legend is told by the
+  legend's **bands**, first to last, then a section `Not on the map` for what no band places; within a section,
+  things in name order. A model with no legend, and any schema, is told by **package**. The answer says which in
+  `by` (`bands`, `packages`) and has `sections`, each a `title` and its `things`. Each link out is a sentence: its
+  `words` are the legend's for that link (`links:` in the legend file), or else the link's name set out as words
+  (`realisedBy` is "is realised by"; `extends` is "is a kind of"). The `changes` view is the same story of only
+  what differs. Nothing but the model and the legend is read, so the same model gives the same words however its
+  files are split.
+- **In parts** (`commands::call_in_parts`, `Part`): any command can be answered in parts. A view that is words
+  gives `begin` (the answer with no sections), a `section` for each section in reading order, then `end`; anything
+  else gives one part, `whole`. `gulliver-bench call --parts` prints a part a line; `serve` answers
+  `POST /parts/<command>` as lines of JSON (`application/x-ndjson`); the window has a channel. The page asks for
+  every view this way and draws each section as it comes. A call that is refused is refused as it is whole.
+- **As Markdown** (`texts/written.rs`): `render <target> text` writes the story as Markdown, each name a link.
+- **Documents** (§6.2, `texts/`): a text is a Markdown file in a `texts` folder: common's in the folder the project
+  file names (`texts:`, `texts` unless said), a shared variant's in `variants/<V>/texts/`, a person's in
+  `changes/<P>/<V>/texts/`. Of files of one name the nearest stands: mine, then the shared, then common's. A link
+  to a thing is `[name](@<id>#<local id>)`; a picture is `![caption](view:<view>)`, of the schema or model the
+  text's `view:` line names unless it says its own (`view:<view>@<id>#<focus>`). Read with `pulldown-cmark`.
+  `texts` lists a version's texts; `read-text` gives one as Markdown and as HTML with each link found; `new-text`
+  starts one from a view that is words (its Markdown) or a picture (the picture), never over a text that is there,
+  and into `draft` when asked of common; `write-text` writes the person's whole file.
+- **Links are checked** (§6.3, `texts::check`): a link or picture that points at nothing is reported with the
+  text, the file and the line, by `read-text`, counted by `texts`, and listed by `changes` in `texts` beside the
+  model's own check. `thing` lists the texts that mention the thing (`mentioned`, each with its line) and gives
+  the `link` a text writes to reach it.
+- **With the variant**: `share` carries a person's texts into the shared variant; `adopt` makes the variant's
+  texts common's. `stamp` covers the texts, so a page that asks sees one written.
+- **The page**: the library pane lists the texts and has **Make a text of this**; `Document.tsx` shows a text, with
+  its pictures drawn and each name selecting its thing, and has **Write**, **Link to this** and **Save**; the
+  properties pane has **Mentioned in**; the Changes sheet lists links that point at nothing.
+
+Checked by: the same model gives the same words (asked twice, on two copies, and with a file split in two); a link
+to something removed is reported, with its line, by all three commands.
+
+Limits, as built:
+
+- The text is worded whole, then sent in parts: the first section is not sent before the last is worded. It takes
+  milliseconds for the models here; a very large one waits for the wording, not for the sending.
+- `mcp` answers whole. An agent has no use for a half text.
+- No command removes a text, or takes back a person's own in favour of the shared one: the file is deleted by hand.
+- `compare` does not list texts. `texts` says of each whether it is `added` to or `changed` from common's.
+- HTML written in a text is shown as text, not run. Only `https:`, `http:` and `mailto:` links are followed.
+- A text's own words are not marked when a variant is compared; the story is, as the text view was.
+- A text is written whole each time. Two people writing one shared text each have their own file; the bench does
+  not fold them.
+- A picture in a text is drawn at the view's own settings, and is not walked through: no selecting in it.
+
 ## 13. Decisions
 
 Taken by the owner on 2026-12-06, in answer to the first draft of this design.

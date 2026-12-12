@@ -3,7 +3,8 @@
 // group, each schema or model and each package folds, and what is folded is kept for the next time
 // (remembered.ts). A thing in the list can be selected, like a box in the picture (§5.4).
 
-import type { Contents, Kind, Library as Listed, LibraryEntry } from "./bench";
+import { useState } from "react";
+import type { Contents, Kind, Library as Listed, LibraryEntry, TextSummary } from "./bench";
 import { Sign } from "./Words";
 
 const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
@@ -113,6 +114,10 @@ export function Library({
   onFold,
   onShow,
   onChoose,
+  texts,
+  reading,
+  onRead,
+  onNewText,
 }: {
   library: Listed | null;
   contents: Record<string, Contents | string>;
@@ -122,7 +127,15 @@ export function Library({
   onFold: (key: string, open: boolean) => void;
   onShow: (target: string) => void;
   onChoose: (target: string, id: string) => void;
+  /// The texts of the version on screen, the one that is open, and what opens one.
+  texts: TextSummary[];
+  reading: string | null;
+  onRead: (name: string) => void;
+  /// Starts a text from what is on screen, called what the person says. Nothing when nothing is
+  /// on screen to start from.
+  onNewText: ((title: string) => void) | null;
 }) {
+  const [title, setTitle] = useState("");
   if (!library)
     return (
       <nav id="library" aria-label="Library">
@@ -186,6 +199,44 @@ export function Library({
       )}
       {group("model", "Models")}
       {group("schema", "Schemas")}
+      <section id="texts">
+        <h3>Texts ({texts.length})</h3>
+        <ul className="files">
+          {texts.map((text) => (
+            <li key={text.name} className={reading === text.name ? "on" : ""}>
+              <a onClick={() => onRead(text.name)} title={text.file}>
+                {text.title}
+              </a>
+              <Sign mark={text.change} />
+              {text.problems > 0 && (
+                <span className="problem small" title="Links that point at nothing">
+                  {" "}
+                  {text.problems}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+        {onNewText && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              onNewText(title.trim());
+              setTitle("");
+            }}
+          >
+            <input
+              id="new-text-title"
+              value={title}
+              placeholder="Title of a new text"
+              onChange={(e) => setTitle(e.target.value)}
+            />
+            <button id="new-text" title="Start a text from what is on screen">
+              Make a text of this
+            </button>
+          </form>
+        )}
+      </section>
       {library.tests.length > 0 && (
         <>
           <h3>Tests ({library.tests.length})</h3>

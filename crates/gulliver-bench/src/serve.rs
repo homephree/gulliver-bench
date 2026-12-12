@@ -5,6 +5,7 @@
 //! | Request | Answer |
 //! |---|---|
 //! | `POST /call/{name}`, the arguments as a JSON body | `200` and the command's answer, as JSON |
+//! | `POST /parts/{name}`, the same | `200` and the answer in parts, each a line of JSON, sent as the bench has it ready |
 //! | `GET` of anything else | that file of the built page; `/` is its `index.html` |
 //!
 //! A request that is turned away gets the status that says why, and `{"error": "..."}` as its
@@ -15,7 +16,7 @@
 //! this machine. Serving people on a network, with sign-in, is the later phase (DESIGN.md §8) and
 //! is not this.
 
-use axum::body::Bytes;
+use axum::body::{Body, Bytes};
 use axum::extract::{Path, Request, State};
 use axum::http::uri::Authority;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
@@ -23,7 +24,8 @@ use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
-use bench_core::{Bench, Command, Error, ErrorKind, Refused};
+use bench_core::{Bench, Command, Error, ErrorKind, Part, Refused};
+use futures_util::{StreamExt, stream};
 use serde_json::Value;
 use std::net::Ipv4Addr;
 use std::path::PathBuf;
@@ -134,6 +136,51 @@ async fn call(
     Ok(Json(answer?))
 }
 
+/// How many parts of an answer may wait to be sent before the bench waits for the browser.
+const PARTS_WAITING: usize = 16;
+
+/// Writes one part of an answer as a line of JSON.
+fn line(part: &Part) -> Bytes {
+    Bytes::from(format!("{}\n", serde_json::json!(part)))
+}
+
+/// Runs the command a request names, and answers in parts: each a line of JSON, sent as the
+/// bench has it ready. A text comes section by section, so a large one starts to read at once.
+///
+/// A call the bench refuses is turned away as `call` turns it away, before anything is sent.
+async fn parts(
+    State(served): State<Served>,
+    Path(name): Path<String>,
+    body: Bytes,
+) -> Result<Response, Refusal> {
+    let command: Command = name.parse()?;
+    let arguments = arguments(&body)?;
+    let (ready, mut sent) = tokio::sync::mpsc::channel::<Result<Bytes, Error>>(PARTS_WAITING);
+    tokio::task::spawn_blocking(move || {
+        let answered = served
+            .bench
+            .call_in_parts(&served.person, command, &arguments);
+        let parts: Box<dyn Iterator<Item = Result<Part, Error>>> = match answered {
+            Ok(parts) => Box::new(parts),
+            Err(problem) => Box::new(std::iter::once(Err(problem))),
+        };
+        for part in parts {
+            // A browser that has gone away is not waiting for the rest.
+            if ready.blocking_send(part.map(|part| line(&part))).is_err() {
+                break;
+            }
+        }
+    });
+    let first = sent.recv().await.unwrap_or_else(|| Ok(Bytes::new()))?;
+    let rest = stream::unfold(sent, |mut sent| async move {
+        let next = sent.recv().await?;
+        Some((next.map_err(std::io::Error::other), sent))
+    });
+    let lines = stream::once(async move { Ok(first) }).chain(rest);
+    let kind = [(header::CONTENT_TYPE, "application/x-ndjson")];
+    Ok((kind, Body::from_stream(lines)).into_response())
+}
+
 /// Reads a call's arguments from a request's body: JSON, or nothing at all for a command that
 /// takes none.
 fn arguments(body: &[u8]) -> Result<Value, Refusal> {
@@ -175,6 +222,7 @@ fn router(served: Served, page: &std::path::Path) -> Router {
     );
     Router::new()
         .route("/call/{name}", post(call))
+        .route("/parts/{name}", post(parts))
         .fallback_service(ServeDir::new(page))
         .layer(keep_nothing)
         .layer(middleware::from_fn(only_this_machine))

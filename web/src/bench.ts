@@ -1,7 +1,7 @@
 // The bridge to the bench, and the shapes of what it answers. The page holds no rules of its own:
 // every fact it shows came from a command of the bench (DESIGN.md §8, rule 3).
 
-import type { Command, ErrorKind } from "./answers";
+import type { Command, ErrorKind, Part } from "./answers";
 
 const tauri = () => (window as any).__TAURI__;
 /// Whether the page is in the program's own window, where a project can be chosen from the
@@ -24,6 +24,41 @@ export async function call<T = unknown>(name: Command, args: object = {}): Promi
   });
   if (!response.ok) throw await refusal(response);
   return response.json();
+}
+
+/// Any command of the bench, answered in parts: `onPart` is given each as the bench has it ready,
+/// so a text is drawn section by section. Tauri's channel in the window, lines of JSON over HTTP
+/// under `gulliver-bench serve`.
+export async function callInParts(
+  name: Command,
+  args: object,
+  onPart: (part: Part) => void,
+): Promise<void> {
+  if (tauri()) {
+    const parts = new (tauri().core.Channel)();
+    parts.onmessage = onPart;
+    return tauri()
+      .core.invoke("call_in_parts_command", { name, arguments: args, parts })
+      .catch((refused: unknown) => {
+        throw Refusal.of(refused);
+      });
+  }
+  const response = await fetch("/parts/" + name, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(args),
+  });
+  if (!response.ok || !response.body) throw await refusal(response);
+  const lines = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let waiting = "";
+  for (;;) {
+    const { value, done } = await lines.read();
+    waiting += value ?? "";
+    const whole = waiting.split("\n");
+    waiting = whole.pop() ?? "";
+    for (const line of whole) if (line) onPart(JSON.parse(line));
+    if (done) return;
+  }
 }
 
 /// Why the bench turned a command away: its kind, which is what the page goes by, and its

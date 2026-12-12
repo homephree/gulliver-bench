@@ -12,7 +12,7 @@ says which **view** it is and lets you choose another. The bench keeps the view 
 
 | view | shows |
 |---|---|
-| Text | every thing, package by package, with what it says and what it links to. A name that is a link selects that thing |
+| Text | every thing with what it says and what it links to. A model with a legend is told in the order of its map's bands; anything else, package by package. A name that is a link selects that thing. See *The text, and documents* |
 | Table | a model: a table for each class, a row for each element, a column for each property and each link. A schema: a table for each class, a row for each property |
 | Changes | the text, of only what differs from common: every thing added, changed and removed, with what each said before. With **Compare with…** set, what differs from that version |
 

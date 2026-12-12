@@ -1,5 +1,5 @@
 // A view that is words and not a picture (DESIGN.md §5.2): the text, where every thing says what
-// it says, and the tables. Both arrive from the bench whole, each thing saying what became of it
+// it says, and the tables. The text arrives section by section, the tables whole, each thing saying what became of it
 // and the answer saying what it was set beside; this sets them on the page, marks what is
 // selected, and says what was chosen.
 
@@ -48,9 +48,9 @@ export function Words({
   const against = text.versions.against;
   return (
     <article id="words">
-      {text.packages.map((p) => (
-        <section key={p.name}>
-          <h2>{p.name}</h2>
+      {text.sections.map((p) => (
+        <section key={p.title}>
+          <h2>{p.title}</h2>
           {p.things.map((t) => (
             <div
               key={t.id}
@@ -76,20 +76,19 @@ export function Words({
                     </dd>
                   </div>
                 ))}
-                {t.links.map((link, i) => (
-                  <div key={`link-${i}`} className={link.change ?? ""}>
-                    <dt>{link.name}</dt>
-                    <dd>
-                      <a onClick={() => onChoose(link.to)}>{link.to_name}</a>
-                    </dd>
-                  </div>
-                ))}
               </dl>
+              <ul className="sentences">
+                {t.links.map((link, i) => (
+                  <li key={i} className={link.change ?? ""} title={link.name}>
+                    {link.words} <a onClick={() => onChoose(link.to)}>{link.to_name}</a>
+                  </li>
+                ))}
+              </ul>
             </div>
           ))}
         </section>
       ))}
-      {text.packages.length === 0 && (
+      {text.sections.length === 0 && (
         <p className="soft">
           {against?.marking === "full"
             ? `Nothing here differs from ${against.variant}.`

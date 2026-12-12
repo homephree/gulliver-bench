@@ -6,16 +6,21 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   call,
+  callInParts,
   Refusal,
   type Catalogue,
   type Changed,
   type Contents,
   type Library as Listed,
   type Look,
+  type Begun,
   type Offers,
+  type Part,
   type ProjectSummary,
   type Shown,
   type Stamp,
+  type Texts,
+  type TextSummary,
   type ThingDetails,
   type Topics,
   type TopicSummary,
@@ -25,6 +30,7 @@ import {
 import { Canvas } from "./Canvas";
 import { Changes } from "./Changes";
 import { Compare } from "./Compare";
+import { Document } from "./Document";
 import type { Change } from "./Edit";
 import { Guide } from "./Guide";
 import { Find } from "./Find";
@@ -211,6 +217,11 @@ function Workspace({ project, onStart }: { project: ProjectSummary; onStart: () 
   const [comparing, setComparing] = useState(false);
   // What the last change did, or why it was not made.
   const [made, setMade] = useState<{ changed: Changed | null; problem: string } | null>(null);
+  // The texts of the version on screen; the one that is open, by name; and the thing picked while
+  // it is, which may be of any schema or model the text points at.
+  const [texts, setTexts] = useState<TextSummary[]>([]);
+  const [reading, setReading] = useState<string | null>(null);
+  const [picked, setPicked] = useState<{ target: string; id: string } | null>(null);
   const stamp = useRef<unknown>(null);
   // Kept from one time to the next: what is folded in the library, how wide the panes are, the
   // view the person chose (the last, and the last of a schema and of a model), and what they were
@@ -243,6 +254,10 @@ function Workspace({ project, onStart }: { project: ProjectSummary; onStart: () 
           if (!v.variants.some((known) => known.name === variant)) setVariant("common");
         },
         () => {},
+      );
+      call<Texts>("texts", { variant }).then(
+        (t) => setTexts(t.texts),
+        () => setTexts([]),
       );
       const listed = await call<Listed>("library", { variant });
       setLibrary(listed);
@@ -289,6 +304,7 @@ function Workspace({ project, onStart }: { project: ProjectSummary; onStart: () 
           now?.target === target ? now : { target, view, set: {}, focus: select, shut: [] },
         );
         setChosen(select);
+        setReading(null);
       } catch (e) {
         setProblem(String(e));
       }
@@ -367,28 +383,37 @@ function Workspace({ project, onStart }: { project: ProjectSummary; onStart: () 
       ...(view?.focus && look.focus ? { focus: look.focus } : {}),
       ...(look.shut.length ? { shut: look.shut } : {}),
     };
-    call<Shown>("view", takes).then(
-      (shown) => {
-        if (!stale) setDrawn({ of: asked, shown, problem: "" });
-      },
-      (e) => {
-        if (!stale) setDrawn({ of: asked, shown: null, problem: String(e) });
-      },
-    );
+    // A text arrives in reading order, section by section, and is drawn as it does. Anything
+    // else arrives whole.
+    let shown: Shown | null = null;
+    const arrived = (part: Part) => {
+      if (stale) return;
+      if (part.part === "whole") shown = part.answer as Shown;
+      if (part.part === "begin") shown = part.answer;
+      if (part.part === "section" && shown?.kind === "words")
+        shown = { ...shown, sections: [...shown.sections, part.section] };
+      if (part.part !== "end") setDrawn({ of: asked, shown, problem: "" });
+    };
+    callInParts("view", takes, arrived).catch((e) => {
+      if (!stale) setDrawn({ of: asked, shown: null, problem: String(e) });
+    });
     return () => {
       stale = true;
     };
   }, [asked, turn, variant, against]);
 
   // What is selected: the bench says what it is.
+  // While a text is open it is the thing picked there; otherwise the one chosen in what is looked at.
+  const about = reading ? picked : look && chosen ? { target: look.target, id: chosen } : null;
+  const aboutKey = about ? `${about.target} ${about.id}` : "";
   useEffect(() => {
-    if (!look || !chosen) {
+    if (!about) {
       setSelected({ thing: null, problem: "" });
       return;
     }
     let stale = false;
     const beside = against ? { against } : {};
-    call<ThingDetails>("thing", { target: look.target, variant, id: chosen, ...beside }).then(
+    call<ThingDetails>("thing", { ...about, variant, ...beside }).then(
       (thing) => {
         if (!stale) setSelected({ thing, problem: "" });
       },
@@ -399,7 +424,7 @@ function Workspace({ project, onStart }: { project: ProjectSummary; onStart: () 
     return () => {
       stale = true;
     };
-  }, [look?.target, chosen, turn, variant, against]);
+  }, [aboutKey, turn, variant, against]);
 
   // With Edit on, the bench says what can be added and what the selected thing may be given.
   useEffect(() => {
@@ -475,6 +500,29 @@ function Workspace({ project, onStart }: { project: ProjectSummary; onStart: () 
     setLook(next.focus || !chosen ? next : { ...next, focus: chosen });
   };
   const listed = look && contents[look.target];
+  // Opens a text of the version on screen. Nothing is picked in it yet.
+  const readText = (name: string) => {
+    setPicked(null);
+    setReading(name);
+  };
+  // Starts a text from what is on screen, and opens it in the variant it went into.
+  const newText = async (title: string) => {
+    if (!look) return;
+    const from = { target: look.target, variant, view: look.view };
+    const focus = view?.focus && look.focus ? { focus: look.focus } : {};
+    try {
+      const made = await call<Begun>("new-text", {
+        ...from,
+        ...focus,
+        ...(title ? { title } : {}),
+      });
+      if (made.variant === variant) read();
+      else setVariant(made.variant);
+      readText(made.name);
+    } catch (e) {
+      setProblem(String(e));
+    }
+  };
   const go = (target: string, id: string) => {
     setListing(false);
     setComparing(false);
@@ -590,7 +638,11 @@ function Workspace({ project, onStart }: { project: ProjectSummary; onStart: () 
         folds={folds}
         onFold={(key, open) => setFolds((now) => ({ ...now, [key]: open }))}
         onShow={(target) => open(target)}
-        onChoose={open}
+        onChoose={reading ? (target, id) => setPicked({ target, id }) : open}
+        texts={texts}
+        reading={reading}
+        onRead={readText}
+        onNewText={look ? newText : null}
       />
       <Splitter id="split-library" onDrag={(by) => widen("library", by)} />
       {problem && (
@@ -633,7 +685,35 @@ function Workspace({ project, onStart }: { project: ProjectSummary; onStart: () 
           )}
         </div>
       )}
-      {look && catalogues[look.target] ? (
+      {reading ? (
+        <main id="look" className="reading">
+          <Document
+            variant={variant}
+            name={reading}
+            turn={turn}
+            link={selected.thing?.link ?? null}
+            onPick={(target, id) => setPicked({ target, id })}
+            onWritten={(into) => (into === variant ? read() : setVariant(into))}
+            onClose={() => setReading(null)}
+            onGuide={(topic) => setGuide({ topic })}
+          />
+          <Properties
+            selected={selected.thing}
+            problem={selected.problem}
+            kind={null}
+            things={[]}
+            offers={null}
+            onChange={change}
+            onChoose={(id) => picked && setPicked({ target: picked.target, id })}
+            onOpen={open}
+            onAround={() => picked && open(picked.target, picked.id)}
+            onClose={() => setPicked(null)}
+            onGuide={(topic) => setGuide({ topic })}
+            onRead={readText}
+          />
+          <Splitter id="split-properties" onDrag={(by) => widen("properties", -by)} />
+        </main>
+      ) : look && catalogues[look.target] ? (
         <main id="look">
           <Toolbar
             catalogue={catalogues[look.target]}
@@ -667,6 +747,7 @@ function Workspace({ project, onStart }: { project: ProjectSummary; onStart: () 
             onAround={around}
             onClose={() => setChosen(null)}
             onGuide={(topic) => setGuide({ topic })}
+            onRead={readText}
           />
           <Splitter id="split-properties" onDrag={(by) => widen("properties", -by)} />
         </main>

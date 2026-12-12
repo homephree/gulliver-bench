@@ -1,22 +1,33 @@
-//! The text: every thing of a target with what it says and what it links to, as words and not a
-//! picture. It is where a target opens. (The story of a model told in the order of its bands,
-//! DESIGN.md §6.1, is a later step and will be another view.)
+//! The text (DESIGN.md §6.1): every thing of a target with what it says and what it links to, as
+//! words and not a picture. It is where a target opens.
+//!
+//! It is written by rule, so the same model always gives the same words. A model whose project
+//! has a legend is told as a story in the order of the map's bands, from the first band to the
+//! last, and then whatever the map leaves off. A model with no legend, and any schema, is told
+//! package by package. Each link a thing has is a plain sentence: the legend's words for it, or
+//! the link's own name set out as words.
 
 use super::Versions;
 use super::whole::Whole;
 use super::{Show, View};
+use crate::legend::Legend;
 use crate::library::{Kind, NO_PACKAGE, Target};
 use bench_view::{Change, Graph, Link, LinkKind, Node};
+use heck::ToSnakeCase;
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap};
 use ts_rs::TS;
+
+/// What the section is called that holds the things a legend places in no band.
+pub const NOT_ON_THE_MAP: &str = "Not on the map";
 
 /// The text's row of the catalogue.
 pub static VIEW: View = View {
     name: "text",
     title: "Text",
     of: &[Kind::Schema, Kind::Model],
-    about: "Every thing with what it says and what it links to, as words, package by package.",
+    about: "Every thing with what it says and what it links to, as words. A model with a legend \
+            is told in the order of its map's bands; anything else, package by package.",
     focus: false,
     controls: &[],
     show: Show::Text(text),
@@ -44,19 +55,34 @@ pub struct Text {
     pub view: &'static str,
     /// What the text is of, for a person to read.
     pub title: String,
-    /// The packages in name order, then what has no package.
-    pub packages: Vec<TextPackage>,
+    /// What its sections are.
+    pub by: ToldBy,
+    /// The sections in reading order: the bands from the first to the last and then what is on
+    /// none, or the packages in name order and then what has none.
+    pub sections: Vec<TextSection>,
     /// Which version this is of, and what it is set beside. Things, and where the difference is
     /// shown in full their lines, say what became of them.
     pub versions: Versions,
 }
 
-/// The things of one package, as words.
+/// What the sections of a text are.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export_to = "answers.ts", rename_all = "lowercase")]
+pub enum ToldBy {
+    /// The bands of the project's legend: the text reads the way the map does.
+    Bands,
+    /// The packages of the schema, or of the schema the model is of.
+    Packages,
+}
+
+/// The things of one band or package, as words.
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export_to = "answers.ts")]
-pub struct TextPackage {
-    /// The package's name. For the things that have none, `No package`.
-    pub name: String,
+pub struct TextSection {
+    /// The band's title, or the package's name. For the things that are in none, `Not on the
+    /// map` or `No package`.
+    pub title: String,
     /// Its things, in name order.
     pub things: Vec<TextThing>,
 }
@@ -102,6 +128,9 @@ pub struct TextLine {
 pub struct TextLink {
     /// The link's name. `extends` where one class is a kind of another.
     pub name: String,
+    /// The link as words that make a sentence with the name of the thing it reaches: `is realised
+    /// by`. They are the legend's words for the link, or its name set out as words.
+    pub words: String,
     /// The id of the thing it reaches.
     pub to: String,
     /// The name of the thing it reaches.
@@ -110,31 +139,97 @@ pub struct TextLink {
     pub change: Option<Change>,
 }
 
-/// Answers a target as words: its things by package, each with what it says and its links.
-fn text(whole: &Whole, target: &Target) -> Text {
-    worded(whole, target, &VIEW)
+/// Answers a target as words: its things by band or by package, each with what it says and its
+/// links.
+fn text(whole: &Whole, target: &Target, legend: Option<&Legend>) -> Text {
+    worded(whole, target, &VIEW, legend)
 }
 
 /// Answers a target as the words the changes view starts from: every thing, as the text has
 /// it. The comparison then marks them, and only what differs is kept.
-fn changes(whole: &Whole, target: &Target) -> Text {
-    worded(whole, target, &CHANGES)
+fn changes(whole: &Whole, target: &Target, legend: Option<&Legend>) -> Text {
+    worded(whole, target, &CHANGES, legend)
+}
+
+/// Where a thing is told: the section it is in, and where that section comes in the text.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+struct Place {
+    /// Where the section comes: the bands in the legend's order, the packages by name, and last
+    /// what is in none.
+    order: (usize, String),
+    /// The section's title.
+    title: String,
+}
+
+/// Which sections a text has, and which each thing is told in.
+struct Told<'a> {
+    whole: &'a Whole,
+    /// The legend whose bands are the sections, when the text is told by bands.
+    legend: Option<&'a Legend>,
+}
+
+impl<'a> Told<'a> {
+    /// Chooses the sections of a text: the legend's bands when it places any thing of the
+    /// target, and the packages otherwise.
+    fn of(whole: &'a Whole, legend: Option<&'a Legend>) -> Told<'a> {
+        let placed = |legend: &&Legend| {
+            let classes = whole
+                .graph
+                .nodes
+                .iter()
+                .filter_map(|node| node.kind.as_deref());
+            classes
+                .into_iter()
+                .any(|class| legend.band(class).is_some())
+        };
+        Told {
+            whole,
+            legend: legend.filter(placed),
+        }
+    }
+
+    /// Returns what the sections are.
+    fn by(&self) -> ToldBy {
+        match self.legend {
+            Some(_) => ToldBy::Bands,
+            None => ToldBy::Packages,
+        }
+    }
+
+    /// Returns where a thing is told.
+    fn place(&self, node: &Node) -> Place {
+        let in_none = |title: &str| Place {
+            order: (usize::MAX, String::new()),
+            title: title.to_string(),
+        };
+        let Some(legend) = self.legend else {
+            let package = self.whole.package.get(&node.id);
+            return package.map_or(in_none(NO_PACKAGE), |package| Place {
+                order: (0, package.clone()),
+                title: package.clone(),
+            });
+        };
+        let band = node.kind.as_deref().and_then(|class| legend.band(class));
+        band.map_or(in_none(NOT_ON_THE_MAP), |band| Place {
+            order: (band, String::new()),
+            title: legend.bands[band].title.clone(),
+        })
+    }
 }
 
 /// Puts everything in a target into words, as the view named.
-fn worded(whole: &Whole, target: &Target, view: &View) -> Text {
+fn worded(whole: &Whole, target: &Target, view: &View, legend: Option<&Legend>) -> Text {
+    let told = Told::of(whole, legend);
     let names = Names::of(&whole.graph, &whole.name);
-    let mut packages: BTreeMap<(bool, &str), Vec<TextThing>> = BTreeMap::new();
+    let mut sections: BTreeMap<Place, Vec<TextThing>> = BTreeMap::new();
     for node in &whole.graph.nodes {
-        let package = whole.package.get(&node.id).map(String::as_str);
-        let key = (package.is_none(), package.unwrap_or(NO_PACKAGE));
-        let thing = names.thing(node, &whole.graph.links);
-        packages.entry(key).or_default().push(thing);
+        let thing = names.thing(node, &whole.graph.links, told.legend);
+        sections.entry(told.place(node)).or_default().push(thing);
     }
-    let packages = packages.into_iter().map(|((_, name), mut things)| {
+    let sections = sections.into_iter().map(|(place, mut things)| {
         things.sort_by(|a, b| a.name.cmp(&b.name));
-        TextPackage {
-            name: name.to_string(),
+        TextSection {
+            title: place.title,
             things,
         }
     });
@@ -142,7 +237,8 @@ fn worded(whole: &Whole, target: &Target, view: &View) -> Text {
         target: target.to_string(),
         view: view.name,
         title: format!("{} of {}", view.title, target.id),
-        packages: packages.collect(),
+        by: told.by(),
+        sections: sections.collect(),
         versions: Versions::default(),
     }
 }
@@ -169,7 +265,7 @@ impl<'a> Names<'a> {
     }
 
     /// Describes one thing in words.
-    fn thing(&self, node: &'a Node, links: &'a [Link]) -> TextThing {
+    fn thing(&self, node: &'a Node, links: &'a [Link], legend: Option<&Legend>) -> TextThing {
         let says = node.rows.iter().map(|row| TextLine {
             name: row.name.clone(),
             value: row.value.clone(),
@@ -181,6 +277,7 @@ impl<'a> Names<'a> {
             .filter(|link| link.from == node.id && !link.from_row);
         let links = leaving.map(|link| TextLink {
             name: link_name(link),
+            words: link_words(link, legend),
             to: link.to.clone(),
             to_name: self.name(&link.to).to_string(),
             change: None,
@@ -203,5 +300,25 @@ pub fn link_name(link: &Link) -> String {
         (Some(label), _) => label.clone(),
         (None, LinkKind::Extends) => "extends".to_string(),
         (None, _) => "links to".to_string(),
+    }
+}
+
+/// Returns a link as words that make a sentence with the name of what it reaches: the legend's
+/// words for it, or its name set out as words. A name that ends in `By` is something done to the
+/// thing, and is said so: `realisedBy` is `is realised by`.
+fn link_words(link: &Link, legend: Option<&Legend>) -> String {
+    let Some(name) = &link.label else {
+        return match link.kind {
+            LinkKind::Extends => "is a kind of".to_string(),
+            _ => "links to".to_string(),
+        };
+    };
+    if let Some(words) = legend.and_then(|legend| legend.words_for(name)) {
+        return words.to_string();
+    }
+    let words = name.to_snake_case().replace('_', " ");
+    match words.rsplit(' ').next() {
+        Some("by") if !words.starts_with("is ") => format!("is {words}"),
+        _ => words,
     }
 }

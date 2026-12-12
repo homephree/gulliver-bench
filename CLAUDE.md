@@ -11,7 +11,7 @@ Gulliver itself is a sibling checkout at `../gulliver` and is used unchanged.
 
 ## Where the build stands (2026-12-12)
 
-**B0, the frame, B1, looking, B2, changing, B2a, using it, B3, sharing and comparing, B4, compacting, and B5, adopting, are built** (DESIGN.md §12, "What B0 built" to "What B5 built"). B6 to B8 are not begun.
+**B0, the frame, B1, looking, B2, changing, B2a, using it, B3, sharing and comparing, B4, compacting, B5, adopting, and B6, text, are built** (DESIGN.md §12, "What B0 built" to "What B6 built"). B7 and B8 are not begun.
 
 - `crates/bench-view`: view data to ELK to SVG. Knows no Gulliver.
 - `crates/bench-core`: the project file, Gulliver linked in (`kernel.rs` only), the library by package, the views
@@ -41,6 +41,13 @@ Gulliver itself is a sibling checkout at `../gulliver` and is used unchanged.
   (common's tests with the variant's in their place, run by Gulliver's own runner through `kernel::test`, each
   said to be added, changed or removed). **This is the only code that writes common's own files**, and it writes
   none outside the project folder. In the page: `Adopt.tsx`, in the Changes sheet.
+- Text (B6) in `bench-core`: `views/text.rs` (the story, by the legend's bands or by package, each link a
+  sentence), `texts/written.rs` (the story as Markdown), `texts/markdown.rs` (a document read: what each link and
+  picture points at and on which line; its HTML, with nothing a person wrote run), `texts/mod.rs` (the `texts`
+  folders and whose file stands, the four text commands, the check of links, the texts that mention a thing).
+  `commands::call_in_parts` and `Part` answer any command in parts; `Bench::call_in_parts` is the way in, and
+  `serve`'s `/parts/<command>`, `call --parts` and the window's channel all end there. In the page:
+  `Document.tsx`, the Texts list in `Library.tsx`, `callInParts` in `bench.ts`.
 - What became of a thing (0.6.0) is said one way and worked out in one place. `bench_view::Change` is the word:
   `added`, `changed`, `removed`. `compare/comparison.rs` has `Comparison`, every thing that differs between two
   versions of one target and what differs in each, made once by `Comparison::between` from what each version says

@@ -20,6 +20,7 @@ use crate::commands::Desk;
 use crate::kernel::Kernel;
 use crate::library::{Kind, Target};
 use crate::project::Project;
+use crate::texts::{self, TextProblem};
 use crate::variant::{self, DRAFT, Folders, Variant};
 use crate::{Error, check, compact};
 use schemars::JsonSchema;
@@ -334,6 +335,8 @@ pub struct Changes {
     pub compact: Vec<compact::Of>,
     /// Whether `adopt` has anything to fold into common: the variant is shared.
     pub adopt: bool,
+    /// What is wrong in the variant's texts: every link and picture that points at nothing.
+    pub texts: Vec<TextProblem>,
 }
 
 /// What `undo` answers.
@@ -606,6 +609,7 @@ pub fn changes(desk: &mut Desk, person: &str, ask: &OfVariant) -> Result<Changes
         }
     }
     let failures = check::check(kernel, &touched)?;
+    let texts = texts::check(project, kernel, person, &ask.variant)?;
     let newest_first = |files: &[PathBuf], mine: bool| -> Vec<ChangeSummary> {
         let described = files.iter().rev();
         described
@@ -622,6 +626,7 @@ pub fn changes(desk: &mut Desk, person: &str, ask: &OfVariant) -> Result<Changes
         undo: undo.map(|file| project.shown(&file)),
         compact: compact::offered(&folders),
         adopt: folders.shared.is_dir(),
+        texts,
     })
 }
 

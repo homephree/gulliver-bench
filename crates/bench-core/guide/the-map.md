@@ -41,4 +41,4 @@ links:                # optional: only these links are drawn, in these words
 A project with no legend has no map, and choosing the view says how to write one. Another schema needs another
 legend, not another program.
 
-The same bands will order the text story of a model, at a later step.
+The same bands order the text of a model: see *The text, and documents*.

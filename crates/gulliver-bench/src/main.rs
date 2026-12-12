@@ -12,7 +12,9 @@ mod mcp;
 mod serve;
 
 use bench_core::library::Target;
-use bench_core::{Bench, Command, Error, Refused, commands, project};
+use bench_core::texts::written;
+use bench_core::views::{Shown, Text};
+use bench_core::{Bench, Command, Error, Part, Refused, commands, project};
 use clap::{Args, CommandFactory, FromArgMatches, Parser, Subcommand};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
@@ -61,15 +63,20 @@ enum Form {
         /// What the command takes, as a JSON object: '{"target": "model:@id"}'.
         #[arg(value_parser = json_object)]
         arguments: Option<Value>,
+        /// Print the answer in parts, each a line of JSON, as the bench has it ready: a text
+        /// comes section by section.
+        #[arg(long)]
+        parts: bool,
     },
-    /// A view as SVG, on standard output or into the file --out names.
+    /// A view as SVG, or as Markdown when it is words, on standard output or into the file --out
+    /// names.
     Render {
         /// The schema or model to show: schema:@id or model:@id.
         target: Target,
         /// The view's name, then what the view takes as a JSON object. Either can be left out.
         #[arg(value_name = "VIEW | ARGUMENTS", num_args = 0..=2)]
         words: Vec<Word>,
-        /// Where to write the picture.
+        /// Where to write the picture or the words.
         #[arg(long, value_name = "FILE")]
         out: Option<PathBuf>,
     },
@@ -183,8 +190,73 @@ fn call(common: &Common, command: Command, arguments: Option<Value>) -> Outcome 
     Ok(())
 }
 
-/// Writes a view as SVG: `render TARGET [VIEW] [ARGUMENTS]`. It is the `view` command, with the
-/// picture taken out of its answer and written where the person says.
+/// Runs one command and prints its answer in parts, each a line of JSON, as the bench has it
+/// ready: `call NAME [ARGUMENTS] --parts`.
+fn call_in_parts(common: &Common, command: Command, arguments: Option<Value>) -> Outcome {
+    let bench = common.bench(None)?;
+    let arguments = arguments.unwrap_or(Value::Null);
+    for part in bench.call_in_parts(&common.person()?, command, &arguments)? {
+        match part {
+            Ok(part) => println!("{}", serde_json::json!(part)),
+            Err(problem) => {
+                return Err(format!("{:#}", serde_json::json!(problem.refused())).into());
+            }
+        }
+    }
+    Ok(())
+}
+
+/// What `render` writes of a view.
+enum Rendered {
+    /// A picture, as SVG.
+    Svg(String),
+    /// Words, as Markdown.
+    Markdown(String),
+}
+
+impl Rendered {
+    /// Gathers a view's answer from its parts: the picture of a view that is one, or the words
+    /// of a view that is words, section by section.
+    fn of(
+        target: &Target,
+        parts: impl Iterator<Item = Result<Part, Error>>,
+    ) -> Result<Rendered, Error> {
+        let mut text: Option<Text> = None;
+        for part in parts {
+            match part? {
+                Part::Whole { answer } => return Rendered::picture(&answer),
+                Part::Begin { answer } => {
+                    if let Shown::Words(begun) = *answer {
+                        text = Some(begun);
+                    }
+                }
+                Part::Section { section } => {
+                    if let Some(text) = &mut text {
+                        text.sections.push(section);
+                    }
+                }
+                Part::End => {}
+            }
+        }
+        let text = text.ok_or_else(|| Error::Internal("the view answered nothing".to_string()))?;
+        Ok(Rendered::Markdown(written::markdown(target, &text)))
+    }
+
+    /// Takes the picture out of a view's answer.
+    fn picture(answer: &Value) -> Result<Rendered, Error> {
+        let svg = answer["svg"].as_str().ok_or_else(|| {
+            let title = answer["title"].as_str().unwrap_or("this view");
+            Error::Invalid(format!(
+                "{title} is neither a picture nor a text, and `render` writes those. \
+                 `gulliver-bench call view` answers it."
+            ))
+        })?;
+        Ok(Rendered::Svg(svg.to_string()))
+    }
+}
+
+/// Writes a view: `render TARGET [VIEW] [ARGUMENTS]`. It is the `view` command, with the picture
+/// taken out of its answer, or its words written as Markdown, and put where the person says.
 fn render(common: &Common, target: &Target, words: Vec<Word>, out: Option<&Path>) -> Outcome {
     let mut arguments = serde_json::json!({});
     let mut view = None;
@@ -202,19 +274,12 @@ fn render(common: &Common, target: &Target, words: Vec<Word>, out: Option<&Path>
     if arguments.get("view").is_none() {
         arguments["view"] = first_picture(&bench, &person, target)?;
     }
-    let answer = bench.call(&person, Command::View, &arguments)?;
-    let Some(svg) = answer["svg"].as_str() else {
-        let title = answer["title"].as_str().unwrap_or("this view");
-        let wrong = format!(
-            "{title} is words, not a picture, and has no SVG. `gulliver-bench call view` answers \
-             it."
-        );
-        return Err(wrong.into());
-    };
+    let parts = bench.call_in_parts(&person, Command::View, &arguments)?;
+    let (Rendered::Svg(written) | Rendered::Markdown(written)) = Rendered::of(target, parts)?;
     match out {
-        Some(file) => std::fs::write(file, svg)
+        Some(file) => std::fs::write(file, written)
             .map_err(|e| format!("{} could not be written: {e}", file.display()))?,
-        None => print!("{svg}"),
+        None => print!("{written}"),
     }
     Ok(())
 }
@@ -265,6 +330,28 @@ fn call_command(
         remember(&app, command, answer);
     }
     answer.map_err(|error| error.refused())
+}
+
+/// Any command of the bench, answered in parts: each part is sent to the page as the bench has
+/// it ready, so a text is drawn section by section.
+#[tauri::command(async)]
+fn call_in_parts_command(
+    window: tauri::State<Window>,
+    name: String,
+    arguments: Value,
+    parts: tauri::ipc::Channel<Part>,
+) -> Result<(), Refused> {
+    let command: Command = name.parse().map_err(|error: Error| error.refused())?;
+    let answered = window
+        .bench
+        .call_in_parts(&window.person, command, &arguments);
+    for part in answered.map_err(|error| error.refused())? {
+        // A page that has gone away is not waiting for the rest.
+        if parts.send(part.map_err(|error| error.refused())?).is_err() {
+            break;
+        }
+    }
+    Ok(())
 }
 
 /// Where the window keeps the one thing it remembers: the project it had open last.
@@ -371,7 +458,12 @@ fn window(common: &Common, asked: Option<PathBuf>) -> Outcome {
             app.manage(Window { bench, person });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![call_command, choose, save_picture])
+        .invoke_handler(tauri::generate_handler![
+            call_command,
+            call_in_parts_command,
+            choose,
+            save_picture
+        ])
         .run(tauri::generate_context!())
         .map_err(|e| format!("the window could not be opened: {e}"))?;
     Ok(())
@@ -392,7 +484,16 @@ fn main() {
     } = command_line();
     let outcome = match form {
         None => window(&common, project),
-        Some(Form::Call { name, arguments }) => call(&common, name, arguments),
+        Some(Form::Call {
+            name,
+            arguments,
+            parts: false,
+        }) => call(&common, name, arguments),
+        Some(Form::Call {
+            name,
+            arguments,
+            parts: true,
+        }) => call_in_parts(&common, name, arguments),
         Some(Form::Render { target, words, out }) => {
             render(&common, &target, words, out.as_deref())
         }

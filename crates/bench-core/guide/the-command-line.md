@@ -12,7 +12,7 @@ agent, so nothing can be done one way and not another.
 gulliver-bench                          the window, on the project this folder is in or the last one opened
 gulliver-bench path/to/bench.yaml       the window, on that project
 gulliver-bench call NAME [ARGUMENTS]    one command, answered as JSON
-gulliver-bench render TARGET [VIEW]      a view as SVG, on standard output or into the file `--out` names
+gulliver-bench render TARGET [VIEW]      a view as SVG, or as Markdown when it is words, on standard output or into the file `--out` names
 gulliver-bench mcp bench.yaml           the commands as tools for an agent
 gulliver-bench serve bench.yaml         the window's page in a browser on this computer, for development
 gulliver-bench help                     this, and the list of commands
@@ -42,10 +42,14 @@ gulliver-bench help                     this, and the list of commands
 | `undo` | takes back your last change to a `variant` |
 | `share` | moves your changes to a `variant` to where everyone reads them; lists what it would overrule first |
 | `adopt` | folds a shared `variant` into common, under common's tests and a proof; writes only with `write: yes` |
+| `texts` | the texts of a `variant`: Markdown that points at the model, each with whose it is and how many of its links point at nothing |
+| `new-text` | starts a text from a view of a `target`; takes `variant`, `view`, `title`, `name`. It does not write over a text |
+| `read-text` | one text by `name`: as it is written, as HTML with its links found, and what points at nothing |
+| `write-text` | writes a text of your own; takes `variant`, `name` and the whole file as `markdown` |
 | `compact` | replaces a `variant`'s changes (`of`: `mine` or `shared`) with the fewest files that say the same, if it can prove they do |
 | `compare` | how two versions differ, `from` one `to` another: what was added, removed and changed, and the checks |
 | `offers` | what can be added or set: the classes, the properties a thing may have, what was removed |
-| `stamp` | a value that changes when the library's files do |
+| `stamp` | a value that changes when the library's files do, or a text of the variant |
 | `guide` | this guide: its topics, or one topic with `topic` |
 | `commands` | this table, as data |
 
@@ -56,6 +60,9 @@ gulliver-bench call contents '{"target": "model:@corner-clinic"}' --project exam
 ```
 
 A command called without something it needs answers with how to call it.
+
+`call NAME ARGUMENTS --parts` prints the answer in parts, each a line of JSON, as the bench has it ready. A view
+that is words comes as its beginning, a part for each section, and its end; any other answer is one part.
 
 ## A picture as a file
 
@@ -70,6 +77,12 @@ gulliver-bench render model:@corner-clinic flow '{"variant": "longer-hours", "ag
 
 Without `--out` the SVG goes to standard output. The file is written where you say; the bench does not keep it.
 
+A view that is words is written as Markdown, each name a link to its thing as a text writes one:
+
+```
+gulliver-bench render model:@corner-clinic text > corner-clinic.md
+```
+
 ## In a browser
 
 `gulliver-bench serve bench.yaml` puts the window's page at `http://127.0.0.1:8796`, for any browser on this computer.
@@ -82,6 +95,8 @@ its arguments as a JSON body:
 ```
 curl -X POST http://127.0.0.1:8796/call/contents -d '{"target": "model:@corner-clinic"}'
 ```
+
+A `POST` to `/parts/` and the command's name answers in parts, each a line of JSON, as `--parts` prints them.
 
 The answer is the command's answer, as JSON. A call that is turned away says what kind of failure it is and why, as
 `{"kind": "...", "error": "..."}`, with the status that fits. The kind is for a program to go by; the sentence is for

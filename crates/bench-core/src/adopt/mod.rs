@@ -29,6 +29,7 @@ use crate::library::{Kind, Target};
 use crate::project::Project;
 use crate::proof::{Difference, Graphs};
 use crate::tested::{self, TESTS_FOLDER, Tested};
+use crate::texts::{self, TEXTS_FOLDER};
 use crate::variant::{self, ABOUT_FILE, Folders, Variant};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -87,7 +88,7 @@ pub enum How {
     Merged,
     /// Common has no such file, and gains it.
     New,
-    /// A test file of common's, which the variant's takes the place of.
+    /// A test file or a text of common's, which the variant's takes the place of.
     Replaced,
 }
 
@@ -159,6 +160,8 @@ enum PartOf {
     Library,
     /// Common's tests, which Gulliver reads only to run them.
     Tests,
+    /// Common's texts, which Gulliver does not read.
+    Texts,
 }
 
 /// One of common's files as adopting would leave it.
@@ -334,7 +337,32 @@ impl Adoption<'_> {
             });
         }
         planned.extend(self.tests()?);
+        planned.extend(self.texts()?);
         Ok(planned)
+    }
+
+    /// Returns the texts the variant holds, each as common's text of that name is to be.
+    fn texts(&self) -> Result<Vec<Planned>, Error> {
+        let planned = |from: PathBuf| {
+            let path = self
+                .project
+                .texts
+                .join(from.file_name().unwrap_or_default());
+            let how = if path.is_file() {
+                How::Replaced
+            } else {
+                How::New
+            };
+            let text = std::fs::read_to_string(&from).map_err(|problem| failed(&from, problem))?;
+            Ok(Planned {
+                path,
+                text,
+                how,
+                part_of: PartOf::Texts,
+            })
+        };
+        let texts = texts::in_folder(&self.shared.join(TEXTS_FOLDER));
+        texts.into_iter().map(planned).collect()
     }
 
     /// Returns the test files the variant changes, each as common's file of that name is to be.
@@ -480,18 +508,20 @@ impl Before {
     }
 }
 
-/// Takes the variant's folder out of `variants/`: its change files, what it says it is for, and
-/// its test files. Anything else a person put there is left, and the folder with it.
+/// Takes the variant's folder out of `variants/`: its change files, what it says it is for, its
+/// test files and its texts. Anything else a person put there is left, and the folder with it.
 fn take_away(shared: &Path) {
-    let tests = shared.join(TESTS_FOLDER);
+    let (tests, of_texts) = (shared.join(TESTS_FOLDER), shared.join(TEXTS_FOLDER));
     let mut files = variant::change_files(shared);
     crate::library::test_files(&tests, &mut files);
+    files.extend(texts::in_folder(&of_texts));
     files.push(shared.join(ABOUT_FILE));
     for file in files {
         let _ = std::fs::remove_file(file);
     }
-    let _ = std::fs::remove_dir(&tests);
-    let _ = std::fs::remove_dir(shared);
+    for folder in [tests.as_path(), of_texts.as_path(), shared] {
+        let _ = std::fs::remove_dir(folder);
+    }
 }
 
 /// Folds a shared variant into common, or says what doing so would do.
