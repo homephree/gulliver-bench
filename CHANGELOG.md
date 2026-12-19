@@ -3,6 +3,19 @@
 The bench is versioned by [Semantic Versioning](https://semver.org). What counts as its public face, and when each
 number moves, is in CLAUDE.md under "Versions". Newest first.
 
+## 0.16.1 (2026-12-19)
+
+Working on a project in a browser, on a machine GitHub makes from its repository (docs/SERVING.md §13, §14). The
+program itself is unchanged.
+
+- Added: `codespace/`, what a codespace needs: the image with the program in it, the script that serves a project
+  there for the codespace's GitHub account, and a `devcontainer.json` for a project to copy.
+- Added: `.devcontainer/devcontainer.json`, so a codespace on this repository opens Corner Clinic.
+- Added: the workflow **Codespace image**, run by hand. It builds the program for Linux, starts it with no screen,
+  and pushes the image to this repository's packages, private until its owner says otherwise.
+- Added: the guide topic *In a codespace*.
+- Not yet tried: the workflow has not been run and no codespace has been opened.
+
 ## 0.16.0 (2026-12-12)
 
 Q4 of the phase after B8 (docs/QUERY-VIEWS.md): asking for a view in words, in the window.

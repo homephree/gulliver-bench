@@ -1,0 +1,13 @@
+{
+  "name": "Gulliver Bench on Corner Clinic",
+  "image": "ghcr.io/homephree/gulliver-bench:latest",
+  "onCreateCommand": "git clone --depth 1 https://github.com/homephree/phase ../phase",
+  "forwardPorts": [8796],
+  "portsAttributes": {
+    "8796": {
+      "label": "Gulliver Bench",
+      "onAutoForward": "openBrowser"
+    }
+  },
+  "postStartCommand": "gulliver-bench-in-a-codespace examples/corner-clinic/bench.yaml"
+}

@@ -50,7 +50,8 @@ A test file you changed for the variant, in a `tests/` folder of your own change
 ## With no server
 
 "Everyone on the project" is everyone who can read the project folder: a shared drive, or a repository the team
-keeps by hand. The bench runs no git commands. If the folder is in a repository, sharing is the moment to commit.
+keeps by hand. The bench runs no git commands. If the folder is in a repository, sharing is the moment to commit,
+and pushing is what gives it to the others: see *In a codespace*.
 
 ## From the command line
 

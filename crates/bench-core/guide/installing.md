@@ -25,7 +25,8 @@ The program is not signed with a developer's name, so the system asks before it 
   about Gulliver Bench and choose **Open Anyway**. It asks once.
 - **Windows** says it protected your PC. Choose **More info**, then **Run anyway**.
 
-Then open a project: see *Opening a project*. The program carries no project. A project is a folder of your own, or
+Then open a project: see *Opening a project*. A project kept on GitHub can be worked on with nothing installed:
+see *In a codespace*. The program carries no project. A project is a folder of your own, or
 one you were handed; the two examples, Corner Clinic and Northvale, are in the program's repository.
 
 ## From a terminal

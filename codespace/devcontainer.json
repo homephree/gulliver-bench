@@ -1,0 +1,12 @@
+{
+  "name": "Gulliver Bench",
+  "image": "ghcr.io/homephree/gulliver-bench:latest",
+  "forwardPorts": [8796],
+  "portsAttributes": {
+    "8796": {
+      "label": "Gulliver Bench",
+      "onAutoForward": "openBrowser"
+    }
+  },
+  "postStartCommand": "gulliver-bench-in-a-codespace bench.yaml"
+}

@@ -568,6 +568,49 @@ fn the_page_a_browser_is_given_is_the_one_in_the_program() {
     assert!(matches!(missing, ureq::Error::StatusCode(404)), "{missing}");
 }
 
+/// Reads a file of the repository, named from its root.
+fn of_the_repository(path: &str) -> String {
+    let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .join(path);
+    std::fs::read_to_string(&file).unwrap_or_else(|e| panic!("{}: {e}", file.display()))
+}
+
+#[test]
+fn a_codespace_is_set_up_to_pass_on_the_port_the_page_is_served_at() {
+    // Where `serve` puts the page when it is not told where.
+    let help = Command::new(PROGRAM)
+        .args(["serve", "--help"])
+        .output()
+        .unwrap();
+    let help = String::from_utf8_lossy(&help.stdout);
+    assert!(help.contains("[default: 8796]"), "{help}");
+    // The script that starts it in a codespace serves it there, for the codespace's person.
+    let start = of_the_repository("codespace/start.sh");
+    assert!(start.contains("GULLIVER_BENCH_PORT:-8796"));
+    assert!(start.contains(r#"--as "$GITHUB_USER""#));
+    // The image carries that script under the name each configuration runs, and each
+    // configuration passes that port on to the person's browser.
+    let image = of_the_repository("codespace/Dockerfile");
+    assert!(image.contains("start.sh /usr/local/bin/gulliver-bench-in-a-codespace"));
+    for configuration in [
+        "codespace/devcontainer.json",
+        ".devcontainer/devcontainer.json",
+    ] {
+        let read: Value = serde_json::from_str(&of_the_repository(configuration)).unwrap();
+        assert_eq!(read["forwardPorts"], json!([8796]), "{configuration}");
+        assert!(
+            read["portsAttributes"]["8796"].is_object(),
+            "{configuration}"
+        );
+        let starts = read["postStartCommand"].as_str().unwrap();
+        assert!(
+            starts.starts_with("gulliver-bench-in-a-codespace "),
+            "{configuration}"
+        );
+    }
+}
+
 #[test]
 fn with_no_project_named_the_program_still_looks_at_a_folder_and_says_what_needs_one() {
     // Started where no folder above holds a project file, and with none named.

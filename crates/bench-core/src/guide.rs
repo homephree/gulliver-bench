@@ -20,6 +20,7 @@ pub const TOPICS: &[(&str, &str)] = topics![
     "what-this-is",
     "installing",
     "opening-a-project",
+    "in-a-codespace",
     "the-library-and-packages",
     "views",
     "the-map",

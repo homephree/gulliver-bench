@@ -1,0 +1,69 @@
+# Makes the machine a codespace runs a project on (codespace/Dockerfile): Ubuntu with the program in it.
+# It is run by hand: Actions, "Codespace image", "Run workflow", on the branch or tag to make it from.
+#
+# The image goes to this repository's packages, as ghcr.io/<owner>/gulliver-bench, under the program's version and
+# as `latest`. A package is private until its owner says otherwise, in the package's own settings: nothing is made
+# public by this. The guide's topic "In a codespace" says who can then use it.
+#
+# The program is built against Gulliver, a checkout beside this one, as the Package workflow does. Before the image
+# is made, the program is started with no screen and asked for its page and for the example project: a machine in
+# a codespace has no screen either.
+name: Codespace image
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: This repository
+        uses: actions/checkout@v4
+        with:
+          path: gulliver-bench
+      - name: Gulliver, beside it
+        uses: actions/checkout@v4
+        with:
+          repository: homephree/gulliver
+          path: gulliver
+      - name: PHASe, beside it, which the example reads
+        uses: actions/checkout@v4
+        with:
+          repository: homephree/phase
+          path: phase
+      - name: What Tauri needs on Linux
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - name: The program, as a package for Ubuntu
+        working-directory: gulliver-bench
+        run: |
+          tools/package.sh --bundles deb
+          cp target/release/bundle/deb/*.deb codespace/gulliver-bench.deb
+      - name: It starts with no screen, and serves the page
+        working-directory: gulliver-bench
+        run: |
+          sudo apt-get install -y ./codespace/gulliver-bench.deb
+          env -u DISPLAY -u WAYLAND_DISPLAY gulliver-bench serve examples/corner-clinic/bench.yaml --as ann &
+          curl --silent --show-error --fail --retry 20 --retry-connrefused --retry-delay 1 \
+            http://127.0.0.1:8796/ | grep --quiet '<div id="root">'
+          curl --silent --show-error --fail --request POST http://127.0.0.1:8796/call/project \
+            | grep --quiet 'Corner Clinic'
+      - name: The image
+        working-directory: gulliver-bench
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version=$(grep --max-count 1 '^version' Cargo.toml | cut -d '"' -f 2)
+          image=ghcr.io/${{ github.repository_owner }}/gulliver-bench
+          echo "$GITHUB_TOKEN" | docker login ghcr.io --username "${{ github.actor }}" --password-stdin
+          docker build --tag "$image:$version" --tag "$image:latest" codespace
+          docker push --all-tags "$image"

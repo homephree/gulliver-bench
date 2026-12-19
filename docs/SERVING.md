@@ -330,3 +330,57 @@ before G1 to G5 are spent. B is for when people must not be asked to open a code
 - Whether the `Package` workflow's Linux build is whole: it has not been run since 0.16.0, and running it spends
   the owner's minutes.
 - What a codespace costs for the people there would be, and how long one takes to open with the program fetched.
+
+## 14. Way A as built (0.16.1, 2026-12-19)
+
+The owner chose A: a codespace for each person, and the program at a desk as it is. What is there:
+
+| what | where |
+|---|---|
+| The machine a codespace runs on: Ubuntu 22.04, the program from its `.deb`, the window's libraries | `codespace/Dockerfile` |
+| What starts the page there, for the codespace's GitHub account, each time it starts | `codespace/start.sh`, in the image as `gulliver-bench-in-a-codespace` |
+| The configuration a project copies | `codespace/devcontainer.json` |
+| The same for this repository, on Corner Clinic, with PHASe fetched beside it | `.devcontainer/devcontainer.json` |
+| The workflow that builds the program for Linux, starts it with no screen, and pushes the image to this repository's packages | `.github/workflows/codespace.yml`, run by hand |
+| The guide topic | *In a codespace* |
+| A test that holds the port, the script's name and the configurations together | `program.rs` |
+
+**The program is not changed.** It runs no git (rule 6 stands), `serve` is as it was, and the person is given to
+it by `--as`. Left alone it would take the machine's name, which is the same in every codespace, so every person's
+changes would land in one folder; the start script exists to prevent that.
+
+**Tried here, on a Mac**: the start script, with a stand-in for `setsid`: it refuses with no GitHub name or no
+project file, and the page it starts answers as the GitHub name given. A request shaped as a codespace is
+reported to forward one (`Host: localhost`, an `Origin` and `X-Forwarded-Host` of `app.github.dev`) is answered.
+
+**Not tried at all**, because nothing here runs Linux and both spend the owner's account: the workflow, so the
+image does not exist yet; and a codespace. Until both are run, way A is written and not shown to work.
+
+### What has to be public, and what does not
+
+| thing | today | for a person outside to use a codespace |
+|---|---|---|
+| The project's repository | the project's own | **Stays private.** A person needs to be let into it, and that is the whole of sign-in |
+| The image with the program in it | not built; a package of this repository is private at first | **Public, or the project's repository named in the image's settings.** Naming repositories is expected to work only for repositories of the same owner as the image; for a company's own organisation the image is public, or copied into the company's registry |
+| This repository, the program's source | private | **Stays private.** The image carries the built program, not the source |
+| Gulliver | public | Nothing to do. Its repository has no licence file; `Cargo.toml` says Apache-2.0 |
+| PHASe | public | Nothing to do, for a project that reads it. Its repository has no licence file |
+| A project's other libraries | the project's own | Fetched when the codespace is made; a private one needs the codespace given leave to read it |
+
+A public image is the program handed to anyone. Two things are owed before that: **ELK's licence** (EPL-2.0,
+DESIGN.md §13, "to be decided before anything is handed to anyone outside"), and a licence for the bench itself,
+which says `UNLICENSED`.
+
+### In a company
+
+- **Whether codespaces are allowed is the company's setting.** An organisation turns them on for its repositories
+  and chooses who pays. Accounts a company manages itself cannot use a personal allowance: the organisation pays.
+- **Where the project's repository lives decides the rest.** In the company's organisation, the image has to be
+  one that organisation's codespaces can fetch.
+
+### Next, in order
+
+1. Run the **Codespace image** workflow. It shows whether the program starts with no screen, and makes the image.
+2. Open a codespace on this repository. It shows whether the page arrives, and as whom.
+3. Push a change from it, and pull it at a desk.
+4. Decide what is public, then set a real project up.

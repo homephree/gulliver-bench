@@ -27,7 +27,8 @@ tools/package.sh                                            # what to install, f
 It makes, in `target/release/bundle/`: on macOS an application and a disk image; on Windows an installer; on Linux a
 `.deb` and an `.rpm`. The page is compiled into the program, so what is installed needs nothing of this checkout.
 `.github/workflows/package.yml` does the same on all three systems, when it is run by hand on GitHub, and keeps what
-each made with the run.
+each made with the run. `.github/workflows/codespace.yml`, also run by hand, makes the machine a codespace runs a
+project on (`codespace/`, and the guide's topic *In a codespace*).
 
 What is made is **not signed** with a developer's name, so each system asks before opening it the first time; the
 guide's topic *Installing the program* says what a person then does. The program carries no project: hand the folder
