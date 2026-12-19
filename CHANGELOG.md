@@ -14,7 +14,8 @@ program itself is unchanged.
 - Added: the workflow **Codespace image**, run by hand. It builds the program for Linux, starts it with no screen,
   and pushes the image to this repository's packages, private until its owner says otherwise.
 - Added: the guide topic *In a codespace*.
-- Not yet tried: the workflow has not been run and no codespace has been opened.
+- The workflow has been run: the program starts on Linux with no screen, and the image is made. No codespace has
+  been opened yet.
 
 ## 0.16.0 (2026-12-12)
 

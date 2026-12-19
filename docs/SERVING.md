@@ -353,8 +353,13 @@ changes would land in one folder; the start script exists to prevent that.
 project file, and the page it starts answers as the GitHub name given. A request shaped as a codespace is
 reported to forward one (`Host: localhost`, an `Origin` and `X-Forwarded-Host` of `app.github.dev`) is answered.
 
-**Not tried at all**, because nothing here runs Linux and both spend the owner's account: the workflow, so the
-image does not exist yet; and a codespace. Until both are run, way A is written and not shown to work.
+**The workflow was run on 2026-12-19** (run 50468482576, 13 minutes, all steps passed). It showed that **the
+program starts on Linux with no screen**: installed from its `.deb` on Ubuntu 22.04, with no display set, it served
+the page and answered `project` for Corner Clinic. And it pushed the image, as `0.16.1` and `latest`. The image's
+visibility was not read from here; a new package is private.
+
+**Not tried**: a codespace. Whether the page arrives in a person's browser, and as whom, is not shown until one is
+opened.
 
 ### What has to be public, and what does not
 
@@ -380,7 +385,7 @@ which says `UNLICENSED`.
 
 ### Next, in order
 
-1. Run the **Codespace image** workflow. It shows whether the program starts with no screen, and makes the image.
+1. ~~Run the **Codespace image** workflow.~~ Done: the program starts with no screen, and the image is made.
 2. Open a codespace on this repository. It shows whether the page arrives, and as whom.
 3. Push a change from it, and pull it at a desk.
 4. Decide what is public, then set a real project up.
