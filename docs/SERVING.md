@@ -1,6 +1,8 @@
 # The later phase: a served bench
 
-**Status: a design, not built (2026-12-12).** Nothing here is started until the owner says.
+**Status: a design, not built (2026-12-12), and turned on 2026-12-19.** Nothing here is started until the owner
+says. The owner has since decided that a project is worked on as a git repository and that people sign in with
+their git account. **§13 says what that changes and is the current design**; §4 to §12 stand only where §13 says so.
 
 DESIGN.md §8 ends: "Later: serving and sign-in. The same command table answered over HTTP behind a proxy, the person
 taken from the sign-in, and `changes/<person>/` kept on the server." This is that phase worked up. It takes what
@@ -227,3 +229,104 @@ Each step is usable and tested alone. A step is a command or address, a test and
 | **S3** | **Roles.** Each command's least role in the table; the page drawn for the role | A reader is refused every command that writes; only a steward adopts; a test fails for a command with no role |
 | **S4** | **Single sign-on, and out onto a network.** OpenID Connect, `public_url`, behind a proxy. Listening beyond this machine is refused without it | The Explorer's stand-in provider tests pass here: the forged, expired, replayed and misdirected sign-in are refused; then one real provider |
 | **S5** | **Letting go and measuring.** Idle libraries and projects dropped; the measurements of §11; how to run it, in the guide | The numbers are written here, and a server left running a day holds no more than it did at the start |
+
+## 13. Turned to git (2026-12-19)
+
+### What the owner decided
+
+1. **A project is a git repository, and that is where the work lives.** People push and pull "as if it were code
+   (which it is)". Files change between commits, and are read from a local disk, so reading is quick.
+2. **People sign in with their git account.** Assumed here to be GitHub.
+
+This settles decision 4 of §10, the largest thing the design left open. It also means a person can work at a desk
+and in the cloud both, since each is a clone.
+
+### What follows
+
+- **Each person works on a clone of their own.** Not one folder on a server that everyone writes in. So §5's "one
+  bench for each project" becomes one for each person and project, and the worry in §11 about one person's slow
+  view holding up the rest goes.
+- **Sharing is a push; seeing others is a pull.** A person's own changes are already their own folder, so they
+  merge cleanly. Two people who share into, compact or adopt the same thing meet as two people editing the same
+  code do: the second pulls first.
+- **The git host is the list of who may do what.** Read is a reader, write is an author. The `people` and `roles`
+  of §4 and most of §6 go, and so do local passwords and OpenID Connect (§3, S2, S4). A steward is whoever the
+  host lets write to the branch common is on; a protected branch and a pull request, if the owner wants Adopt
+  reviewed.
+- **The cloud disk can be thrown away**, since what matters is pushed. No network disk is needed.
+- **Rule 6 of DESIGN.md §8, "No git", is in question**, and is the owner's to change. Way A below needs no git in
+  the program at all. Way B needs the program to clone, and probably to commit and push for safe keeping.
+
+### Two ways to host it
+
+**A. A machine for each person, minted by the git host.** GitHub Codespaces makes a cloud machine from a
+repository for the person who asks, signed in as them, with the repository cloned on its own disk and git already
+set up as them. The bench runs there as it runs at a desk:
+
+```
+gulliver-bench serve bench.yaml --as $GITHUB_USER
+```
+
+and Codespaces passes the page to that person's browser, behind their GitHub sign-in. What is needed:
+
+| needed | where it stands |
+|---|---|
+| A Linux build of the one program | The `Package` workflow builds on `ubuntu-22.04`. Not tried on a machine with no screen (§11) |
+| A `.devcontainer` in the project's repository that fetches the program and the window's libraries, starts `serve`, and opens the page | To write. It is configuration, in the project, not in the bench |
+| What the project's library reads, such as PHASe beside it | The container fetches it; a private one needs the codespace given leave to read it |
+| `serve` answering through the host's forwarding | Not known: `serve` refuses a `Host` that is not this machine, and whether the forwarded request names this machine is to be tried |
+| Push and pull | The person's, in the codespace's own source control or terminal, as for code |
+
+No sign-in, session, role, project list or clone is written by us: the host does each. What it is not: one
+address everyone goes to. A person opens a codespace, which takes a minute, and it stops when idle; work not yet
+pushed stays on its disk until the codespace is deleted. It is billed by the hour for each person. And a person
+sees GitHub's editor around the bench unless the page is opened on its own.
+
+**B. One address for everyone.** The one program as `serve --config` (§4), with what §13 changes:
+
+| part | design |
+|---|---|
+| Sign-in | GitHub's OAuth. The session cookie is as §3. The server keeps the person's token for as long as the session, to clone, pull and push as them |
+| Projects | The configuration names repositories. A person sees those the host lets them read |
+| Clones | One for each person and project, on the instance's own disk, made at first use |
+| Roles | Asked of the host: read, write. Each command's least role stays in the command table (§6) |
+| Keeping work safe | The disk is not kept, so the server commits each writing command and pushes it to a branch of the person's own. Sharing to everyone stays the person's push |
+| Seeing others | A pull when the person asks, and one every so often; the page then sees the files change (§7) |
+
+On **Elastic Beanstalk**: the Docker platform, so the image carries the window's libraries; one instance, with
+scaling held at one and deploys all at once; a load balancer in front for https with AWS's certificate; the
+OAuth secret from the environment; the instance's own disk for clones and sessions. An instance replaced loses
+sessions (people sign in again, one press) and nothing pushed.
+
+Steps for B, in place of S1 to S5: **G1** per-person clones and many projects, with a token from the
+configuration; **G2** GitHub sign-in and the cookie; **G3** roles from the host; **G4** commit, push for safe
+keeping, and pull; **G5** the container and Beanstalk. G2 and G4 are the large ones.
+
+### Simpler machines than Beanstalk, for B
+
+Once nothing on the disk has to be kept, B is one container that needs https and a secret. Beanstalk's scaling and
+rolling deploys are not used. Simpler: a single virtual machine at a fixed price (AWS Lightsail, or one EC2
+instance) with a small proxy that fetches its own certificate; or a service that runs one container and gives it
+https (AWS App Runner, or the like elsewhere). None has been tried here.
+
+### Recommended
+
+**A first.** It needs no server written, it is what the owner described (a machine for each person, backed by
+their git account), and nothing in it is thrown away if B follows: the repository's layout, the Linux build and
+pushing and pulling are the same. It also shows, with real people, whether working by push and pull suits them,
+before G1 to G5 are spent. B is for when people must not be asked to open a codespace.
+
+### For the owner to decide
+
+1. **A, B, or A then B.**
+2. **Whether the program runs git** (rule 6). Not needed for A.
+3. **Whether Adopt goes through a pull request**, or a steward pushes to common's branch.
+4. **Whether a person's unshared changes are pushed where every reader of the repository sees them.** They are in
+   the project's folder already; this puts them on the host.
+
+### Not known
+
+- Whether `serve` starts on a Linux machine with no screen, and answers through a codespace's forwarding.
+- Whether the `Package` workflow's Linux build is whole: it has not been run since 0.16.0, and running it spends
+  the owner's minutes.
+- What a codespace costs for the people there would be, and how long one takes to open with the program fetched.
