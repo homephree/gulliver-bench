@@ -18,7 +18,7 @@ bench-view = { path = "../bench-view" }
 gulliver = { git = "https://github.com/homephree/gulliver", tag = "v0.17.3" }
 serde.workspace = true
 serde_json.workspace = true
-serde-saphyr = "1.1.0"
+serde-saphyr = "3.1.0"
 jiff = "1"
 walkdir = "2"
 which = "8"
