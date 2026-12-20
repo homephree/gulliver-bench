@@ -306,6 +306,26 @@ As planned:
 
 ### P7. Releases
 
+**Built, 2026-12-20: the workflow, which has never been run.** No change to the program.
+
+- **`.github/workflows/release.yml`.** A tag `vX.Y.Z` pushed: the tag is checked against the version and the
+  change log; the program is packaged on the three systems; a release is **drafted**, for the owner to look at and
+  publish, with what each system made, `LICENSE`, `NOTICE`, EPL-2.0's text, `SHA256SUMS`, and that version's part
+  of the change log as its notes. Only the last job may write, and only the release.
+- **Its jobs are skipped while the repository is private**, as the check's are: a tag is pushed with every
+  version, and packaging on three systems would spend the owner's minutes each time. It can be run by hand on a
+  tag. **It has not been run, so nothing in it is proven**: not the packaging from the top of the repository, not
+  the draft. The change log's part for a version was tried here and comes out right.
+- **Not signed.** The owner has not said whether to pay for it (§3, 6). The workflow has no signing steps and
+  uses no secret but its own token.
+- **The image is not part of it.** It is still made by its own workflow, by hand, and is still private and
+  0.16.2's. Making it public is the owner's, on the day (P8).
+- **No updater**, as planned. The guide does not yet say where the next version is: there is no public place to
+  point at until P8.
+- The Package workflow stays, for trying the packaging without a release.
+
+As planned:
+
 - **A tag makes a release.** `vX.Y.Z` pushed: the tag is checked against the version, as Gulliver's is; the
   program is packaged on the three systems; the release holds what each made, with a checksum for each.
 - **Signed**, if P1 says so: macOS with a Developer ID and Apple's notarisation; Windows with a certificate or a

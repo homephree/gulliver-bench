@@ -1,0 +1,103 @@
+# A tag makes a release (docs/PUBLISHING.md, P7). When `vX.Y.Z` is pushed, the tag is checked against the
+# version, the program is packaged on macOS, Windows and Linux, and a release is drafted that holds what each made,
+# a checksum for each, and that version's part of the change log. It is a **draft**: the owner looks at it and
+# publishes it.
+#
+# While the repository is private the jobs are skipped, so that pushing a tag spends none of the owner's minutes.
+# To make a release then, run it by hand on the tag: Actions, "Release", "Run workflow", and choose the tag.
+#
+# Nothing is signed: whether to pay for that is the owner's to decide, and the secrets it needs would be given to
+# this workflow alone. Only the last job may write, and it writes the release and nothing else.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: The tag is the version
+    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: The tag, the version, and the change log agree
+        run: |
+          version=$(grep --max-count 1 '^version' Cargo.toml | cut -d '"' -f 2)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "$GITHUB_REF_NAME is not the version, which is $version. Run this on the tag v$version."; exit 1
+          fi
+          grep --quiet "^## $version " CHANGELOG.md || { echo "CHANGELOG.md has no entry for $version."; exit 1; }
+
+  package:
+    name: Packaged
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [macos-latest, windows-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.system }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: What Tauri needs on Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev rpm
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - name: Package
+        shell: bash
+        run: tools/package.sh
+      - name: Keep what was made
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: gulliver-bench-${{ runner.os }}
+          retention-days: 3
+          if-no-files-found: error
+          path: |
+            target/release/bundle/dmg/*.dmg
+            target/release/bundle/nsis/*.exe
+            target/release/bundle/deb/*.deb
+            target/release/bundle/rpm/*.rpm
+
+  release:
+    name: The release, as a draft
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: made
+      - name: What was made, in one folder, with the licences and a checksum for each
+        run: |
+          mkdir release
+          find made -type f -exec cp {} release/ \;
+          cp LICENSE NOTICE release/
+          cp LICENSES/EPL-2.0.txt release/LICENSE-EPL-2.0.txt
+          (cd release && sha256sum ./* > SHA256SUMS)
+          cat release/SHA256SUMS
+      - name: This version's part of the change log
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          awk -v start="## $version " 'index($0, start) == 1 { on = 1; next } on && /^## / { exit } on' CHANGELOG.md > notes.md
+          {
+            echo
+            echo "The packages are not signed with a developer's name. The guide's topic *Installing the program*"
+            echo "says what each system then asks. SHA256SUMS has a checksum for each file."
+          } >> notes.md
+      - name: Draft the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" \
+            --title "Gulliver Bench ${GITHUB_REF_NAME#v}" --notes-file notes.md --draft --verify-tag

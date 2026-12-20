@@ -2,8 +2,8 @@
 # It is run by hand: Actions, "Package", "Run workflow", on the branch or tag to package. What each system made is
 # kept with the run for a fortnight, to download and hand on. Nothing is published, and nothing is signed.
 #
-# The program is built against Gulliver, a checkout beside this one, as on a developer's machine. The tests are
-# not run here: they need PHASe beside the repository as well, and are tools/check.sh's to run.
+# The tests are not run here: they are tools/check.sh's to run, and the Check workflow's. A release is the Release
+# workflow's: this one is for trying the packaging without one.
 name: Package
 
 on:
