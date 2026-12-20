@@ -3,6 +3,15 @@
 The bench is versioned by [Semantic Versioning](https://semver.org). What counts as its public face, and when each
 number moves, is in CLAUDE.md under "Versions". Newest first.
 
+## 0.16.2 (2026-12-20)
+
+The first codespace (docs/SERVING.md §14). The program itself is unchanged.
+
+- Fixed: in a codespace the bench was not left running. The start script ended as soon as it had started the
+  program, and the codespace stopped the program with it. The script now stays until the program has said where
+  it is, and fails aloud if it does not.
+- Added: an SSH server in this repository's own codespace, so that it can be looked into from a command line.
+
 ## 0.16.1 (2026-12-19)
 
 Working on a project in a browser, on a machine GitHub makes from its repository (docs/SERVING.md §13, §14). The

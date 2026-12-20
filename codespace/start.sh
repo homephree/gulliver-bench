@@ -27,4 +27,21 @@ fi
 
 # Started apart from this script, so it goes on when the command that ran the script has ended.
 nohup setsid gulliver-bench serve "$project" --as "$GITHUB_USER" --port "$port" >"$said" 2>&1 &
+
+# The script stays until the program has said where it is. A codespace stops whatever its start
+# command has left only half started, so leaving at once loses the program.
+waited=0
+until [ -s "$said" ]; do
+    if [ "$waited" -ge 30 ]; then
+        echo "Gulliver Bench said nothing in 30 seconds; see $said." >&2
+        exit 1
+    fi
+    sleep 1
+    waited=$((waited + 1))
+done
+if ! grep -q ":$port" "$said"; then
+    echo "Gulliver Bench did not start:" >&2
+    cat "$said" >&2
+    exit 1
+fi
 echo "Gulliver Bench is serving $project for $GITHUB_USER on port $port. What it says is in $said."

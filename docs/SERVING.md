@@ -386,6 +386,33 @@ which says `UNLICENSED`.
 ### Next, in order
 
 1. ~~Run the **Codespace image** workflow.~~ Done: the program starts with no screen, and the image is made.
-2. Open a codespace on this repository. It shows whether the page arrives, and as whom.
+2. Open a codespace on this repository. It shows whether the page arrives, and as whom. Half done
+   (2026-12-20, below): the bench runs there as the codespace's GitHub account and answers through GitHub's
+   passing-on of the port; the page in a signed-in browser has not been looked at. The image has to be made
+   again first, for the start script's fix to be in it.
 3. Push a change from it, and pull it at a desk.
 4. Decide what is public, then set a real project up.
+
+
+### The first codespace (2026-12-20)
+
+A two-core codespace was made on this repository from the command line (`gh codespace create`, which needs the
+`codespace` scope on the token).
+
+What it showed:
+
+- **The image is pulled**, though it is private: a codespace of the repository that made it may read it.
+- **The person is right.** The start script was run with the codespace's GitHub account.
+- **The bench was not left running.** The start script started the program and ended at once, and the codespace
+  stopped the program before it had said a word. Started by hand it stayed up. The script now stays until the
+  program has said where it is, and fails aloud if it has not. With that script put into the running codespace
+  and the codespace stopped and started, the bench was up, served `project` as the account, and answered on
+  this Mac through `gh codespace ports forward`.
+- **A codespace keeps the start command it was made with.** Changing `devcontainer.json` inside it does nothing
+  until it is rebuilt.
+- **There is no way in from a command line without an SSH server** in the image. This repository's own
+  `devcontainer.json` adds one (the `sshd` feature), which is how the above was seen. The one for a project
+  to copy does not: a person working in a browser has no use for it.
+
+Not seen: the page itself in a browser signed in to GitHub, and a codespace made from the image with the fixed
+script in it (0.16.2), which needs the **Codespace image** workflow run again.
