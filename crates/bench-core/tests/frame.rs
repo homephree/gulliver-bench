@@ -505,6 +505,7 @@ fn the_guide_lists_its_topics_and_a_project_may_add_its_own() {
             "reading-a-check",
             "where-files-go",
             "the-command-line",
+            "licences",
             "our-rules"
         ]
     );

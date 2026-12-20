@@ -9,13 +9,18 @@
 #
 # To format before checking: `cargo fmt`, and `npm run format` in web/. Only the bench's own crates are held to
 # rustfmt here: Gulliver, beside it, is somebody else's to format.
-# Run from anywhere. Needs the sibling checkouts ../gulliver and ../phase.
+# Run from anywhere. Needs the sibling checkouts ../gulliver and ../phase, and cargo-deny
+# (`cargo install cargo-deny`), which reads the licences.
 set -eu
 cd "$(dirname "$0")/.."
 step() { printf '\n== %s\n' "$1"; }
 
 step "the version, stated once and in the change log"
 tools/version.sh
+
+step "the licences: the topic written from the lock files, and none that is not allowed"
+node tools/licences.mjs --check
+cargo deny check licenses sources bans
 
 step "the page's types, written from the program's answers"
 tools/page-types.sh

@@ -39,7 +39,8 @@ pub const TOPICS: &[(&str, &str)] = topics![
     "working-with-an-agent",
     "reading-a-check",
     "where-files-go",
-    "the-command-line"
+    "the-command-line",
+    "licences"
 ];
 
 /// What `guide` answers when no topic is asked for: every topic there is, in reading order.

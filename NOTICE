@@ -1,0 +1,16 @@
+Gulliver Bench
+Copyright 2026 the Gulliver Bench authors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Third-party material
+--------------------
+The Eclipse Layout Kernel (ELK), in its port to Rust, places every picture the bench draws. It is linked as it
+is published, unchanged: the crate `elk-layout` and the `org-eclipse-elk-*` crates it brings in. ELK is licensed
+under the Eclipse Public License, Version 2.0 (see LICENSES/EPL-2.0.txt), which is the licence the bench takes it
+under. Its source code is available under that licence from https://crates.io/crates/elk-layout and from
+https://github.com/openedges/elk-rs.
+
+Every other package built into the program, and the licence of each, is listed in the program's guide under
+"Licences" (`gulliver-bench call guide '{"topic": "licences"}'`), which is written from the lock files by
+tools/licences.mjs.

@@ -1,0 +1,133 @@
+# cargo-deny: which licences the bench may be built from, and where its packages may come from.
+# tools/check.sh runs `cargo deny check licenses sources`. docs/PUBLISHING.md (P2) says why each is here.
+
+[graph]
+all-features = true
+
+[licenses]
+# The bench is Apache-2.0. A dependency must ask no more than that its notice is kept, but for the
+# packages named under `exceptions`, each of which was decided on.
+allow = [
+  "0BSD",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "BSL-1.0",
+  "CC0-1.0",
+  "ISC",
+  "MIT",
+  "MIT-0",
+  "Unicode-3.0",
+  "Unlicense",
+  "Zlib",
+]
+confidence-threshold = 0.9
+
+# ELK, in its port to Rust: the Eclipse Public License 2.0, decided by the owner on 2026-12-20. It is linked
+# unchanged; NOTICE says so, and LICENSES/EPL-2.0.txt is its licence. A new package under EPL-2.0 is a new
+# decision, so the licence is allowed for these by name and for no other.
+[[licenses.exceptions]]
+allow = ["EPL-2.0"]
+crate = "elk-layout"
+
+[[licenses.exceptions]]
+allow = ["EPL-2.0"]
+crate = "org-eclipse-elk-alg-common"
+
+[[licenses.exceptions]]
+allow = ["EPL-2.0"]
+crate = "org-eclipse-elk-alg-disco"
+
+[[licenses.exceptions]]
+allow = ["EPL-2.0"]
+crate = "org-eclipse-elk-alg-force"
+
+[[licenses.exceptions]]
+allow = ["EPL-2.0"]
+crate = "org-eclipse-elk-alg-graphviz-dot"
+
+[[licenses.exceptions]]
+allow = ["EPL-2.0"]
+crate = "org-eclipse-elk-alg-graphviz-layouter"
+
+[[licenses.exceptions]]
+allow = ["EPL-2.0"]
+crate = "org-eclipse-elk-alg-layered"
+
+[[licenses.exceptions]]
+allow = ["EPL-2.0"]
+crate = "org-eclipse-elk-alg-libavoid"
+
+[[licenses.exceptions]]
+allow = ["EPL-2.0"]
+crate = "org-eclipse-elk-alg-mrtree"
+
+[[licenses.exceptions]]
+allow = ["EPL-2.0"]
+crate = "org-eclipse-elk-alg-radial"
+
+[[licenses.exceptions]]
+allow = ["EPL-2.0"]
+crate = "org-eclipse-elk-alg-rectpacking"
+
+[[licenses.exceptions]]
+allow = ["EPL-2.0"]
+crate = "org-eclipse-elk-alg-spore"
+
+[[licenses.exceptions]]
+allow = ["EPL-2.0"]
+crate = "org-eclipse-elk-alg-topdownpacking"
+
+[[licenses.exceptions]]
+allow = ["EPL-2.0"]
+crate = "org-eclipse-elk-alg-vertiflex"
+
+[[licenses.exceptions]]
+allow = ["EPL-2.0"]
+crate = "org-eclipse-elk-conn-gmf"
+
+[[licenses.exceptions]]
+allow = ["EPL-2.0"]
+crate = "org-eclipse-elk-core"
+
+[[licenses.exceptions]]
+allow = ["EPL-2.0"]
+crate = "org-eclipse-elk-graph"
+
+[[licenses.exceptions]]
+allow = ["EPL-2.0"]
+crate = "org-eclipse-elk-graph-json"
+
+# The Mozilla Public License 2.0: five packages that come with Tauri, unchanged. The licence is on their own
+# files only.
+
+[[licenses.exceptions]]
+allow = ["MPL-2.0"]
+crate = "cssparser"
+
+[[licenses.exceptions]]
+allow = ["MPL-2.0"]
+crate = "cssparser-macros"
+
+[[licenses.exceptions]]
+allow = ["MPL-2.0"]
+crate = "dtoa-short"
+
+[[licenses.exceptions]]
+allow = ["MPL-2.0"]
+crate = "option-ext"
+
+[[licenses.exceptions]]
+allow = ["MPL-2.0"]
+crate = "selectors"
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

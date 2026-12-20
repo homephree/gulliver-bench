@@ -3,6 +3,24 @@
 The bench is versioned by [Semantic Versioning](https://semver.org). What counts as its public face, and when each
 number moves, is in CLAUDE.md under "Versions". Newest first.
 
+## 0.17.0 (2026-12-20)
+
+The licence and the notices (docs/PUBLISHING.md, P2). The owner decided on 2026-12-20: Apache-2.0, as Gulliver is,
+and ELK kept with a notice.
+
+- Added: the bench is licensed under the **Apache License 2.0**: `LICENSE`, and `license` in the manifests. It
+  said `UNLICENSED` before.
+- Added: `NOTICE`, which says that ELK is built in, unchanged, under the Eclipse Public License 2.0, and where its
+  source is; and that licence's text, `LICENSES/EPL-2.0.txt`.
+- Added: the guide's topic **Licences**: the bench's licence, ELK's, and every package the lock files name with the
+  licences it is offered under. It is written by `tools/licences.mjs` and compiled into the program, so every copy
+  of the program carries both licences' texts.
+- Added: `deny.toml`. The check fails for a dependency under a licence that is not allowed, or from somewhere
+  other than crates.io. EPL-2.0 and MPL-2.0 are allowed for the packages that have them today, by name.
+- Changed: `tools/check.sh` needs `cargo-deny` installed.
+- Added to the README: what building needs, the three folders side by side, every step by hand for a system with
+  no shell, and what `gulliver fetch` is for.
+
 ## 0.16.3 (2026-12-20)
 
 - Fixed: a view that starts from one thing (Neighbourhood, Trace, Around a class) kept the thing it was first drawn

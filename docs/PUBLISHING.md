@@ -126,6 +126,20 @@ Each ends in something that can be checked. None is begun until told.
 
 ### P2. The licence and the notices
 
+**Built, 0.17.0 (2026-12-20).** `LICENSE`, `NOTICE`, `LICENSES/EPL-2.0.txt`; `license = "Apache-2.0"` in the three
+manifests; the guide's topic *Licences*, written by `tools/licences.mjs` from the lock files and held by the
+check; `deny.toml`, held by the check. What differs from what was planned below:
+
+- **No command of its own.** The list is a guide topic, so `guide` is the command:
+  `gulliver-bench call guide '{"topic": "licences"}'`, and **?** in the window.
+- **Both licences' texts are in the topic**, so the program carries them wherever it goes: an installer, the
+  image, or `cargo install`. Nothing was added to the image or the installers beside the program.
+- **The list is of every package the lock file names**, which is more than is built into any one system's program.
+- **Not done:** the advisories check (it reads a database from the network, and is P5's); and the image has not
+  been made again, so the one on GitHub is still 0.16.2's and carries no licence.
+
+As planned:
+
 - `LICENSE` (the licence's text) and `NOTICE` (what the bench is, whose it is, and that ELK is in it under
   EPL-2.0 with where its source is).
 - `license` in the workspace's `Cargo.toml` and in `web/package.json`.

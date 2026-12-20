@@ -48,8 +48,76 @@ Both are written in PHASe, read from a checkout beside this repository (`../phas
 
 ## Build and run it
 
-Needs Rust 1.97 or later, Node 20 or later, and two checkouts beside this one: Gulliver (`../gulliver`) and PHASe
-(`../phase`). Gulliver is built into the program; PHASe is what the examples and the tests are written in.
+Gulliver Bench is licensed under the Apache License 2.0 ([LICENSE](LICENSE)). [NOTICE](NOTICE) says what it is built
+with; the guide's topic *Licences* lists every package and its licence.
+
+### What it needs
+
+| | |
+|---|---|
+| Rust 1.97 or later | <https://rustup.rs> |
+| Node 20 or later | <https://nodejs.org> |
+| On Linux, the libraries Tauri names | <https://tauri.app/start/prerequisites/> |
+| On Windows, Microsoft's C++ build tools and WebView2 | the same page |
+| **Gulliver**, in a folder beside this one | built into the program |
+| **PHASe**, in a folder beside this one | what the two examples, and so the tests, are written in |
+
+The three folders sit side by side, with these names:
+
+```
+somewhere/
+  gulliver-bench/     this repository
+  gulliver/           https://github.com/homephree/gulliver
+  phase/              https://github.com/homephree/phase
+```
+
+```bash
+git clone https://github.com/homephree/gulliver-bench
+git clone https://github.com/homephree/gulliver
+git clone https://github.com/homephree/phase
+```
+
+The program builds with Gulliver alone. PHASe is needed to open either example and to run the tests.
+
+### By hand, on any system
+
+The scripts in `tools/` are shell scripts, for macOS and Linux. Each is a few commands, given here so that nothing
+needs a script: on Windows, run them in PowerShell or a command prompt from the folder shown.
+
+```bash
+cd gulliver-bench/web
+npm install                       # once, and after web/package.json changes
+npm run build                     # the page, into web/dist. First, and after changing web/
+
+cd ..
+cargo build                       # the program, with the page compiled in: target/debug/gulliver-bench
+cargo run -p gulliver-bench -- examples/corner-clinic          # the window, on the small example
+cargo run -p gulliver-bench -- help                            # the other ways in, and every command
+cargo install --path crates/gulliver-bench --locked            # the program, onto your path
+```
+
+The page must be built before the program, because the program carries it. If the window opens empty, that is the
+step that was missed.
+
+To package it as something to install, from `gulliver-bench/crates/gulliver-bench`, after building the page:
+
+```bash
+../../web/node_modules/.bin/tauri build                        # on Windows: ..\..\web\node_modules\.bin\tauri build
+```
+
+### Gulliver's own program, and fetching
+
+Building the bench does not need the `gulliver` program: Gulliver is compiled in. It is needed for two things, and
+is built from its own folder with `cargo install --path .` there:
+
+- `tools/check.sh` runs `gulliver check` and `gulliver test` on the two examples, and skips that if it is not built.
+- **A project whose library names a repository** (`phase: {github: homephree/phase, version: v0.13.0}` in its
+  `gulliver.yaml`) is fetched with `gulliver fetch`, run once in the project's folder, before the bench opens it.
+  That copies the repository at that version into a cache on your machine and writes `gulliver.lock`; nothing else
+  uses the network. `gulliver doc library` says the rest. The bench's own examples do not use this yet: they read
+  PHASe from the folder beside the repository (docs/PUBLISHING.md, P3).
+
+### With the scripts
 
 ```bash
 tools/build-web.sh                                          # the page, into web/dist: first, and after changing web/
@@ -61,6 +129,12 @@ cargo fmt --all && (cd web && npm run format)               # format the code, b
 tools/page-types.sh                                         # after changing what a command answers: the page's types, from the Rust
 tools/check.sh                                              # everything that must hold
 ```
+
+What `tools/check.sh` runs, for a system with no shell: `node tools/licences.mjs --check` and
+`cargo deny check licenses sources bans` (needs `cargo install cargo-deny`); `npm run build` and
+`npm run format:check` in `web/`; `cargo fmt --check`; `cargo build --workspace`, `cargo clippy --workspace
+--all-targets -- -D warnings` and `cargo test --workspace`, each with warnings as errors; `cargo doc --workspace
+--no-deps --document-private-items`.
 
 It follows two earlier programs, which stay where they are and are drawn on step by step (DESIGN.md §11):
 
