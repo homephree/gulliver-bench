@@ -450,12 +450,12 @@ fn the_command_line_is_read_the_same_whatever_order_its_words_come_in() {
 }
 
 #[test]
-fn a_file_outside_the_project_is_named_by_the_way_there() {
+fn a_file_in_a_fetched_repository_is_named_by_its_source_and_version() {
     let (_, out, _) = call(&["library"]);
     let library: Value = serde_json::from_str(&out).unwrap();
     assert_eq!(
         library["ids"][0]["files"][0],
-        "../../../phase/schemas/core/control.schema.yaml"
+        "phase@v0.13.0:schemas/core/control.schema.yaml"
     );
     assert_eq!(library["ids"][1]["files"][0], "models/control.model.yaml");
 }

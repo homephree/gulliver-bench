@@ -20,7 +20,7 @@ gulliver-bench examples/northvale
 ## What is here
 
 ```
-bench.yaml, gulliver.yaml      the project file, and the library: PHASe from ../../../phase, then this folder
+bench.yaml, gulliver.yaml      the project file, and the library: PHASe at a version (gulliver fetch), then this folder
 legend.yaml                    the bands of the map, and of the text: people, what they need, services, who does the work, systems
 models/today/                  id northvale-today: the system as it is (2026)
 models/home-first/             id northvale-home-first: imports today, and is the change on it, a file for each

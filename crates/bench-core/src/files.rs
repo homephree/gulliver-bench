@@ -5,6 +5,7 @@
 
 use crate::check::{self, Checked};
 use crate::commands::Desk;
+use crate::kernel::Kernel;
 use crate::project::Project;
 use crate::variant::{self, Variant};
 use crate::{Error, project};
@@ -22,7 +23,9 @@ const LARGEST: u64 = 1024 * 1024;
 pub struct Read {
     /// The file, from the project's folder, as the bench names files: `models/a.model.yaml`,
     /// `variants/evening/0001-evening.model.yaml`, `changes/<you>/draft/texts/why.md`. A file of
-    /// the library that lies outside the folder is named by the way there, as `library` names it.
+    /// the library that lies outside the folder is named by the way there, and one in a fetched
+    /// repository by its source and version (`phase@v0.13.0:schemas/core/x.schema.yaml`), as
+    /// `library` names it.
     pub file: String,
 }
 
@@ -104,6 +107,14 @@ fn anothers(project: &Project, person: &str, file: &Path) -> bool {
     file.starts_with(&changes) && !file.starts_with(&mine) && file.parent() != Some(&changes)
 }
 
+/// Finds a file of the library by the name the bench gives one in a repository Gulliver fetched
+/// (`phase@v0.13.0:schemas/core/x.schema.yaml`), which is no path from the project's folder.
+fn fetched(project: &Project, kernel: &Kernel, named: &str) -> Option<PathBuf> {
+    let read = kernel.files().into_iter();
+    read.filter(|file| project.shown(file) == named)
+        .find_map(|file| file.canonicalize().ok())
+}
+
 /// Reads one file of the project, or of its library.
 ///
 /// # Errors
@@ -113,7 +124,10 @@ fn anothers(project: &Project, person: &str, file: &Path) -> bool {
 /// it is not text, or is too large to answer with.
 pub fn read(desk: &mut Desk, person: &str, ask: &Read) -> Result<FileRead, Error> {
     let (project, kernel) = desk.reading(project::person(person)?, &Variant::Common)?;
-    let file = found(project, &ask.file)?;
+    let file = match fetched(project, kernel, &ask.file) {
+        Some(file) => file,
+        None => found(project, &ask.file)?,
+    };
     let inside = file.starts_with(&project.directory);
     let on_the_library = || {
         let files = kernel.files().into_iter();

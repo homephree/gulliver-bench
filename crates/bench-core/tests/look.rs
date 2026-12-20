@@ -499,6 +499,7 @@ fn a_project_with_no_legend_has_a_map_of_its_packages() {
     std::fs::create_dir_all(project.join("models")).unwrap();
     for file in [
         "gulliver.yaml",
+        "gulliver.lock",
         "models/operations.model.yaml",
         "models/interest.model.yaml",
         "models/control.model.yaml",
@@ -896,7 +897,7 @@ fn a_selected_class_says_its_own_properties_and_those_it_inherits() {
             Some("Population"),
             Some("any number"),
             None,
-            Some("../../../phase/schemas/core/operations.schema.yaml")
+            Some("phase@v0.13.0:schemas/core/operations.schema.yaml")
         )
     );
     let name = properties.iter().find(|p| p["name"] == "name").unwrap();
@@ -909,7 +910,7 @@ fn a_selected_class_says_its_own_properties_and_those_it_inherits() {
         (
             Some("string"),
             Some("Element"),
-            Some("../../../phase/schemas/core/element.schema.yaml")
+            Some("phase@v0.13.0:schemas/core/element.schema.yaml")
         )
     );
     let named = |links: &Value| {

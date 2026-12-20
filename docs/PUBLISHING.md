@@ -154,6 +154,25 @@ As planned:
 
 ### P3. It stands alone
 
+**Built, 0.18.0 (2026-12-20).** A clone alone now builds, and no checkout beside it is needed.
+
+- **Gulliver** is `gulliver = { git = "https://github.com/homephree/gulliver", tag = "v0.17.3" }`. A Gulliver of
+  one's own goes in `.cargo/config.toml`, which is not committed (README).
+- **PHASe** is a source in each example's `gulliver.yaml`, at `v0.13.0`, with `gulliver.lock` committed.
+- **Settled: the bench does not fetch.** Fetching runs git and writes a lock and a cache, and DESIGN.md §8 has the
+  bench with no git functions and writing in two places. So `gulliver fetch` is run by a person, once in each
+  project; the README says how, with no script. Unfetched, the bench passes on Gulliver's words saying to run it.
+- **A file in a fetched copy** is named `phase@v0.13.0:schemas/core/x.schema.yaml`, as Gulliver names it, and
+  `read-file` takes that name. Before, it would have been a path through the cache, different on every machine.
+- **The image** carries Gulliver's program, built by the workflow at the tag the bench is built against, and the
+  repository's own codespace runs `gulliver fetch` when it is made.
+- **Not done:** the image has not been made again, so **the image on GitHub is 0.16.2's, has no `gulliver` in
+  it, and a new codespace on this repository will fail until the workflow is run**. Neither workflow has been run
+  since the change. `new-project` does not write `sources:`. The pointers to `../gulliver-expert` and
+  `../gulliver-explorer` in the documents are P4's.
+
+As planned:
+
 - **Gulliver need not be next door, and need not be on crates.io.** Cargo fetches a dependency from a git
   repository at a tag as readily as from crates.io, and Gulliver is public. crates.io is the other way: the name
   `gulliver` looked free on 2026-12-20, and its dependencies are all there already. Against it: what is
@@ -168,9 +187,7 @@ As planned:
   version (`phase: {github: homephree/phase, version: v0.13.0}`), which `gulliver fetch` copies into a cache
   outside every project and `gulliver.lock` holds to a commit (Gulliver 0.16.2 on; `gulliver doc library`). Each
   example's `gulliver.yaml` names PHASe so, in place of `../../../phase`. Nothing of PHASe is copied in.
-  **To settle when this is built:** fetching is a command of the `gulliver` program, and the bench links
-  Gulliver as a library. So either the bench gains a command that fetches, the one time it would use the
-  network, or a person runs `gulliver fetch` first; and the tests need the copy before they run.
+  Fetching is a command of the `gulliver` program; a person runs it first (settled above).
 - **Gulliver's own program**, which the check runs on the examples, is fetched from Gulliver's release of the
   same version.
 - `tools/check.sh` and the README say all of this in one command to run first.

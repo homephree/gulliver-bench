@@ -191,8 +191,15 @@ impl Project {
 
     /// A path as a person reads it: from the project's directory, with `/` between its parts. A
     /// file outside the project (a schema in a checkout beside it) is named by the way there, with
-    /// `..` for each folder up.
+    /// `..` for each folder up. A file in a repository Gulliver fetched is named as Gulliver names
+    /// it, by its source and version (`phase@v0.13.0:schemas/core/x.schema.yaml`), which reads the
+    /// same on every machine; where its copy is kept does not.
     pub fn shown(&self, path: &Path) -> String {
+        let as_read = path.display().to_string();
+        let in_a_source = gulliver::model::sources::shown(&as_read);
+        if in_a_source != as_read {
+            return in_a_source.replace('\\', "/");
+        }
         let whole = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
         let (from, to): (Vec<_>, Vec<_>) = (
             self.directory.components().collect(),

@@ -3,3 +3,7 @@ node_modules/
 dist/
 .DS_Store
 crates/gulliver-bench/gen/
+gulliver.local.yaml
+.cargo/config.toml
+codespace/gulliver
+codespace/gulliver-bench.deb

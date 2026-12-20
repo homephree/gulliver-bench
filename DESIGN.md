@@ -338,7 +338,7 @@ A conversation pane inside the window comes later (§14). The MCP face is first 
 │               `kernel.rs` is the only module that touches Gulliver.          │
 │  bench-view   view data → ELK graph → placed scene → SVG. Knows no Gulliver, │
 │               no RDF and no file.                                            │
-│  gulliver     linked in, unchanged (a sibling checkout, ../gulliver)         │
+│  gulliver     linked in, unchanged (fetched by cargo at a released tag)      │
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -384,8 +384,8 @@ the text, and documents · working with an agent · reading a check · where fil
 
 - **Corner Clinic** (new, invented, small): a small model in the whole of PHASe's core, which is small itself (28 classes).
   About twenty things across the core's packages, a legend, and in time one shared variant and one text. It is what the tests
-  run on and what a new person opens first. It lives in `examples/`; PHASe is a sibling checkout (`../phase`), read and never
-  written.
+  run on and what a new person opens first. It lives in `examples/`; PHASe is read from its own repository at a stated version, through
+  Gulliver's sources (`gulliver fetch`), and never written.
 - **Northvale** (from the Explorer, large): brought across at B8, to try the bench at size and with PHASe's profiles. It
   lives in `examples/northvale/`, and its README says what changed on the way.
 
@@ -1075,6 +1075,6 @@ Gulliver is used unchanged and is not changed from here; these wait to be carrie
 
 | asked | what |
 |---|---|
-| 2026-12-10 | **A library entry that names a repository**: in the library file, an entry gives a GitHub address and a version (a tag, a branch or a commit), like a line in a manifest. Gulliver fetches it into a local copy and reads from there, so PHASe at a stated version needs no hand-made checkout beside the project. Not to be done yet. **Gulliver has this since 0.16.2** (`github:` and `git:` sources, `gulliver fetch`, `gulliver.lock`); the bench's examples do not use it yet (docs/PUBLISHING.md, P3). |
+| 2026-12-10 | **A library entry that names a repository**: in the library file, an entry gives a GitHub address and a version (a tag, a branch or a commit), like a line in a manifest. Gulliver fetches it into a local copy and reads from there, so PHASe at a stated version needs no hand-made checkout beside the project. Not to be done yet. **Gulliver has this since 0.16.2** (`github:` and `git:` sources, `gulliver fetch`, `gulliver.lock`); the bench's examples use it since 0.18.0 (docs/PUBLISHING.md, P3). |
 | 2026-12-10 | **Replacing a class's description**: a later part's description of a class takes the place of an earlier one, or a part can take one away. Today Gulliver keeps every one, and the bench shows the last. |
 | 2026-12-10 | **A check that says where**: a diagnostic that names the thing it is about, as data. Today it is in the words only, and the bench reads the id out of them. |

@@ -13,7 +13,9 @@ workspace = true
 [dependencies]
 heck = "0.5"
 bench-view = { path = "../bench-view" }
-gulliver = { path = "../../../gulliver" }
+# Gulliver at its released version, fetched by cargo from its own repository. To build against a checkout of
+# your own instead, see "Working on Gulliver and the bench together" in the README.
+gulliver = { git = "https://github.com/homephree/gulliver", tag = "v0.17.3" }
 serde.workspace = true
 serde_json.workspace = true
 serde-saphyr = "1.1.0"

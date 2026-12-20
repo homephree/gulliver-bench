@@ -288,8 +288,8 @@ Two things come from GitHub: the project, and what it reads.
 - **What it reads** is named in the project's own library file, as Gulliver has allowed since 0.16.2: a source
   that is a repository at a version, fetched by `gulliver fetch` and held by `gulliver.lock`. The owner chose
   this on 2026-12-20, so the list below is **not needed** and is kept only to show what it would have been. A
-  hosted bench fetches when it starts, which needs the fetching reachable from the bench or `gulliver` in the
-  image (PUBLISHING.md, P3).
+  hosted bench fetches when it starts, with Gulliver's own program, which the image carries from 0.18.0 on
+  (PUBLISHING.md, P3). The bench itself does not fetch.
 - ~~What it reads is a list in the project, read by the start script and by nothing else:~~
 
   ```yaml

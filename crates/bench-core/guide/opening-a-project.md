@@ -20,6 +20,16 @@ tests: tests               # common's regression tests
 Only `library` matters to begin with, and it may be left out: without it the bench looks for `gulliver.yaml` beside the
 project file. The library file must be called `gulliver.yaml`, because that is how Gulliver finds a library.
 
+## A library that names a repository
+
+A library file may read from another repository at a stated version, such as
+`sources: {phase: {github: homephree/phase, version: v0.13.0}}`. Gulliver's own program copies it to this computer:
+run `gulliver fetch` once in the project's folder before opening the project. The bench does not fetch. If it has
+not been done, opening the project says so, in Gulliver's words: *has not been fetched: run `gulliver fetch`*.
+
+The bench names a file of such a repository by its source and version, as
+`phase@v0.13.0:schemas/core/element.schema.yaml`. It is read and never written.
+
 ## Ways to open one
 
 - **In the window**: *Open a project* and choose a `bench.yaml`. The bench remembers it and opens it next time.

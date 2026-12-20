@@ -1,0 +1,7 @@
+# Written by `gulliver fetch`: the commit each source's version resolved to. Commit it with the project;
+# do not edit it.
+sources:
+  phase:
+    github: homephree/phase
+    version: v0.13.0
+    commit: 45925014eb31a6b96c3915f4f8da47678cb4f14e

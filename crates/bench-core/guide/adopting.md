@@ -49,7 +49,7 @@ variant*). Then:
 - **A saved view** of the variant becomes common's, in the project's `views/` folder.
 
 No file outside the project folder is ever written. A schema read from somewhere else (PHASe, in a checkout beside
-the project) gains a file in the project's `schemas/` folder, so the library file must have an entry that reads
+the project or fetched from its repository) gains a file in the project's `schemas/` folder, so the library file must have an entry that reads
 it, such as `schemas/*.schema.yaml`.
 
 ## It is proved

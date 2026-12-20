@@ -24,11 +24,6 @@ jobs:
         uses: actions/checkout@v4
         with:
           path: gulliver-bench
-      - name: Gulliver, beside it
-        uses: actions/checkout@v4
-        with:
-          repository: homephree/gulliver
-          path: gulliver
       - name: What Tauri needs on Linux
         if: runner.os == 'Linux'
         run: |

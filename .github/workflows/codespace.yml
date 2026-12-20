@@ -5,7 +5,8 @@
 # as `latest`. A package is private until its owner says otherwise, in the package's own settings: nothing is made
 # public by this. The guide's topic "In a codespace" says who can then use it.
 #
-# The program is built against Gulliver, a checkout beside this one, as the Package workflow does. Before the image
+# Gulliver's own program is built too, at the version the bench is built against, and goes into the image: it is
+# what fetches the repositories a project's library names (`gulliver fetch`). Before the image
 # is made, the program is started with no screen and asked for its page and for the example project: a machine in
 # a codespace has no screen either.
 name: Codespace image
@@ -25,16 +26,6 @@ jobs:
         uses: actions/checkout@v4
         with:
           path: gulliver-bench
-      - name: Gulliver, beside it
-        uses: actions/checkout@v4
-        with:
-          repository: homephree/gulliver
-          path: gulliver
-      - name: PHASe, beside it, which the example reads
-        uses: actions/checkout@v4
-        with:
-          repository: homephree/phase
-          path: phase
       - name: What Tauri needs on Linux
         run: |
           sudo apt-get update
@@ -48,10 +39,17 @@ jobs:
         run: |
           tools/package.sh --bundles deb
           cp target/release/bundle/deb/*.deb codespace/gulliver-bench.deb
+      - name: Gulliver's own program, at the version the bench is built against
+        working-directory: gulliver-bench
+        run: |
+          tag=$(sed -n 's/^gulliver = .*tag = "\(v[^"]*\)".*/\1/p' crates/bench-core/Cargo.toml)
+          cargo install --git https://github.com/homephree/gulliver --tag "$tag" --locked --root "$RUNNER_TEMP/gulliver"
+          cp "$RUNNER_TEMP/gulliver/bin/gulliver" codespace/gulliver
       - name: It starts with no screen, and serves the page
         working-directory: gulliver-bench
         run: |
           sudo apt-get install -y ./codespace/gulliver-bench.deb
+          (cd examples/corner-clinic && ../../codespace/gulliver fetch)
           env -u DISPLAY -u WAYLAND_DISPLAY gulliver-bench serve examples/corner-clinic/bench.yaml --as ann &
           curl --silent --show-error --fail --retry 20 --retry-connrefused --retry-delay 1 \
             http://127.0.0.1:8796/ | grep --quiet '<div id="root">'

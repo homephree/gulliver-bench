@@ -4,7 +4,7 @@
   "features": {
     "ghcr.io/devcontainers/features/sshd:1": {}
   },
-  "onCreateCommand": "git clone --depth 1 https://github.com/homephree/phase ../phase",
+  "onCreateCommand": "cd examples/corner-clinic && gulliver fetch",
   "forwardPorts": [8796],
   "portsAttributes": {
     "8796": {

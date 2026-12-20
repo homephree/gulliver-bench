@@ -1,10 +1,11 @@
-# One Rust workspace (DESIGN.md §8). Gulliver itself is a sibling checkout at ../gulliver, and PHASe at ../phase.
+# One Rust workspace (DESIGN.md §8). Gulliver is fetched by cargo at its released version (crates/bench-core), and
+# PHASe by `gulliver fetch` in each example. No checkout beside this one is needed.
 [workspace]
 resolver = "3"
 members = ["crates/bench-view", "crates/bench-core", "crates/gulliver-bench"]
 
 [workspace.package]
-version = "0.17.0"
+version = "0.18.0"
 edition = "2024"
 rust-version = "1.97"
 license = "Apache-2.0"

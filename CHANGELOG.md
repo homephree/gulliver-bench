@@ -3,6 +3,25 @@
 The bench is versioned by [Semantic Versioning](https://semver.org). What counts as its public face, and when each
 number moves, is in CLAUDE.md under "Versions". Newest first.
 
+## 0.18.0 (2026-12-20)
+
+It stands alone (docs/PUBLISHING.md, P3): a clone builds, with no checkout beside it.
+
+- Changed: **Gulliver is fetched by cargo** from its own repository, at the tag `v0.17.3`, and no longer read from
+  `../gulliver`. To build against a Gulliver of your own, see the README.
+- Changed: **both examples read PHASe from its repository at `v0.13.0`**, as a source in `gulliver.yaml`, and no
+  longer from `../phase`. **Run `gulliver fetch` once in an example's folder before opening it**; it needs
+  Gulliver's own program, 0.16.3 or later. `gulliver.lock` is committed with each.
+- Changed: a file of the library in a fetched repository is named by its source and version, as Gulliver names it
+  (`phase@v0.13.0:schemas/core/element.schema.yaml`), in `library`, in a selected thing's properties and
+  everywhere a file is named. `read-file` reads one by that name.
+- Changed: the codespace image carries Gulliver's own program, and this repository's codespace fetches with it.
+  **The image has to be made again before a new codespace here will start.**
+- Changed: `tools/check.sh` fetches PHASe with the `gulliver` on the path, or the one `GULLIVER` names, and no
+  longer looks in `../gulliver/target`.
+- Added to the guide: a library that names a repository (*Opening a project*), `gulliver.lock` and
+  `gulliver.local.yaml` (*Where files go*), and fetching in a codespace.
+
 ## 0.17.0 (2026-12-20)
 
 The licence and the notices (docs/PUBLISHING.md, P2). The owner decided on 2026-12-20: Apache-2.0, as Gulliver is,

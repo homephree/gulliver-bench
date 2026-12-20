@@ -251,10 +251,13 @@ fn anything_in_the_project_is_read_but_not_another_persons_changes() {
     assert!(text("bench.yaml").contains("Corner Clinic"));
     let mine = format!("changes/{PERSON}/{EVENING}/0001-add-element-svc-evening.model.yaml");
     assert!(text(&mine).contains("svc-evening"));
-    // A file of the library that lies outside the project's folder, named as `library` names it.
+    // A file of the library in a repository Gulliver fetched, named as `library` names it.
     let library = call(&bench, PERSON, Command::Library, Value::Null);
     let schema = library["ids"][0]["files"][0].as_str().unwrap();
-    assert!(schema.starts_with("../"), "{schema}");
+    assert!(
+        schema.starts_with("phase@v0.13.0:schemas/core/"),
+        "{schema}"
+    );
     assert!(text(schema).contains("classes:"));
 
     // Another person's unshared changes are theirs; shared, anyone reads them.

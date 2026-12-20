@@ -1,11 +1,16 @@
 # The library of Corner Clinic: what common is (see `gulliver doc library`).
-# PHASe is a sibling checkout of this repository (../phase from the repository's root). Only its core is used: one schema id,
-# `phase`, one file for each package. It is read and never written.
+# PHASe is read from its own repository at a stated version: `gulliver fetch`, run once in this folder, copies it
+# to this machine, and gulliver.lock holds the commit. Only its core is used: one schema id, `phase`, one file for
+# each package. It is read and never written. To read a checkout of your own instead, say so in a
+# gulliver.local.yaml beside this file, which is not committed: `sources: {phase: {path: ../../../phase}}`.
 # `schemas/` is where a variant's changes to the schema land when the variant is adopted: PHASe itself is never written.
 # PHASe's viewpoints, one for each package, are on the library too: a view can be of what one of them selects.
+sources:
+  phase: {github: homephree/phase, version: v0.13.0}
+
 library:
-  - "../../../phase/schemas/core/*.schema.yaml"
-  - "../../../phase/viewpoints/*.viewpoint.yaml"
+  - "phase:schemas/core/*.schema.yaml"
+  - "phase:viewpoints/*.viewpoint.yaml"
   - "schemas/*.schema.yaml"
   - "models/*.model.yaml"
 

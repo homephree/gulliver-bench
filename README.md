@@ -44,7 +44,8 @@ of one with it, or have them open their own.
 - [examples/northvale](examples/northvale): large. A health and care system, the change proposed to it, and a board
   paper in eight texts. Its largest model opens folded.
 
-Both are written in PHASe, read from a checkout beside this repository (`../phase`).
+Both are written in PHASe, which each reads from PHASe's own repository at a stated version. Run `gulliver fetch`
+once in an example's folder before opening it (see *Gulliver's own program, and fetching*, below).
 
 ## Build and run it
 
@@ -59,25 +60,16 @@ with; the guide's topic *Licences* lists every package and its licence.
 | Node 20 or later | <https://nodejs.org> |
 | On Linux, the libraries Tauri names | <https://tauri.app/start/prerequisites/> |
 | On Windows, Microsoft's C++ build tools and WebView2 | the same page |
-| **Gulliver**, in a folder beside this one | built into the program |
-| **PHASe**, in a folder beside this one | what the two examples, and so the tests, are written in |
+| git | cargo fetches Gulliver with it, and `gulliver fetch` fetches PHASe |
+| Gulliver's own program, `gulliver`, 0.16.3 or later | only to open the examples and run the tests: it fetches PHASe |
 
-The three folders sit side by side, with these names:
-
-```
-somewhere/
-  gulliver-bench/     this repository
-  gulliver/           https://github.com/homephree/gulliver
-  phase/              https://github.com/homephree/phase
-```
+**No other checkout is needed.** Gulliver is built into the program, and cargo fetches it from its own repository
+at the version `crates/bench-core/Cargo.toml` states. PHASe, which the two examples are written in, is fetched by
+Gulliver's own program at the version each example states.
 
 ```bash
 git clone https://github.com/homephree/gulliver-bench
-git clone https://github.com/homephree/gulliver
-git clone https://github.com/homephree/phase
 ```
-
-The program builds with Gulliver alone. PHASe is needed to open either example and to run the tests.
 
 ### By hand, on any system
 
@@ -107,15 +99,53 @@ To package it as something to install, from `gulliver-bench/crates/gulliver-benc
 
 ### Gulliver's own program, and fetching
 
-Building the bench does not need the `gulliver` program: Gulliver is compiled in. It is needed for two things, and
-is built from its own folder with `cargo install --path .` there:
+Building the bench does not need the `gulliver` program: Gulliver is compiled in. **Opening either example, and
+running the tests, does**, because both examples read PHASe from its repository
+(`phase: {github: homephree/phase, version: v0.13.0}` in each `gulliver.yaml`), and it is `gulliver` that fetches.
 
-- `tools/check.sh` runs `gulliver check` and `gulliver test` on the two examples, and skips that if it is not built.
-- **A project whose library names a repository** (`phase: {github: homephree/phase, version: v0.13.0}` in its
-  `gulliver.yaml`) is fetched with `gulliver fetch`, run once in the project's folder, before the bench opens it.
-  That copies the repository at that version into a cache on your machine and writes `gulliver.lock`; nothing else
-  uses the network. `gulliver doc library` says the rest. The bench's own examples do not use this yet: they read
-  PHASe from the folder beside the repository (docs/PUBLISHING.md, P3).
+Install it, at the version the bench is built against (the tag in `crates/bench-core/Cargo.toml`):
+
+```bash
+cargo install --git https://github.com/homephree/gulliver --tag v0.17.3 --locked
+```
+
+Then, once on each machine, in each example you mean to open:
+
+```bash
+cd gulliver-bench/examples/corner-clinic
+gulliver fetch
+```
+
+```bash
+cd gulliver-bench/examples/northvale
+gulliver fetch
+```
+
+- **What it does.** It runs your own `git` to copy PHASe at that version into a cache on your machine
+  (`~/Library/Caches/gulliver`, `~/.cache/gulliver` or `%LOCALAPPDATA%\gulliver`; `GULLIVER_CACHE` names another).
+  The copy is shared by every project at that version and is never changed. Nothing else uses the network.
+- **`gulliver.lock`**, beside each `gulliver.yaml`, holds the commit that version is. It is committed, so everyone
+  reads the same files. `gulliver fetch --update` moves it when a version is changed.
+- **If it has not been run**, the bench says so when the project is opened:
+  `source "phase" … has not been fetched: run gulliver fetch`. The tests fail with the same words.
+- **The bench does not fetch.** It has no git functions and writes nowhere but a person's changes and shared
+  variants (DESIGN.md §8), so fetching stays a command a person runs.
+- The same holds for a project of your own whose library names a repository. `gulliver doc library` says the rest.
+
+### Working on Gulliver, or PHASe, and the bench together
+
+Neither needs a change to a committed file.
+
+- **A Gulliver of your own.** Put this in `.cargo/config.toml` at the top of this repository (it is not committed),
+  with the path to your checkout from the top of this repository:
+
+  ```toml
+  [patch."https://github.com/homephree/gulliver"]
+  gulliver = { path = "../gulliver" }
+  ```
+
+- **A PHASe of your own.** Put a `gulliver.local.yaml` beside an example's `gulliver.yaml` (it is not committed):
+  `sources: {phase: {path: ../../../phase}}`. Or set `GULLIVER_SOURCE_PHASE` to the folder, for one command.
 
 ### With the scripts
 
@@ -131,7 +161,7 @@ tools/check.sh                                              # everything that mu
 ```
 
 What `tools/check.sh` runs, for a system with no shell: `node tools/licences.mjs --check` and
-`cargo deny check licenses sources bans` (needs `cargo install cargo-deny`); `npm run build` and
+`cargo deny check licenses sources bans` (needs `cargo install cargo-deny`); `gulliver fetch` in each example; `npm run build` and
 `npm run format:check` in `web/`; `cargo fmt --check`; `cargo build --workspace`, `cargo clippy --workspace
 --all-targets -- -D warnings` and `cargo test --workspace`, each with warnings as errors; `cargo doc --workspace
 --no-deps --document-private-items`.

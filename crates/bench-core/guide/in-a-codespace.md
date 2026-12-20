@@ -72,9 +72,10 @@ repository. The program's repository has one to copy, `codespace/devcontainer.js
   `0.16.0`, keeps a project on the program it was made with.
 - **`postStartCommand`** serves the project each time the codespace starts. Name the project file where it is, if
   it is not `bench.yaml` at the top.
-- **What the library reads from outside the repository** has to be fetched as well. A library that reads PHASe
-  from beside the project adds a line that fetches it when the codespace is made:
-  `"onCreateCommand": "git clone --depth 1 https://github.com/homephree/phase ../phase"`.
+- **What the library reads from another repository** has to be fetched as well. The image has Gulliver's own
+  program in it, from 0.18.0 on. A library that names a repository (`sources:` in `gulliver.yaml`) adds a line
+  that fetches it when the codespace is made: `"onCreateCommand": "gulliver fetch"`, run in the folder the
+  library file is in.
 
 The image is kept with the program's repository, and its owner says who may fetch it: everyone, or the
 repositories named in the image's own settings.
