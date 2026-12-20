@@ -416,3 +416,71 @@ What it showed:
 
 Not seen: the page itself in a browser signed in to GitHub, and a codespace made from the image with the fixed
 script in it (0.16.2), which needs the **Codespace image** workflow run again.
+
+## 15. The machine in AWS, and what it reaches (2026-12-20)
+
+The owner asked how a served bench reaches AI models (Bedrock, GitHub Copilot) and documents (S3, SharePoint),
+and whether the machine is better run in AWS. This is way B of §13 again, with the sign-in moved out of the
+program. Nothing here is built.
+
+### The shape
+
+- **One machine in the company's AWS account**, in a private subnet: `gulliver-bench serve --config`, one clone
+  of the project for each person, on a disk that is kept (§13, G1 to G5).
+- **A load balancer in front does the sign-in.** An Application Load Balancer can require a sign-in itself
+  before it passes a request on, and tells the program who it is in a signed header. So the program needs no
+  login page, no cookie of its own and no password store: it needs to check that header, and to refuse a
+  request that did not come through the balancer. That is most of S1 and S2 of §12 not written.
+- **Who signs people in** is one of two:
+  - *Microsoft Entra ID*, the company's own sign-in. The balancer speaks to it directly. Each person then
+    needs a GitHub identity for push and pull as well: a GitHub App the company installs, which the bench
+    asks for a token for that person.
+  - *GitHub*. The balancer cannot speak to GitHub directly; Amazon Cognito stands between. One sign-in then
+    serves for both the page and for push and pull.
+- **The machine's role** is how it reaches AWS: no keys are stored anywhere.
+
+### What it reaches, and how
+
+| What | How | Whose name |
+|---|---|---|
+| The project's repository (GitHub) | push and pull over https, with a token for the person | the person |
+| Claude through Bedrock | the machine's role; Claude Code is told to use Bedrock | the machine |
+| Documents in S3 | the machine's role, to named buckets only | the machine |
+| Documents in SharePoint | Microsoft Graph, with an app registered in the company's tenant | the person, or the app |
+| GitHub Copilot | the Copilot command-line agent, signed in as a person with a Copilot licence | the person |
+
+- **Ask runs Claude Code** (`crates/bench-core/src/ask.rs`), and Claude Code can use Bedrock in place of
+  Anthropic's own service, so in AWS ask needs a setting and the role, and no key. This is the one to do first.
+- **Copilot** is a different agent. In a codespace the editor's Copilot works as it does anywhere, with the
+  person's licence, but that is the editor and not the bench. For ask to use Copilot, the bench would run
+  Copilot's command-line agent in Claude Code's place, pointed at the bench's MCP face. The bench runs the
+  named program "as Claude Code is", so this needs the two programs' ways of being run told apart. Not tried.
+- **Documents are brought in, or looked up.** A project stays files in a folder. Either a step copies a named
+  bucket path or SharePoint library into a folder the bench only reads, or ask's agent is given a connector
+  (an MCP server) to S3 or SharePoint and looks things up as it answers. The second adds nothing to the bench.
+
+### Against a codespace for each person
+
+| | Codespace each (way A) | One machine in AWS |
+|---|---|---|
+| Built | yes (0.16.2) | no |
+| Sign-in | GitHub, nothing to write | the balancer; little to write |
+| Bedrock, S3 | keys or a sign-in in each codespace; not if they are private to the company's network | the role, and inside the network |
+| SharePoint | an app in the tenant, either way | an app in the tenant, either way |
+| Copilot | in the editor already | the command-line agent only |
+| Who runs it | GitHub | the company |
+| Cost | by the hour, for each person | one machine, always on |
+
+### For the owner to decide
+
+1. Entra ID or GitHub for the sign-in. Entra is the simpler balancer and the usual company answer; GitHub is
+   one sign-in for everything.
+2. Whether ask is to use Copilot at all, or Claude through Bedrock is enough.
+3. Documents copied in, looked up by the agent, or both.
+
+### Not known
+
+- Whether Copilot's command-line agent can be run by a served program for many people, each under their own
+  licence, and what its terms say of that.
+- Whether the company's GitHub lets a GitHub App be installed, and its Microsoft tenant an app be registered.
+- How the Cognito step behaves with GitHub, which is not an OpenID provider of the usual kind.
