@@ -91,6 +91,21 @@ export function Workspace({ project, onStart }: { project: ProjectSummary; onSta
   const restored = useRef(false);
   const widen = usePanes(scope);
 
+  // Selecting a thing. A view that starts from one thing starts again from what is selected, so a
+  // person walks from thing to thing by clicking.
+  const choose = useCallback(
+    (id: string | null) => {
+      setChosen(id);
+      if (!id) return;
+      setLook((now) => {
+        const startsFromOne =
+          now && catalogues[now.target]?.views.find((v) => v.name === now.view)?.focus;
+        return now && startsFromOne && now.focus !== id ? { ...now, focus: id, shut: null } : now;
+      });
+    },
+    [catalogues],
+  );
+
   // Opening a target: the bench says which views there are of it. It starts in the view the person
   // chose last, where the target has that view and the view has what it needs; else in the view
   // they chose last for a target of its kind; else in the first. What is selected changes with the
@@ -107,13 +122,13 @@ export function Workspace({ project, onStart }: { project: ProjectSummary; onSta
         setLook((now) =>
           now?.target === target ? now : { target, view, set: {}, focus: select, shut: null },
         );
-        setChosen(select);
+        choose(select);
         setReading(null);
       } catch (e) {
         setProblem(String(e));
       }
     },
-    [catalogues, liked],
+    [catalogues, liked, choose],
   );
 
   // What was on screen last time is opened again, once the library is known to still have it.
@@ -461,7 +476,7 @@ export function Workspace({ project, onStart }: { project: ProjectSummary; onSta
             waiting={!drawn || drawn.of !== asked}
             chosen={chosen}
             fresh={drawn?.of ?? ""}
-            onChoose={setChosen}
+            onChoose={choose}
             onToggle={toggle}
             onAll={openAll}
             onFilter={look.filter ? null : () => filtered({ select: { form: {} }, around: false })}
@@ -476,7 +491,7 @@ export function Workspace({ project, onStart }: { project: ProjectSummary; onSta
             offers={edit ? offers : null}
             propose={propose}
             onChange={change}
-            onChoose={setChosen}
+            onChoose={choose}
             onOpen={open}
             onAround={around}
             onClose={() => setChosen(null)}

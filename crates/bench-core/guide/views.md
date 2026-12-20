@@ -49,7 +49,8 @@ The pictures:
 | Matrix | how many links run from elements of one class to elements of another, as a grid |
 
 *Around a class*, *Neighbourhood* and *Trace* start from one thing. Select it first, then choose the view; or select it
-and press **Look around it** in the properties pane.
+and press **Look around it** in the properties pane. Once one of them is drawn, selecting another thing, in the
+picture, in the list or in the properties pane, draws it again from that thing, so you can walk from thing to thing.
 
 ## By package
 

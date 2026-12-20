@@ -3,6 +3,12 @@
 The bench is versioned by [Semantic Versioning](https://semver.org). What counts as its public face, and when each
 number moves, is in CLAUDE.md under "Versions". Newest first.
 
+## 0.16.3 (2026-12-20)
+
+- Fixed: a view that starts from one thing (Neighbourhood, Trace, Around a class) kept the thing it was first drawn
+  from. Selecting another thing, in the picture, in the list or in the properties pane, now draws it again from
+  that thing, so a person can walk from thing to thing.
+
 ## 0.16.2 (2026-12-20)
 
 The first codespace (docs/SERVING.md §14). The program itself is unchanged.
