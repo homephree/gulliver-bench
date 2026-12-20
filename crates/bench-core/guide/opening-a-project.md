@@ -57,10 +57,14 @@ if the project cannot be opened the two files are taken away again.
 From the command line the same three steps are `survey`, `new-project` and `open`. They need no project to be open:
 
 ```
-gulliver-bench call survey '{"folder": "/Users/me/clinic"}'
-gulliver-bench call new-project '{"folder": "/Users/me/clinic", "library": ["models/*.model.yaml"]}'
-gulliver-bench call open '{"project": "/Users/me/clinic"}'
+gulliver-bench call survey '{"folder": "/home/me/clinic"}'
+gulliver-bench call new-project '{"folder": "/home/me/clinic", "library": ["models/*.model.yaml"]}'
+gulliver-bench call open '{"project": "/home/me/clinic"}'
 ```
+
+The folder is written as your system writes it: `/home/me/clinic` on Linux, `/Users/me/clinic` on a Mac. On
+Windows it is `C:/Users/me/clinic`, with `/` between its parts, since `\` means something else inside the quotes;
+and a Windows command prompt wants the argument in double quotes with each `"` inside written `\"`.
 
 ## Who you are
 

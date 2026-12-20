@@ -1,6 +1,6 @@
 # Gulliver Bench
 
-One desktop program for working on Gulliver schemas and models in variants. Private repository `homephree/gulliver-bench`.
+One desktop program for working on Gulliver schemas and models in variants. Repository `homephree/gulliver-bench`.
 Gulliver is used unchanged: cargo fetches it at the tag in `crates/bench-core/Cargo.toml`, and a checkout at `../gulliver` is
 read only. The examples read PHASe through Gulliver's sources: `gulliver fetch` in each, once (README).
 

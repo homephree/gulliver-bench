@@ -3,6 +3,17 @@
 The bench is versioned by [Semantic Versioning](https://semver.org). What counts as its public face, and when each
 number moves, is in CLAUDE.md under "Versions". Newest first.
 
+## 0.18.1 (2026-12-20)
+
+What is in it (docs/PUBLISHING.md, P4).
+
+- Changed: the start page's hints for a folder and a project no longer show a Mac's path; the message for a path
+  not given in full shows one of the system the program runs on; the guide's *Opening a project* says how a folder
+  is written on Linux, a Mac and Windows.
+- Added: `examples/corner-clinic/README.md`, which says the example is invented and that `gulliver fetch` comes
+  first.
+- Changed: a person's own changes in an example (`examples/*/changes/`) are not kept in the repository.
+
 ## 0.18.0 (2026-12-20)
 
 It stands alone (docs/PUBLISHING.md, P3): a clone builds, with no checkout beside it.

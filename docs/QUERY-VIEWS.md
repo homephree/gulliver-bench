@@ -84,7 +84,7 @@ with Gulliver's warning, and one that finds nothing says so.
 A saved view is a small file, as a text is. It is "in my local changes" exactly as texts are.
 
 ```
-changes/kevinh/draft/views/unstaffed-services.view.yaml     mine
+changes/ann/draft/views/unstaffed-services.view.yaml        mine
 variants/longer-hours/views/unstaffed-services.view.yaml    shared with the variant
 views/unstaffed-services.view.yaml                          common's
 ```

@@ -76,7 +76,7 @@ corner-clinic/
       delivery.model.yaml  its changes, compacted: one file for each id and package
       the-case.md          a text that belongs to it
   changes/
-    kevinh/                one person's own
+    ann/                   one person's own
       draft/               their default variant
         variant.yaml
         0001-add-evening-clinic.model.yaml

@@ -113,7 +113,7 @@ function NewProject({ onOpened }: { onOpened: () => void }) {
           id="new-folder"
           value={folder}
           what="folder"
-          placeholder="/Users/me/my-project"
+          placeholder="The folder, by its whole path"
           onChange={setFolder}
         />
       </label>
@@ -263,7 +263,7 @@ export function Start({
             id="open-path"
             value={path}
             what="project"
-            placeholder="/Users/me/my-project"
+            placeholder="A bench.yaml or its folder, by its whole path"
             onChange={setPath}
           />
         </label>

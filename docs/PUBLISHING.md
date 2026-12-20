@@ -196,6 +196,24 @@ As planned:
 
 ### P4. What is in it
 
+**Built, 0.18.1 (2026-12-20), but for the address in the commits, which waits on the owner (§3, 3).**
+
+- **The scanner's report.** gitleaks 8.30.1, with its own rules, over every commit on 2026-12-20
+  (`gitleaks git --redact .`): **72 commits, about 2.8 MB, no leaks found.** Over the folder as it stood
+  (`gitleaks dir`), four findings, all one rule (`generic-api-key`) in one package's build output under `target/`
+  (`libmuda-*.rmeta`), which is not in the repository. Nothing was found in any file that is.
+- **The address in the commits: not done.** All 72 commits carry one address, at the owner's own domain. Whether
+  the history is published whole, and so with that address, is the owner's to say. Nothing was rewritten.
+- `.gitignore` has `examples/*/changes/`. No file that was tracked is under it.
+- `kevinh` is `ann` in DESIGN.md §3 and QUERY-VIEWS.md §5. It remains in this document, which says where it was.
+- Corner Clinic has a README, which says it is invented and what to do before opening it.
+- CLAUDE.md no longer says the repository is private. The README never did.
+- **Example paths.** The start page's two hints no longer give a path of any system; the message for a path not
+  given in full gives one of the system the program was built for; the guide's *Opening a project* gives Linux's,
+  a Mac's and Windows'. **The Windows forms are from general knowledge: nothing was run on Windows.**
+
+As planned:
+
 - **A secret scanner over the whole history** (gitleaks, or the like), and its report kept. Today's search found
   nothing, and was eight patterns.
 - **The address in the commits**, as decided in P1.

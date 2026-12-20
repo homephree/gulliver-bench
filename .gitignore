@@ -4,6 +4,8 @@ dist/
 .DS_Store
 crates/gulliver-bench/gen/
 gulliver.local.yaml
+# What a person trying an example changes is their own work, and is not the example's.
+examples/*/changes/
 .cargo/config.toml
 codespace/gulliver
 codespace/gulliver-bench.deb

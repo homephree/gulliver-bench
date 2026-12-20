@@ -180,6 +180,15 @@ fn declared(listed: kernel::Listed) -> Declared {
     }
 }
 
+/// A folder's path in full, as the system the bench runs on writes one.
+const A_WHOLE_PATH: &str = if cfg!(windows) {
+    r"C:\Users\…\my-project"
+} else if cfg!(target_os = "macos") {
+    "/Users/…/my-project"
+} else {
+    "/home/…/my-project"
+};
+
 /// Reads a folder's path, which must be written in full: the bench may be running anywhere.
 fn whole(folder: &str) -> Result<PathBuf, Error> {
     let path = PathBuf::from(folder.trim());
@@ -187,7 +196,7 @@ fn whole(folder: &str) -> Result<PathBuf, Error> {
         Ok(path)
     } else {
         Err(Error::Invalid(format!(
-            "`{folder}` is not a folder's path in full. Give it from the top: `/Users/…/my-project`."
+            "`{folder}` is not a folder's path in full. Give it from the top: `{A_WHOLE_PATH}`."
         )))
     }
 }
