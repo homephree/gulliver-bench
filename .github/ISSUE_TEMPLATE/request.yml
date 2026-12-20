@@ -1,0 +1,21 @@
+name: A request
+description: Something the bench could do, or do better.
+labels: [request]
+body:
+  - type: textarea
+    id: want
+    attributes:
+      label: What you want to do
+      description: The work you are doing, in your own words, before any thought of how the bench would do it.
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: What you do now
+      description: How you get it done today, with the bench or without.
+  - type: textarea
+    id: how
+    attributes:
+      label: How it might work
+      description: If you have a view. A feature of the bench is a command, so say what would be asked and answered.

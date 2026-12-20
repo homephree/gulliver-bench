@@ -1,56 +1,85 @@
 # Gulliver Bench
 
-One desktop program for working on [Gulliver](../gulliver) schemas and models: look at them as pictures and as text, change them
-in variants, compare and share those variants, and let an agent help within your own changes.
+Gulliver Bench is a desktop program for working on the schemas and models that
+[Gulliver](https://github.com/homephree/gulliver) checks: models of how an organisation works, kept as plain files.
+It shows a model as text, as a table and as pictures, and keeps every change you make in a **variant** that you can
+compare, share and, when it passes the tests, adopt. The same program answers from its window, from a terminal, to
+an agent and to a browser on your machine.
 
-Every step of the build is done (DESIGN.md §12, B0 to B8). The program opens a project and lists its library by package;
-shows any schema or model as text, as a table and in ten pictures, folding one that is too large to read; keeps every
-change in a variant that is shared, compacted, compared and adopted into common under common's tests; reads a model as a
-story and keeps documents that point at it; and lets an agent work within one person's changes. All of it from its window,
-from the command line, to an agent and to a browser.
+![Corner Clinic, the small example, as the bench draws its map](docs/pictures/corner-clinic-map.svg)
 
-- [DESIGN.md](DESIGN.md): the design. §12 is the order of building and what each step built, with its limits; §13 is what
-  the owner decided.
-- [CHANGELOG.md](CHANGELOG.md): what each version changed.
-- [docs/PROPOSAL.md](docs/PROPOSAL.md): the owner's proposal it is worked out from, as written.
-- [docs/QUERY-VIEWS.md](docs/QUERY-VIEWS.md): the design of the next phase, views made by asking. Not begun.
-- [docs/SERVING.md](docs/SERVING.md) and [docs/HOSTING.md](docs/HOSTING.md): the bench in a browser. A codespace for each
-  person is built; the options on GitHub, AWS, Google Cloud and Azure are designed, and not built.
-- [docs/PUBLISHING.md](docs/PUBLISHING.md): the plan to make this repository one that can be made public. Not begun.
+*The map of Corner Clinic, the small example: who is served, what they need, what is proposed, and what does the
+work. Drawn by `gulliver-bench render`.*
 
-The guide is in the program, behind **?**, and begins with what the program is and how to install it. Its topics are the
-files in `crates/bench-core/guide/`.
+It is licensed under the Apache License 2.0 ([LICENSE](LICENSE)). [NOTICE](NOTICE) says what it is built with.
+One person maintains it. [CONTRIBUTING.md](CONTRIBUTING.md) says how to change it, and [SECURITY.md](SECURITY.md)
+how to report a fault that matters for safety.
 
-## To hand to someone
+## Install it
+
+**There is no release to download yet.** Until there is, the program is built from this repository, which takes
+Rust, Node and a few minutes: see [Build and run it](#build-and-run-it). In short:
 
 ```bash
-tools/package.sh                                            # what to install, for the system this is run on
+git clone https://github.com/homephree/gulliver-bench
 ```
 
-It makes, in `target/release/bundle/`: on macOS an application and a disk image; on Windows an installer; on Linux a
-`.deb` and an `.rpm`. The page is compiled into the program, so what is installed needs nothing of this checkout.
-`.github/workflows/package.yml` does the same on all three systems, when it is run by hand on GitHub, and keeps what
-each made with the run. `.github/workflows/codespace.yml`, also run by hand, makes the machine a codespace runs a
-project on (`codespace/`, and the guide's topic *In a codespace*).
+```bash
+cd gulliver-bench/web && npm install && npm run build
+```
 
-What is made is **not signed** with a developer's name, so each system asks before opening it the first time; the
-guide's topic *Installing the program* says what a person then does. The program carries no project: hand the folder
-of one with it, or have them open their own.
+```bash
+cd gulliver-bench && cargo install --path crates/gulliver-bench --locked
+```
 
-## Two projects to try
+That puts one program, `gulliver-bench`, on your path. The guide's topic *Installing the program* says what a
+packaged copy is and how each system opens it the first time.
 
-- [examples/corner-clinic](examples/corner-clinic): small, about two dozen things. What the tests run on, and what to
-  open first.
-- [examples/northvale](examples/northvale): large. A health and care system, the change proposed to it, and a board
-  paper in eight texts. Its largest model opens folded.
+## The first five minutes
 
-Both are written in PHASe, which each reads from PHASe's own repository at a stated version. Run `gulliver fetch`
-once in an example's folder before opening it (see *Gulliver's own program, and fetching*, below).
+The repository has a small project to try, **Corner Clinic**: an invented clinic of about two dozen things.
+
+1. **Fetch what it is written in.** The example is written in [PHASe](https://github.com/homephree/phase), which it
+   reads from PHASe's own repository. That is fetched once, by Gulliver's own program:
+
+   ```bash
+   cargo install --git https://github.com/homephree/gulliver --tag v0.17.3 --locked
+   ```
+
+   ```bash
+   cd gulliver-bench/examples/corner-clinic && gulliver fetch
+   ```
+
+2. **Open it.** From the top of the repository:
+
+   ```bash
+   gulliver-bench examples/corner-clinic
+   ```
+
+3. **Look.** The **Library**, on the left, lists the model `corner-clinic`. Open it, and choose a view: the text,
+   the table, or a picture such as the **Map**. Click a thing to see what it is and what it is linked to.
+4. **Change something.** Choose **New variant…**, give it a name, and **Edit**. Whatever you change is kept in your
+   own folder of the project, `changes/<you>/`, and common stays as it was. **Changes** lists what you did, and
+   **Compare** sets your variant beside common.
+5. **Read the guide.** **?** opens it. It begins with what the program is, and has a topic for each thing above:
+   *Views*, *The map*, *Variants and your changes*, *Editing*, *Comparing*, *Sharing a variant*.
+
+Without the window, the same things are commands. `gulliver-bench help` lists them:
+
+```bash
+gulliver-bench call library --project examples/corner-clinic
+```
+
+```bash
+gulliver-bench render model:@corner-clinic map --project examples/corner-clinic --out map.svg
+```
+
+There is a large example too, [examples/northvale](examples/northvale): a health and care system, the change
+proposed to it, and a board paper in eight texts. It needs `gulliver fetch` in its own folder first.
 
 ## Build and run it
 
-Gulliver Bench is licensed under the Apache License 2.0 ([LICENSE](LICENSE)). [NOTICE](NOTICE) says what it is built
-with; the guide's topic *Licences* lists every package and its licence.
+The guide's topic *Licences* lists every package the program is built from, and its licence.
 
 ### What it needs
 
@@ -165,6 +194,42 @@ What `tools/check.sh` runs, for a system with no shell: `node tools/licences.mjs
 `npm run format:check` in `web/`; `cargo fmt --check`; `cargo build --workspace`, `cargo clippy --workspace
 --all-targets -- -D warnings` and `cargo test --workspace`, each with warnings as errors; `cargo doc --workspace
 --no-deps --document-private-items`.
+
+### To hand to someone
+
+```bash
+tools/package.sh                                            # what to install, for the system this is run on
+```
+
+It makes, in `target/release/bundle/`: on macOS an application and a disk image; on Windows an installer; on Linux a
+`.deb` and an `.rpm`. The page is compiled into the program, so what is installed needs nothing of this checkout.
+`.github/workflows/package.yml` does the same on all three systems, when it is run by hand on GitHub, and keeps what
+each made with the run. `.github/workflows/codespace.yml`, also run by hand, makes the machine a codespace runs a
+project on (`codespace/`, and the guide's topic *In a codespace*).
+
+What is made is **not signed** with a developer's name, so each system asks before opening it the first time; the
+guide's topic *Installing the program* says what a person then does. The program carries no project: hand the folder
+of one with it, or have them open their own.
+
+## The design, and where it stands
+
+Every step of the first build is done (DESIGN.md §12, B0 to B8). The program opens a project and lists its library
+by package; shows any schema or model as text, as a table and in ten pictures, folding one that is too large to
+read; keeps every change in a variant that is shared, compacted, compared and adopted into common under common's
+tests; reads a model as a story and keeps documents that point at it; and lets an agent work within one person's
+changes.
+
+- [DESIGN.md](DESIGN.md): the design. §12 is the order of building and what each step built, with its limits; §13
+  is what the owner decided.
+- [CHANGELOG.md](CHANGELOG.md): what each version changed.
+- [docs/PROPOSAL.md](docs/PROPOSAL.md): the owner's proposal it is worked out from, as written.
+- [docs/QUERY-VIEWS.md](docs/QUERY-VIEWS.md): views made by asking.
+- [docs/SERVING.md](docs/SERVING.md) and [docs/HOSTING.md](docs/HOSTING.md): the bench in a browser. A codespace
+  for each person is built; the options on GitHub, AWS, Google Cloud and Azure are designed, and not built.
+- [docs/PUBLISHING.md](docs/PUBLISHING.md): the plan to make this repository public, and how far it has got.
+- [CLAUDE.md](CLAUDE.md): the notes an agent working on the code reads first.
+
+The guide is in the program, behind **?**. Its topics are the files in `crates/bench-core/guide/`.
 
 It follows two earlier programs, which stay where they are and are drawn on step by step (DESIGN.md §11):
 

@@ -1,0 +1,45 @@
+name: A fault
+description: The bench did something it should not, or did not do what the guide says.
+labels: [fault]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: What `gulliver-bench --version` says.
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options: [macOS, Windows, Linux, A codespace]
+    validations:
+      required: true
+  - type: dropdown
+    id: way
+    attributes:
+      label: Which way in
+      options: [The window, "The command line (call, render)", "An agent (mcp)", "A browser (serve)"]
+    validations:
+      required: true
+  - type: textarea
+    id: did
+    attributes:
+      label: What you did
+      description: The steps, or the command. Corner Clinic, in `examples/`, is the easiest project to show it on.
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: checkboxes
+    id: nothing-private
+    attributes:
+      label: Before you send it
+      options:
+        - label: Nothing here is private, confidential or about a real person. A model from your own work is described, not pasted.
+          required: true

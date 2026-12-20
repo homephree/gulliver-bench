@@ -1,0 +1,356 @@
+<svg font-family="Inter, -apple-system, Helvetica, Arial, sans-serif" height="1697" viewBox="0 0 1745 1697" width="1745" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<marker id="arrow" markerHeight="7" markerWidth="7" orient="auto-start-reverse" refX="9" refY="5" viewBox="0 0 10 10">
+<path d="M0,0 L10,5 L0,10 z" fill="#55606e"/>
+</marker>
+<marker id="parent" markerHeight="10" markerWidth="10" orient="auto-start-reverse" refX="11" refY="6" viewBox="0 0 12 12">
+<path d="M1,1 L11,6 L1,11 z" fill="#ffffff" stroke="#55606e"/>
+</marker>
+</defs>
+<rect fill="#ffffff" height="100%" width="100%"/>
+<g class="container grouping" data-element="band::0">
+<rect fill="#eef4fb" fill-opacity="0.75" height="88" rx="8" stroke="#3b6ea5" stroke-opacity="0.35" width="621" x="727.2666666666664" y="20"/>
+<text fill="#3b6ea5" font-size="13" font-weight="600" x="741.2666666666664" y="41">
+People
+</text>
+</g>
+<g class="container grouping" data-element="band::1">
+<rect fill="#f1f7ee" fill-opacity="0.75" height="290.08000000000004" rx="8" stroke="#4f8a3c" stroke-opacity="0.35" width="1357" x="195.19999999999982" y="249"/>
+<text fill="#4f8a3c" font-size="13" font-weight="600" x="209.19999999999982" y="270">
+What they need, and what bears on it
+</text>
+</g>
+<g class="container grouping" data-element="band::2">
+<rect fill="#fbf3ea" fill-opacity="0.75" height="246.40000000000003" rx="8" stroke="#b06a1f" stroke-opacity="0.35" width="666" x="799.4666666666665" y="680.0800170898438"/>
+<text fill="#b06a1f" font-size="13" font-weight="600" x="813.4666666666665" y="701.0800170898438">
+What is aimed for and proposed
+</text>
+</g>
+<g class="container grouping" data-element="band::3">
+<rect fill="#f6eff9" fill-opacity="0.75" height="88" rx="8" stroke="#7d4a9c" stroke-opacity="0.35" width="344" x="1299.533333333333" y="987.4800415039063"/>
+<text fill="#7d4a9c" font-size="13" font-weight="600" x="1313.533333333333" y="1008.4800415039063">
+Services
+</text>
+</g>
+<g class="container grouping" data-element="band::4">
+<rect fill="#fbeeee" fill-opacity="0.75" height="217.28000000000003" rx="8" stroke="#b04545" stroke-opacity="0.35" width="588" x="973.5333333333331" y="1210.47998046875"/>
+<text fill="#b04545" font-size="13" font-weight="600" x="987.5333333333331" y="1231.47998046875">
+Who does the work, and how
+</text>
+</g>
+<g class="container grouping" data-element="band::5">
+<rect fill="#ecf7f6" fill-opacity="0.75" height="108" rx="8" stroke="#2f8580" stroke-opacity="0.35" width="307" x="1401.1999999999998" y="1568.760009765625"/>
+<text fill="#2f8580" font-size="13" font-weight="600" x="1415.1999999999998" y="1589.760009765625">
+Systems
+</text>
+</g>
+<g class="link" data-from="https://humphries.tech/bench/model/corner-clinic#int-evening-opening" data-name="achieves" data-to="https://humphries.tech/bench/model/corner-clinic#obj-seen-within-a-week">
+<path d="M1056.9667,754.08 L1056.9667,797.08 L1059.4667,797.08 L1059.4667,807.08" fill="none" marker-end="url(#arrow)" stroke="#55606e" stroke-width="1.1"/>
+<text fill="#55606e" font-size="10" paint-order="stroke" stroke="#ffffff" stroke-width="3" x="1007.1666666666665" y="784.0800170898438">
+achieves
+</text>
+</g>
+<g class="link" data-from="https://humphries.tech/bench/model/corner-clinic#int-evening-opening" data-name="remediates" data-to="https://humphries.tech/bench/model/corner-clinic#prob-no-evening">
+<path d="M1056.9667,716.08 L1056.9667,659.08 L604.6,659.08 L604.6,580.08 L325.2,580.08 L325.2,323" fill="none" marker-end="url(#arrow)" stroke="#55606e" stroke-width="1.1"/>
+<text fill="#55606e" font-size="10" paint-order="stroke" stroke="#ffffff" stroke-width="3" x="542.5999999999999" y="610.0800170898438">
+remediates
+</text>
+</g>
+<g class="link" data-from="https://humphries.tech/bench/model/corner-clinic#obj-seen-within-a-week" data-name="addresses" data-to="https://humphries.tech/bench/model/corner-clinic#need-out-of-hours">
+<path d="M1233.4667,807.08 L1233.4667,797.08 L1450.4667,797.08 L1450.4667,570.08 L1086.7,570.08 L1086.7,323" fill="none" marker-end="url(#arrow)" stroke="#55606e" stroke-width="1.1"/>
+<text fill="#55606e" font-size="10" paint-order="stroke" stroke="#ffffff" stroke-width="3" x="1394.0666666666666" y="610.0800170898438">
+addresses
+</text>
+</g>
+<g class="link" data-from="https://humphries.tech/bench/model/corner-clinic#opt-two-evenings" data-name="limitedBy" data-to="https://humphries.tech/bench/model/corner-clinic#con-lease">
+<path d="M1298.9667,716.08 L1298.9667,629.08 L751.2,629.08 L751.2,323" fill="none" marker-end="url(#arrow)" stroke="#55606e" stroke-width="1.1"/>
+<text fill="#55606e" font-size="10" paint-order="stroke" stroke="#ffffff" stroke-width="3" x="694.7999999999997" y="610.0800170898438">
+limitedBy
+</text>
+</g>
+<g class="link" data-from="https://humphries.tech/bench/model/corner-clinic#pop-carers" data-name="needs" data-to="https://humphries.tech/bench/model/corner-clinic#need-out-of-hours">
+<path d="M900.6,94 L900.6,139 L114.6,139 L114.6,204 L1039.5333,204 L1039.5333,285" fill="none" marker-end="url(#arrow)" stroke="#55606e" stroke-width="1.1"/>
+<text fill="#55606e" font-size="10" paint-order="stroke" stroke="#ffffff" stroke-width="3" x="80.59999999999991" y="185">
+needs
+</text>
+</g>
+<g class="link" data-from="https://humphries.tech/bench/model/corner-clinic#pop-working-adults" data-name="needs" data-to="https://humphries.tech/bench/model/corner-clinic#need-out-of-hours">
+<path d="M1133.8667,94 L1133.8667,285" fill="none" marker-end="url(#arrow)" stroke="#55606e" stroke-width="1.1"/>
+<text fill="#55606e" font-size="10" paint-order="stroke" stroke="#ffffff" stroke-width="3" x="1099.8666666666663" y="185">
+needs
+</text>
+</g>
+<g class="link" data-from="https://humphries.tech/bench/model/corner-clinic#pop-working-adults" data-name="needs" data-to="https://humphries.tech/bench/model/corner-clinic#need-repeat-prescription">
+<path d="M1200.6666,94 L1200.6666,159 L1388.2,159 L1388.2,204 L1393.2,204 L1393.2,285" fill="none" marker-end="url(#arrow)" stroke="#55606e" stroke-width="1.1"/>
+<text fill="#55606e" font-size="10" paint-order="stroke" stroke="#ffffff" stroke-width="3" x="1354.1999999999998" y="185">
+needs
+</text>
+</g>
+<g class="link" data-from="https://humphries.tech/bench/model/corner-clinic#prob-no-evening" data-name="hinders" data-to="https://humphries.tech/bench/model/corner-clinic#obj-seen-within-a-week">
+<path d="M441.2,323 L441.2,560.08 L661.8,560.08 L661.8,649.08 L1146.4667,649.08 L1146.4667,807.08" fill="none" marker-end="url(#arrow)" stroke="#55606e" stroke-width="1.1"/>
+<text fill="#55606e" font-size="10" paint-order="stroke" stroke="#ffffff" stroke-width="3" x="616.5999999999999" y="610.0800170898438">
+hinders
+</text>
+</g>
+<g class="link" data-from="https://humphries.tech/bench/model/corner-clinic#proc-book-by-phone" data-name="implements" data-to="https://humphries.tech/bench/model/corner-clinic#svc-day-surgery">
+<path d="M1391.5333,1246.48 L1391.5333,1061.48" fill="none" marker-end="url(#arrow)" stroke="#55606e" stroke-width="1.1"/>
+<text fill="#55606e" font-size="10" paint-order="stroke" stroke="#ffffff" stroke-width="3" x="1329.533333333333" y="1146.47998046875">
+implements
+</text>
+</g>
+<g class="link" data-from="https://humphries.tech/bench/model/corner-clinic#proc-book-by-phone" data-name="performedBy" data-to="https://humphries.tech/bench/model/corner-clinic#staff-reception">
+<path d="M1391.5333,1284.48 L1391.5333,1337.48" fill="none" marker-end="url(#arrow)" stroke="#55606e" stroke-width="1.1"/>
+<text fill="#55606e" font-size="10" paint-order="stroke" stroke="#ffffff" stroke-width="3" x="1324.933333333333" y="1314.47998046875">
+performedBy
+</text>
+</g>
+<g class="link" data-from="https://humphries.tech/bench/model/corner-clinic#proc-consult" data-name="implements" data-to="https://humphries.tech/bench/model/corner-clinic#svc-day-surgery">
+<path d="M1092.0333,1246.48 L1092.0333,1165.48 L1087.0333,1165.48 L1087.0333,1116.48 L1365.5333,1116.48 L1365.5333,1061.48" fill="none" marker-end="url(#arrow)" stroke="#55606e" stroke-width="1.1"/>
+<text fill="#55606e" font-size="10" paint-order="stroke" stroke="#ffffff" stroke-width="3" x="1025.033333333333" y="1146.47998046875">
+implements
+</text>
+</g>
+<g class="link" data-from="https://humphries.tech/bench/model/corner-clinic#proc-consult" data-name="performedBy" data-to="https://humphries.tech/bench/model/corner-clinic#staff-gps">
+<path d="M1074.0333,1284.48 L1074.0333,1337.48" fill="none" marker-end="url(#arrow)" stroke="#55606e" stroke-width="1.1"/>
+<text fill="#55606e" font-size="10" paint-order="stroke" stroke="#ffffff" stroke-width="3" x="1007.433333333333" y="1314.47998046875">
+performedBy
+</text>
+</g>
+<g class="link" data-from="https://humphries.tech/bench/model/corner-clinic#proc-consult" data-name="performedBy" data-to="https://humphries.tech/bench/model/corner-clinic#staff-nurses">
+<path d="M1110.0333,1284.48 L1110.0333,1294.48 L1245.5333,1294.48 L1245.5333,1337.48" fill="none" marker-end="url(#arrow)" stroke="#55606e" stroke-width="1.1"/>
+<text fill="#55606e" font-size="10" paint-order="stroke" stroke="#ffffff" stroke-width="3" x="1178.933333333333" y="1314.47998046875">
+performedBy
+</text>
+</g>
+<g class="link" data-from="https://humphries.tech/bench/model/corner-clinic#svc-day-surgery" data-name="realisedBy" data-to="https://humphries.tech/bench/model/corner-clinic#sys-appointments">
+<path d="M1417.5333,1061.48 L1417.5333,1106.48 L1648.5333,1106.48 L1648.5333,1624.76" fill="none" marker-end="url(#arrow)" stroke="#55606e" stroke-width="1.1"/>
+<text fill="#55606e" font-size="10" paint-order="stroke" stroke="#ffffff" stroke-width="3" x="1586.533333333333" y="1322.61998046875">
+realisedBy
+</text>
+</g>
+<g class="link" data-from="https://humphries.tech/bench/model/corner-clinic#svc-day-surgery" data-name="realisedBy" data-to="https://humphries.tech/bench/model/corner-clinic#sys-patient-record">
+<path d="M1339.5333,1061.48 L1339.5333,1096.48 L818.5333,1096.48 L818.5333,1547.76 L1439.6,1547.76 L1439.6,1624.76" fill="none" marker-end="url(#arrow)" stroke="#55606e" stroke-width="1.1"/>
+<text fill="#55606e" font-size="10" paint-order="stroke" stroke="#ffffff" stroke-width="3" x="756.5333333333331" y="1322.61998046875">
+realisedBy
+</text>
+</g>
+<g class="link" data-from="https://humphries.tech/bench/model/corner-clinic#svc-day-surgery" data-name="serves" data-to="https://humphries.tech/bench/model/corner-clinic#pop-carers">
+<path d="M1356.8667,1023.48004 L1356.8667,962.48004 L62.6,962.48004 L62.6,129 L820.93335,129 L820.93335,94" fill="none" marker-end="url(#arrow)" stroke="#55606e" stroke-width="1.1"/>
+<text fill="#55606e" font-size="10" paint-order="stroke" stroke="#ffffff" stroke-width="3" x="23" y="397.54">
+serves
+</text>
+</g>
+<g class="link" data-from="https://humphries.tech/bench/model/corner-clinic#svc-day-surgery" data-name="serves" data-to="https://humphries.tech/bench/model/corner-clinic#pop-working-adults">
+<path d="M1400.2,1023.48004 L1400.2,952.48004 L129.6,952.48004 L129.6,159 L1067.0667,159 L1067.0667,94" fill="none" marker-end="url(#arrow)" stroke="#55606e" stroke-width="1.1"/>
+<text fill="#55606e" font-size="10" paint-order="stroke" stroke="#ffffff" stroke-width="3" x="136.5999999999999" y="397.54">
+serves
+</text>
+</g>
+<g class="link" data-from="https://humphries.tech/bench/model/corner-clinic#svc-prescriptions" data-name="addresses" data-to="https://humphries.tech/bench/model/corner-clinic#need-repeat-prescription">
+<path d="M1518.8667,1023.48004 L1518.8667,560.08 L1393.2,560.08 L1393.2,323" fill="none" marker-end="url(#arrow)" stroke="#55606e" stroke-width="1.1"/>
+<text fill="#55606e" font-size="10" paint-order="stroke" stroke="#ffffff" stroke-width="3" x="1462.4666666666662" y="610.0800170898438">
+addresses
+</text>
+</g>
+<g class="link" data-from="https://humphries.tech/bench/model/corner-clinic#svc-prescriptions" data-name="realisedBy" data-to="https://humphries.tech/bench/model/corner-clinic#sys-patient-record">
+<path d="M1546.5333,1061.48 L1546.5333,1096.48 L1658.5333,1096.48 L1658.5333,1614.76 L1512.8,1614.76 L1512.8,1624.76" fill="none" marker-end="url(#arrow)" stroke="#55606e" stroke-width="1.1"/>
+<text fill="#55606e" font-size="10" paint-order="stroke" stroke="#ffffff" stroke-width="3" x="1665.533333333333" y="1322.61998046875">
+realisedBy
+</text>
+</g>
+<g class="link" data-from="https://humphries.tech/bench/model/corner-clinic#svc-prescriptions" data-name="serves" data-to="https://humphries.tech/bench/model/corner-clinic#pop-working-adults">
+<path d="M1574.2,1023.48004 L1574.2,129 L1267.4667,129 L1267.4667,94" fill="none" marker-end="url(#arrow)" stroke="#55606e" stroke-width="1.1"/>
+<text fill="#55606e" font-size="10" paint-order="stroke" stroke="#ffffff" stroke-width="3" x="1581.1999999999998" y="397.54">
+serves
+</text>
+</g>
+<g class="link" data-from="https://humphries.tech/bench/model/corner-clinic#sys-appointments" data-name="operatedBy" data-to="https://humphries.tech/bench/model/corner-clinic#staff-reception">
+<path d="M1602.8667,1624.76 L1602.8667,1448.76 L1391.5333,1448.76 L1391.5333,1375.48" fill="none" marker-end="url(#arrow)" stroke="#55606e" stroke-width="1.1"/>
+<text fill="#55606e" font-size="10" paint-order="stroke" stroke="#ffffff" stroke-width="3" x="1540.8666666666666" y="1498.760009765625">
+operatedBy
+</text>
+</g>
+<g class="link" data-from="https://humphries.tech/bench/model/corner-clinic#sys-patient-record" data-name="operatedBy" data-to="https://humphries.tech/bench/model/corner-clinic#staff-gps">
+<path d="M1464,1624.76 L1464,1537.76 L898.5333,1537.76 L898.5333,1448.76 L1074.0333,1448.76 L1074.0333,1375.48" fill="none" marker-end="url(#arrow)" stroke="#55606e" stroke-width="1.1"/>
+<text fill="#55606e" font-size="10" paint-order="stroke" stroke="#ffffff" stroke-width="3" x="836.5333333333331" y="1498.760009765625">
+operatedBy
+</text>
+</g>
+<g class="link" data-from="https://humphries.tech/bench/model/corner-clinic#sys-patient-record" data-name="operatedBy" data-to="https://humphries.tech/bench/model/corner-clinic#staff-nurses">
+<path d="M1488.4,1624.76 L1488.4,1527.76 L972.5333,1527.76 L972.5333,1458.76 L1245.5333,1458.76 L1245.5333,1375.48" fill="none" marker-end="url(#arrow)" stroke="#55606e" stroke-width="1.1"/>
+<text fill="#55606e" font-size="10" paint-order="stroke" stroke="#ffffff" stroke-width="3" x="910.5333333333331" y="1498.760009765625">
+operatedBy
+</text>
+</g>
+<g class="box" data-element="https://humphries.tech/bench/model/corner-clinic#pop-carers" data-tone="0">
+<rect fill="#ffffff" height="38" rx="4" stroke="#3b6ea5" stroke-width="1" width="239" x="741.2666666666664" y="56"/>
+<text fill="#3b6ea5" font-size="10" x="751.2666666666664" y="70">
+«Population»
+</text>
+<text fill="#1d2430" font-size="13" font-weight="600" x="751.2666666666664" y="85">
+People who care for a relative
+</text>
+</g>
+<g class="box" data-element="https://humphries.tech/bench/model/corner-clinic#pop-working-adults" data-tone="0">
+<rect fill="#ffffff" height="38" rx="4" stroke="#3b6ea5" stroke-width="1" width="334" x="1000.2666666666664" y="56"/>
+<text fill="#3b6ea5" font-size="10" x="1010.2666666666664" y="70">
+«Population»
+</text>
+<text fill="#1d2430" font-size="13" font-weight="600" x="1010.2666666666664" y="85">
+Working-age adults registered at the clinic
+</text>
+</g>
+<g class="box" data-element="https://humphries.tech/bench/model/corner-clinic#con-lease" data-tone="1">
+<rect fill="#ffffff" height="38" rx="4" stroke="#4f8a3c" stroke-width="1" width="348" x="577.1999999999998" y="285"/>
+<text fill="#4f8a3c" font-size="10" x="587.1999999999998" y="299">
+«Condition»
+</text>
+<text fill="#1d2430" font-size="13" font-weight="600" x="587.1999999999998" y="314">
+The building's lease allows opening until ei…
+</text>
+</g>
+<g class="box" data-element="https://humphries.tech/bench/model/corner-clinic#need-out-of-hours" data-tone="1">
+<rect fill="#ffffff" height="38" rx="4" stroke="#4f8a3c" stroke-width="1" width="283" x="945.1999999999998" y="285"/>
+<text fill="#4f8a3c" font-size="10" x="955.1999999999998" y="299">
+«Need»
+</text>
+<text fill="#1d2430" font-size="13" font-weight="600" x="955.1999999999998" y="314">
+An appointment outside working hours
+</text>
+</g>
+<g class="box" data-element="https://humphries.tech/bench/model/corner-clinic#need-repeat-prescription" data-tone="1">
+<rect fill="#ffffff" height="38" rx="4" stroke="#4f8a3c" stroke-width="1" width="290" x="1248.1999999999998" y="285"/>
+<text fill="#4f8a3c" font-size="10" x="1258.1999999999998" y="299">
+«Need»
+</text>
+<text fill="#1d2430" font-size="13" font-weight="600" x="1258.1999999999998" y="314">
+A repeat prescription without a visit
+</text>
+</g>
+<g class="box" data-element="https://humphries.tech/bench/model/corner-clinic#prob-no-evening" data-tone="1">
+<rect fill="#ffffff" height="38" rx="4" stroke="#4f8a3c" stroke-width="1" width="348" x="209.19999999999982" y="285"/>
+<text fill="#4f8a3c" font-size="10" x="219.19999999999982" y="299">
+«Condition»
+</text>
+<text fill="#1d2430" font-size="13" font-weight="600" x="219.19999999999982" y="314">
+Nobody who works nine to five can be seen wi…
+</text>
+</g>
+<g class="box" data-element="https://humphries.tech/bench/model/corner-clinic#int-evening-opening" data-tone="2">
+<rect fill="#ffffff" height="38" rx="4" stroke="#b06a1f" stroke-width="1" width="159" x="977.4666666666665" y="716.0800170898438"/>
+<text fill="#b06a1f" font-size="10" x="987.4666666666665" y="730.0800170898438">
+«Intervention»
+</text>
+<text fill="#1d2430" font-size="13" font-weight="600" x="987.4666666666665" y="745.0800170898438">
+Open in the evening
+</text>
+</g>
+<g class="box" data-element="https://humphries.tech/bench/model/corner-clinic#obj-seen-within-a-week" data-tone="2">
+<rect fill="#ffffff" height="38" rx="4" stroke="#b06a1f" stroke-width="1" width="348" x="972.4666666666665" y="807.0800170898438"/>
+<text fill="#b06a1f" font-size="10" x="982.4666666666665" y="821.0800170898438">
+«Objective»
+</text>
+<text fill="#1d2430" font-size="13" font-weight="600" x="982.4666666666665" y="836.0800170898438">
+Anyone registered can be seen within a week …
+</text>
+</g>
+<g class="box" data-element="https://humphries.tech/bench/model/corner-clinic#opt-saturday" data-tone="2">
+<rect fill="#ffffff" height="38" rx="4" stroke="#b06a1f" stroke-width="1" width="144" x="813.4666666666665" y="716.0800170898438"/>
+<text fill="#b06a1f" font-size="10" x="823.4666666666665" y="730.0800170898438">
+«Option»
+</text>
+<text fill="#1d2430" font-size="13" font-weight="600" x="823.4666666666665" y="745.0800170898438">
+Saturday mornings
+</text>
+</g>
+<g class="box" data-element="https://humphries.tech/bench/model/corner-clinic#opt-two-evenings" data-tone="2">
+<rect fill="#ffffff" height="38" rx="4" stroke="#b06a1f" stroke-width="1" width="283" x="1157.4666666666665" y="716.0800170898438"/>
+<text fill="#b06a1f" font-size="10" x="1167.4666666666665" y="730.0800170898438">
+«Option»
+</text>
+<text fill="#1d2430" font-size="13" font-weight="600" x="1167.4666666666665" y="745.0800170898438">
+Two evenings a week, staffed by rota
+</text>
+</g>
+<g class="box" data-element="https://humphries.tech/bench/model/corner-clinic#svc-day-surgery" data-tone="3">
+<rect fill="#ffffff" height="38" rx="4" stroke="#7d4a9c" stroke-width="1" width="130" x="1313.533333333333" y="1023.4800415039063"/>
+<text fill="#7d4a9c" font-size="10" x="1323.533333333333" y="1037.4800415039063">
+«Service»
+</text>
+<text fill="#1d2430" font-size="13" font-weight="600" x="1323.533333333333" y="1052.4800415039063">
+Daytime surgery
+</text>
+</g>
+<g class="box" data-element="https://humphries.tech/bench/model/corner-clinic#svc-prescriptions" data-tone="3">
+<rect fill="#ffffff" height="38" rx="4" stroke="#7d4a9c" stroke-width="1" width="166" x="1463.533333333333" y="1023.4800415039063"/>
+<text fill="#7d4a9c" font-size="10" x="1473.533333333333" y="1037.4800415039063">
+«Service»
+</text>
+<text fill="#1d2430" font-size="13" font-weight="600" x="1473.533333333333" y="1052.4800415039063">
+Repeat prescriptions
+</text>
+</g>
+<g class="box" data-element="https://humphries.tech/bench/model/corner-clinic#proc-book-by-phone" data-tone="4">
+<rect fill="#ffffff" height="38" rx="4" stroke="#b04545" stroke-width="1" width="312" x="1235.533333333333" y="1246.47998046875"/>
+<text fill="#b04545" font-size="10" x="1245.533333333333" y="1260.47998046875">
+«Process»
+</text>
+<text fill="#1d2430" font-size="13" font-weight="600" x="1245.533333333333" y="1275.47998046875">
+Booking by phone at eight in the morning
+</text>
+</g>
+<g class="box" data-element="https://humphries.tech/bench/model/corner-clinic#proc-consult" data-tone="4">
+<rect fill="#ffffff" height="38" rx="4" stroke="#b04545" stroke-width="1" width="108" x="1038.033333333333" y="1246.47998046875"/>
+<text fill="#b04545" font-size="10" x="1048.033333333333" y="1260.47998046875">
+«Process»
+</text>
+<text fill="#1d2430" font-size="13" font-weight="600" x="1048.033333333333" y="1275.47998046875">
+Consultation
+</text>
+</g>
+<g class="box" data-element="https://humphries.tech/bench/model/corner-clinic#staff-gps" data-tone="4">
+<rect fill="#ffffff" height="38" rx="4" stroke="#b04545" stroke-width="1" width="173" x="987.5333333333331" y="1337.47998046875"/>
+<text fill="#b04545" font-size="10" x="997.5333333333331" y="1351.47998046875">
+«Staff»
+</text>
+<text fill="#1d2430" font-size="13" font-weight="600" x="997.5333333333331" y="1366.47998046875">
+General practitioners
+</text>
+</g>
+<g class="box" data-element="https://humphries.tech/bench/model/corner-clinic#staff-nurses" data-tone="4">
+<rect fill="#ffffff" height="38" rx="4" stroke="#b04545" stroke-width="1" width="130" x="1180.533333333333" y="1337.47998046875"/>
+<text fill="#b04545" font-size="10" x="1190.533333333333" y="1351.47998046875">
+«Staff»
+</text>
+<text fill="#1d2430" font-size="13" font-weight="600" x="1190.533333333333" y="1366.47998046875">
+Practice nurses
+</text>
+</g>
+<g class="box" data-element="https://humphries.tech/bench/model/corner-clinic#staff-reception" data-tone="4">
+<rect fill="#ffffff" height="38" rx="4" stroke="#b04545" stroke-width="1" width="122" x="1330.533333333333" y="1337.47998046875"/>
+<text fill="#b04545" font-size="10" x="1340.533333333333" y="1351.47998046875">
+«Staff»
+</text>
+<text fill="#1d2430" font-size="13" font-weight="600" x="1340.533333333333" y="1366.47998046875">
+Reception team
+</text>
+</g>
+<g class="box" data-element="https://humphries.tech/bench/model/corner-clinic#sys-appointments" data-tone="5">
+<rect fill="#ffffff" height="38" rx="4" stroke="#2f8580" stroke-width="1" width="137" x="1557.1999999999998" y="1624.760009765625"/>
+<text fill="#2f8580" font-size="10" x="1567.1999999999998" y="1638.760009765625">
+«System»
+</text>
+<text fill="#1d2430" font-size="13" font-weight="600" x="1567.1999999999998" y="1653.760009765625">
+Appointment book
+</text>
+</g>
+<g class="box" data-element="https://humphries.tech/bench/model/corner-clinic#sys-patient-record" data-tone="5">
+<rect fill="#ffffff" height="38" rx="4" stroke="#2f8580" stroke-width="1" width="122" x="1415.1999999999998" y="1624.760009765625"/>
+<text fill="#2f8580" font-size="10" x="1425.1999999999998" y="1638.760009765625">
+«System»
+</text>
+<text fill="#1d2430" font-size="13" font-weight="600" x="1425.1999999999998" y="1653.760009765625">
+Patient record
+</text>
+</g>
+</svg>

@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/homephree/gulliver-bench/security/advisories/new
+    about: Please report a fault that matters for safety in private, not as an issue.
+  - name: A fault or a want in Gulliver itself
+    url: https://github.com/homephree/gulliver/issues
+    about: What Gulliver reads, checks and says of a schema or a model belongs to Gulliver's own repository.

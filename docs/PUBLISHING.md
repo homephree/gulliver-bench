@@ -282,6 +282,20 @@ dependencies. All three come with a public repository.
 
 ### P6. For a stranger
 
+**Built, 2026-12-20, with no change to the program, but for the guide's *Installing* topic.**
+
+- **The README is written again**: what the bench is, a picture, installing, the first five minutes on Corner
+  Clinic, building, then the design. The five minutes were followed in a browser on the served page: the names of
+  what is clicked are the page's own. The picture is a view the bench draws (`docs/pictures/`), not the window.
+- **It says there is no release to download**, which is so until P7's workflow has run on a public repository.
+- `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` (as PHASe's), `.github/CODEOWNERS`, forms for a fault and a request, and
+  a checklist for a pull request.
+- **Not done: the guide's *Installing* topic for a program that is signed.** Nothing is signed, and whether to
+  pay for it is the owner's (§3, 6). The topic still says what each system asks of a program that is not.
+- The forms and the owners file do nothing until the repository has issues from other people, which is P8.
+
+As planned:
+
 - **The README, written again**: what the bench is in three sentences, a picture of it, how to install it, the
   first five minutes on Corner Clinic, then how to build it. What it says of the design moves below that.
 - `CONTRIBUTING.md`: how to build and check; the rules a change is held to, from CLAUDE.md (a feature is a
