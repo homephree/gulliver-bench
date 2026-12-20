@@ -133,3 +133,12 @@ unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
 # Gulliver, from its own repository at a tag (crates/bench-core/Cargo.toml).
 allow-git = ["https://github.com/homephree/gulliver"]
+
+[advisories]
+# quick-xml 0.37, which reads XML for oxigraph (RDF/XML, and SPARQL answers written as XML). It comes with
+# Gulliver, and no 0.37 has the fix: it is Gulliver's to move, with oxigraph. Neither the bench nor Gulliver reads
+# XML from a project: schemas and models are YAML. Both advisories are of time and memory spent on hostile XML.
+ignore = [
+  { id = "RUSTSEC-2026-0194", reason = "XML is not read from a project; comes with Gulliver's oxigraph" },
+  { id = "RUSTSEC-2026-0195", reason = "XML is not read from a project; comes with Gulliver's oxigraph" },
+]

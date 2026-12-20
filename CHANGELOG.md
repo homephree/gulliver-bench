@@ -3,6 +3,19 @@
 The bench is versioned by [Semantic Versioning](https://semver.org). What counts as its public face, and when each
 number moves, is in CLAUDE.md under "Versions". Newest first.
 
+## 0.19.0 (2026-12-20)
+
+Checked by itself, and looked at for safety (docs/PUBLISHING.md, P5).
+
+- Fixed: **`serve` answered a call sent by a page of another site.** Any page open in the same browser could make
+  a served bench act, though it could not read the answer. Such a call is now refused (`403`): a call is answered
+  from the bench's own page, or from a program that is no browser, such as `curl`.
+- Changed: the window has a content security policy. It loads its own files only.
+- Changed: `serde_json` is 1.0.157, which closes three advisories. Two in `quick-xml`, which comes with Gulliver,
+  are set aside in `deny.toml` with the reason.
+- Added: `SECURITY.md`; a workflow that runs the check (skipped while the repository is private); a workflow for
+  the advisories; updates to dependencies proposed by GitHub. Every action is named by its commit.
+
 ## 0.18.1 (2026-12-20)
 
 What is in it (docs/PUBLISHING.md, P4).

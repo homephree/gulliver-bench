@@ -102,7 +102,8 @@ gulliver-bench render model:@corner-clinic text > corner-clinic.md
 
 `gulliver-bench serve bench.yaml` puts the window's page at `http://127.0.0.1:8796`, for any browser on this computer.
 It is the same page as the window's, and is in the program. It listens to this computer only, and answers only a
-request that names it as `localhost` or `127.0.0.1`: it is not a server for a team.
+request that names it as `localhost` or `127.0.0.1`: it is not a server for a team. A call is answered
+only from the bench's own page, or from a program that is no browser: one sent by a page of another site is refused.
 
 The commands are there as well, for anything that speaks HTTP. A command is a `POST` to `/call/` and its name, with
 its arguments as a JSON body:

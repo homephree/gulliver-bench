@@ -17,14 +17,15 @@
 //! instead: one built since the program was.
 //!
 //! The server listens on the loopback address only, and answers only a request whose `Host` names
-//! this machine. Serving people on a network, with sign-in, is the later phase (DESIGN.md §8) and
+//! this machine. A call is answered only when it does not come from a page of another site: any
+//! page open in the person's browser can send one here, and a call changes files. Serving people on a network, with sign-in, is the later phase (DESIGN.md §8) and
 //! is not this.
 
 use axum::body::{Body, Bytes};
 use axum::extract::{Path, Request, State};
 use axum::http::Uri;
 use axum::http::uri::Authority;
-use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
+use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
@@ -122,6 +123,10 @@ enum Refusal {
     #[error("this server answers only a request that names this machine: localhost or 127.0.0.1")]
     NotThisMachine,
 
+    /// The request was sent by a page of another site.
+    #[error("this server answers a call only from its own page, not from a page of another site")]
+    AnotherSite,
+
     /// The body is neither empty nor JSON.
     #[error("the arguments are not JSON ({0}). Send a JSON object, or no body at all")]
     NotJson(#[from] serde_json::Error),
@@ -139,7 +144,7 @@ impl Refusal {
     /// Returns the HTTP status that says this.
     fn status(&self) -> StatusCode {
         match self {
-            Refusal::NotThisMachine => StatusCode::FORBIDDEN,
+            Refusal::NotThisMachine | Refusal::AnotherSite => StatusCode::FORBIDDEN,
             Refusal::NotJson(_) => StatusCode::BAD_REQUEST,
             Refusal::Bench(error) => status_of(error),
             Refusal::Unfinished(_) => StatusCode::INTERNAL_SERVER_ERROR,
@@ -149,7 +154,9 @@ impl Refusal {
     /// Returns what kind of failure this is, in the bench's own words for kinds.
     fn kind(&self) -> ErrorKind {
         match self {
-            Refusal::NotThisMachine | Refusal::NotJson(_) => ErrorKind::Invalid,
+            Refusal::NotThisMachine | Refusal::AnotherSite | Refusal::NotJson(_) => {
+                ErrorKind::Invalid
+            }
             Refusal::Bench(error) => error.kind(),
             Refusal::Unfinished(_) => ErrorKind::Internal,
         }
@@ -271,6 +278,68 @@ async fn only_this_machine(request: Request, next: Next) -> Result<Response, Ref
     }
 }
 
+/// Turns away a request that changes something and was sent by a page of another site.
+///
+/// A page of any site, open in this person's browser, can send a request here: the browser keeps
+/// the answer from it, but the bench would have acted. Reading the page's own files is left open,
+/// since that is how a link to the bench is followed.
+async fn only_from_its_own_page(request: Request, next: Next) -> Result<Response, Refusal> {
+    let reads = matches!(*request.method(), Method::GET | Method::HEAD);
+    if reads || Sender::of(request.headers()) != Sender::AnotherSite {
+        Ok(next.run(request).await)
+    } else {
+        Err(Refusal::AnotherSite)
+    }
+}
+
+/// What a browser says of the page a request was sent from, in `Sec-Fetch-Site`.
+const SEC_FETCH_SITE: HeaderName = HeaderName::from_static("sec-fetch-site");
+
+/// Who sent a request, as far as the request says.
+#[derive(Debug, PartialEq, Eq)]
+enum Sender {
+    /// The bench's own page, or the person themself: an address typed, or a bookmark.
+    ThisPage,
+    /// A page of another site.
+    AnotherSite,
+    /// Not a browser: nothing says where it was sent from. A program on this machine, such as
+    /// `curl`, which could as well run the bench itself.
+    NoPage,
+}
+
+impl Sender {
+    /// Reads who sent a request from its headers.
+    ///
+    /// A browser of today says so itself, in `Sec-Fetch-Site`, and a page cannot change that. An
+    /// older one says only where the page is from, in `Origin`, which is this server's own page
+    /// when it is the place the request names in `Host`.
+    fn of(headers: &HeaderMap) -> Sender {
+        let said = |name: HeaderName| headers.get(name).map(|value| value.to_str().ok());
+        let ours = |ours: bool| {
+            if ours {
+                Sender::ThisPage
+            } else {
+                Sender::AnotherSite
+            }
+        };
+        match (said(SEC_FETCH_SITE), said(header::ORIGIN)) {
+            (Some(site), _) => ours(matches!(site, Some("same-origin" | "none"))),
+            (None, Some(origin)) => ours(origin.is_some_and(|origin| is_host(origin, headers))),
+            (None, None) => Sender::NoPage,
+        }
+    }
+}
+
+/// Returns whether an `Origin` is the place a request's `Host` names.
+fn is_host(origin: &str, headers: &HeaderMap) -> bool {
+    let host = headers
+        .get(header::HOST)
+        .and_then(|host| host.to_str().ok());
+    let place = origin.parse::<Uri>().ok();
+    let place = place.as_ref().and_then(Uri::authority);
+    place.is_some_and(|place| host.is_some_and(|host| place.as_str().eq_ignore_ascii_case(host)))
+}
+
 /// Returns whether a request's `Host` names this machine: `localhost` or `127.0.0.1`, on any port.
 fn names_this_machine(headers: &HeaderMap) -> bool {
     headers
@@ -293,6 +362,7 @@ fn router(served: Served, page: Page) -> Router {
         .route("/parts/{name}", post(parts))
         .fallback_service(get(file_of_the_page).with_state(page))
         .layer(keep_nothing)
+        .layer(middleware::from_fn(only_from_its_own_page))
         .layer(middleware::from_fn(only_this_machine))
         .with_state(served)
 }
@@ -338,7 +408,6 @@ pub fn serve(bench: Bench, person: &str, port: u16, page: Page) -> Result<(), St
 mod tests {
     use super::*;
     use axum::body::Body;
-    use axum::http::Method;
     use http_body_util::BodyExt;
     use tower::ServiceExt;
 
@@ -517,6 +586,62 @@ mod tests {
         let mut nameless = request(Method::POST, "/call/project", "");
         nameless.headers_mut().remove(header::HOST);
         assert_eq!(ask(nameless).await.status, StatusCode::FORBIDDEN);
+    }
+
+    /// Builds a call as a browser sends it, with what the browser says of the page it is from.
+    fn call_from(headers: &[(HeaderName, &'static str)]) -> Request {
+        let mut call = request(Method::POST, "/call/project", "");
+        for (name, value) in headers {
+            let value = HeaderValue::from_static(value);
+            call.headers_mut().insert(name.clone(), value);
+        }
+        call
+    }
+
+    #[tokio::test]
+    async fn a_call_from_a_page_of_another_site_is_forbidden() {
+        let strangers: [&[(HeaderName, &str)]; 4] = [
+            &[(SEC_FETCH_SITE, "cross-site")],
+            &[(SEC_FETCH_SITE, "same-site")],
+            &[(header::ORIGIN, "https://elsewhere.example.org")],
+            &[(header::ORIGIN, "null")],
+        ];
+        for stranger in strangers {
+            let answer = ask(call_from(stranger)).await;
+            assert_eq!(answer.status, StatusCode::FORBIDDEN, "{stranger:?}");
+            assert!(answer.error().contains("another site"), "{}", answer.body);
+        }
+        // What the browser says of the page counts, whatever the page says of itself.
+        let dressed = [
+            (SEC_FETCH_SITE, "cross-site"),
+            (header::ORIGIN, "http://127.0.0.1:8796"),
+        ];
+        assert_eq!(ask(call_from(&dressed)).await.status, StatusCode::FORBIDDEN);
+    }
+
+    #[tokio::test]
+    async fn a_call_from_its_own_page_or_from_no_page_is_answered() {
+        let ours: [&[(HeaderName, &str)]; 4] = [
+            &[],
+            &[(SEC_FETCH_SITE, "same-origin")],
+            &[(header::ORIGIN, "http://127.0.0.1:8796")],
+            // In a codespace the page is at GitHub's address, and the browser calls it its own.
+            &[
+                (SEC_FETCH_SITE, "same-origin"),
+                (header::ORIGIN, "https://someone-8796.app.github.dev"),
+            ],
+        ];
+        for own in ours {
+            assert_eq!(ask(call_from(own)).await.status, StatusCode::OK, "{own:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn the_page_is_read_by_following_a_link_from_another_site() {
+        let mut followed = request(Method::GET, "/", "");
+        let elsewhere = HeaderValue::from_static("cross-site");
+        followed.headers_mut().insert(SEC_FETCH_SITE, elsewhere);
+        assert_eq!(ask(followed).await.status, StatusCode::OK);
     }
 
     #[test]

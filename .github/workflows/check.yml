@@ -1,0 +1,70 @@
+# Everything that must hold, on every change: tools/check.sh on Linux, and a build on macOS and Windows.
+#
+# While the repository is private the jobs are skipped, so that a push spends none of the owner's minutes; run it
+# by hand then (Actions, "Check", "Run workflow"). Once the repository is public it runs on every push to main
+# and on every pull request, where GitHub's ordinary machines cost nothing.
+#
+# It is given leave to read the repository and nothing else, and uses no secret, so a change from a fork is
+# handed none. Each action is named by its commit.
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    name: Everything that must hold, on Linux
+    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: What Tauri needs on Linux
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - name: cargo-deny, which reads the licences, and Gulliver's own program, which fetches PHASe
+        run: |
+          cargo install cargo-deny --locked
+          tag=$(sed -n 's/^gulliver = .*tag = "\(v[^"]*\)".*/\1/p' crates/bench-core/Cargo.toml)
+          cargo install --git https://github.com/homephree/gulliver --tag "$tag" --locked
+      - name: Everything that must hold
+        run: tools/check.sh
+
+  build:
+    name: It builds
+    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.system }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - name: The page
+        working-directory: web
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: The program
+        run: cargo build --workspace --locked

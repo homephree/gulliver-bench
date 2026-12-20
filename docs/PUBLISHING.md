@@ -225,6 +225,37 @@ As planned:
 
 ### P5. Checked by itself, and looked at for safety
 
+**Built, 0.19.0 (2026-12-20), but for what only a public repository has.**
+
+- **Found and closed: a served bench acted on a call from a page of another site.** Any page open in the person's
+  browser could send `POST /call/<command>` to `127.0.0.1:8796`: the `Host` was this machine's, so it was
+  answered, and a call writes files and can run `ask`. The browser kept the answer from that page, but the bench
+  had acted. A call is now refused unless the browser says it is from the bench's own page (`Sec-Fetch-Site`, or
+  for an older browser an `Origin` that is the `Host`), or nothing says it is from a page at all. Tested in
+  `serve.rs`. **Not seen in a codespace**, where the page is at GitHub's address: the test covers what a browser
+  sends there, and whether GitHub's forwarding passes `Sec-Fetch-Site` on unchanged was not tried.
+- **The window has a content security policy**, in place of `null`. Seen in the window: the page draws and
+  answers, and a script made from text and a picture from another site are refused. `withGlobalTauri` stays: the
+  page calls the program through it. The served page is given no policy yet.
+- **Advisories.** `deny.toml` has `[advisories]`; five were found. Three, in `serde_json`, are closed by moving it
+  to 1.0.157. Two, in `quick-xml` 0.37 (time and memory spent on hostile XML), come with Gulliver's `oxigraph`
+  and have no fix in 0.37: they are set aside in `deny.toml` with the reason, and are **Gulliver's to move**. The
+  advisories are not in `tools/check.sh`, which uses no network; `cargo deny check advisories` runs them.
+- **`.github/workflows/check.yml`**: `tools/check.sh` on Linux, a build on macOS and Windows, on a push to main
+  and a pull request. **Its jobs are skipped while the repository is private**, and it can be run by hand.
+  **It has never been run.** `advisories.yml` is run by hand; its weekly run is commented out until P8.
+- **Every action is named by its commit**, in all four workflows, at the versions they used before. Each
+  workflow reads the repository and no more, but for the image's, which writes the package. None uses a secret
+  but the image's own token, and none runs on `pull_request_target`.
+- **`.github/dependabot.yml`**: Rust, the page and the actions, weekly. **GitHub will begin to open pull requests
+  from this**, private or not.
+- **`SECURITY.md`** says what the bench trusts, and what is known and not closed: `reveal` is not held inside the
+  project, the library may name files outside it, and `serve` has no sign-in.
+- **Not done, and P8's:** the main branch protected (it would stop the pushes this work is made by), reports
+  taken in private, secret scanning, and alerts. The other three systems' builds have not been run.
+
+As planned:
+
 **Checks.** Once public, GitHub's ordinary machines cost nothing for it, so what is run by hand to save the
 owner's minutes can run on every push.
 
