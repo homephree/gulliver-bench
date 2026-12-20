@@ -73,15 +73,27 @@ Read from the repository on 2026-12-20. Each row is something the plan answers.
 
 Nothing else can be done well before these, and the first three cannot be undone once the repository is public.
 
-1. **The licence.** Recommended: **Apache-2.0**, as Gulliver and PHASe are. It lets anyone use and change the
+1. **The licence.** **Decided, 2026-12-20: Apache-2.0, as Gulliver is.** Recommended: **Apache-2.0**, as Gulliver and PHASe are. It lets anyone use and change the
    bench, keeps the notices, and gives a licence to any patent in what is contributed.
-2. **ELK.** Recommended: keep it, and say so. EPL-2.0 is a licence on ELK's own files: it asks that those files
+2. **ELK.** **Decided, 2026-12-20: kept, with a notice that says it is used.** The licence's own text was read
+   that day (below). Recommended: keep it, and say so. EPL-2.0 is a licence on ELK's own files: it asks that those files
    and any changes to them stay under it, and it lets a program that links them be under a licence of its own.
    The bench changes nothing in ELK. What is owed when the program is handed on built is to say that ELK is in
    it, under EPL-2.0, and where its source is. **This is the usual reading and is not advice**: the licence's
    own questions and answers on linking and on handing on a built program are to be read, or someone asked who
    advises on such things, before P2 is called done. It is owed for the image and the installers **whether or
    not the source is ever public**. The other way is another layout engine, which is a rewrite of `bench-view`.
+
+   **What EPL-2.0's text says** (read 2026-12-20; its questions and answers page could not be read):
+   - A work that only links to the program, binds to it by name or subclasses it is **not a "Modified Work"**.
+     The bench does only that, so the licence does not reach the bench's own code.
+   - Handing the program on in built form owes three things (its section 3): **a statement that ELK's source is
+     available under EPL-2.0 and how to get it; a copy of EPL-2.0 with each copy; and no notice of ELK's removed
+     or changed**.
+   - So a notice alone is not quite enough: `NOTICE` says ELK is in the bench and where its source is, and the
+     text of EPL-2.0 goes beside the bench's own licence, in the repository, the installers and the image.
+   - Not settled by the text: that taking the EPL-2.0 side of "EPL-2.0 OR GPL-3.0-or-later" is simply a choice.
+     It is the ordinary meaning of "OR" in a crate's licence. Still not advice.
 3. **The history.** Publish it whole, or start the public repository from one commit. Recommended: whole. It is
    small, it is searched, and it is the record of why the bench is as it is. It hangs on the address in the
    commits: if that is not to be public, the history is rewritten first, and every tag with it.
@@ -128,13 +140,23 @@ Each ends in something that can be checked. None is begun until told.
 
 ### P3. It stands alone
 
+- **Gulliver need not be next door, and need not be on crates.io.** Cargo fetches a dependency from a git
+  repository at a tag as readily as from crates.io, and Gulliver is public. crates.io is the other way: the name
+  `gulliver` looked free on 2026-12-20, and its dependencies are all there already. Against it: what is
+  published there can never be removed, Gulliver's functions become something strangers build on, and it is
+  Gulliver's repository's to do, with the owner's own crates.io account. Recommended: by tag now; crates.io
+  when Gulliver wants it for itself.
 - **Gulliver by its version**: `gulliver = { git = "https://github.com/homephree/gulliver", tag = "v0.17.3" }`.
   Moving to a new Gulliver becomes a line changed on purpose, and the bench no longer fails to build because the
   checkout next door is half-way through a change (CLAUDE.md). Someone working on both points the bench at their
   checkout with a `[patch]` in a Cargo settings file of their own, which is not committed.
-- **PHASe by its version**: a short script fetches what the examples read beside the repository, at the version
-  stated, from the same list a hosted bench reads (HOSTING.md §9). The examples' own files do not change, and
-  nothing of PHASe is copied in: the rule that nothing licensed goes in this repository stands.
+- **PHASe by Gulliver's own sources** (decided 2026-12-20). Gulliver's library file can name a repository at a
+  version (`phase: {github: homephree/phase, version: v0.13.0}`), which `gulliver fetch` copies into a cache
+  outside every project and `gulliver.lock` holds to a commit (Gulliver 0.16.2 on; `gulliver doc library`). Each
+  example's `gulliver.yaml` names PHASe so, in place of `../../../phase`. Nothing of PHASe is copied in.
+  **To settle when this is built:** fetching is a command of the `gulliver` program, and the bench links
+  Gulliver as a library. So either the bench gains a command that fetches, the one time it would use the
+  network, or a person runs `gulliver fetch` first; and the tests need the copy before they run.
 - **Gulliver's own program**, which the check runs on the examples, is fetched from Gulliver's release of the
   same version.
 - `tools/check.sh` and the README say all of this in one command to run first.

@@ -1034,7 +1034,8 @@ Taken by the owner on 2026-12-06, in answer to the first draft of this design.
 Still open:
 
 - **ELK's licence** is EPL-2.0, carried over undecided from Expert. It is linked, not changed. To be decided before anything is
-  handed to anyone outside. [docs/PUBLISHING.md](docs/PUBLISHING.md) §3 says what is recommended, and what is to be confirmed first.
+  handed to anyone outside. **Decided 2026-12-20: ELK is kept, with a notice that says it is used, and the bench is Apache-2.0 as
+  Gulliver is.** [docs/PUBLISHING.md](docs/PUBLISHING.md) §3 says what EPL-2.0's text asks for beyond the notice.
 
 ## 14. Left out of this phase, and where it is kept
 
@@ -1065,7 +1066,7 @@ Asked for and not placed in a step. Each is kept here until the owner places it.
 |---|---|---|
 | 2026-12-12 | **Views made by asking**: a filter by boxes, by SPARQL or by a prompt, shown in any view and kept as a saved view in the person's own changes. | Q1, Select, built in 0.13.0: a filter on any view, by boxes, a query or a viewpoint. Q2, Keep, built in 0.14.0: saved views, in `views/` folders that go with a variant as texts do. Q3, Ask, built in 0.15.0: the skill `making-a-view`, and a saved view that says the words it was asked for as. Q4, Ask in the window, built in 0.16.0: an **Ask** box in the filter row; the bench runs Claude Code for the request and keeps no key. [docs/QUERY-VIEWS.md](docs/QUERY-VIEWS.md). Decided 2026-12-12: **Keep** writes no viewpoint; a schema's viewpoints are offered, and what a person keeps is a saved view. One decision is left for the owner: whether a new filter starts with what is around it |
 | 2026-12-12 | **A served bench**: a login, a cookie, more than one project; no push of changes, since the page follows the files. | Designed, not built: [docs/SERVING.md](docs/SERVING.md), steps S1 to S5. Decided 2026-12-12: one program, `gulliver-bench serve --config`. Turned on 2026-12-19: a project is worked on as a git repository and people sign in with their git account; §13 of that file is the current design. The owner chose a codespace for each person; §14 says what was built for it in 0.16.1, what has not been tried, and what has to be public. It takes sign-in, sessions and single sign-on as the Explorer decided them. Decided 2026-12-20: **the bench stays a desktop program for now**; the options to host it on GitHub, AWS, Google Cloud and Azure, for one person and for many, are designed and not built in [docs/HOSTING.md](docs/HOSTING.md), steps H1 to H8 |
-| 2026-12-20 | **A publishable repository**: the desktop bench as a repository that can be made public. | Planned, not begun: [docs/PUBLISHING.md](docs/PUBLISHING.md), steps P1 to P8. The first is the owner's decisions: the licence, ELK, and whether the history is published whole |
+| 2026-12-20 | **A publishable repository**: the desktop bench as a repository that can be made public. | Planned, not begun: [docs/PUBLISHING.md](docs/PUBLISHING.md), steps P1 to P8. The first is the owner's decisions: the licence, ELK, and whether the history is published whole. Decided 2026-12-20: Apache-2.0; ELK kept with a notice; PHASe read through Gulliver's repository sources and not from a checkout next door |
 | 2026-12-10 | **A project made by prompting**: point the bench at a folder of things (documents, sheets, models) and say what is wanted; the agent proposes the project file and its library, and the person agrees. | after B7, as a function of the agent; `new-project` (B2a) is what it would call |
 
 ### For Gulliver
@@ -1074,6 +1075,6 @@ Gulliver is used unchanged and is not changed from here; these wait to be carrie
 
 | asked | what |
 |---|---|
-| 2026-12-10 | **A library entry that names a repository**: in the library file, an entry gives a GitHub address and a version (a tag, a branch or a commit), like a line in a manifest. Gulliver fetches it into a local copy and reads from there, so PHASe at a stated version needs no hand-made checkout beside the project. Not to be done yet. |
+| 2026-12-10 | **A library entry that names a repository**: in the library file, an entry gives a GitHub address and a version (a tag, a branch or a commit), like a line in a manifest. Gulliver fetches it into a local copy and reads from there, so PHASe at a stated version needs no hand-made checkout beside the project. Not to be done yet. **Gulliver has this since 0.16.2** (`github:` and `git:` sources, `gulliver fetch`, `gulliver.lock`); the bench's examples do not use it yet (docs/PUBLISHING.md, P3). |
 | 2026-12-10 | **Replacing a class's description**: a later part's description of a class takes the place of an earlier one, or a part can take one away. Today Gulliver keeps every one, and the bench shows the last. |
 | 2026-12-10 | **A check that says where**: a diagnostic that names the thing it is about, as data. Today it is in the words only, and the bench reads the id out of them. |

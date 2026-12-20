@@ -285,7 +285,12 @@ Two things come from GitHub: the project, and what it reads.
   (SERVING.md §13). In a codespace GitHub does this. Elsewhere the clone needs a token: the person's own, kept
   in the host's secrets, for a bench each; a GitHub App the organisation installs, for one bench for all, which
   pushes as itself with the person as the author of each commit.
-- **What it reads** is a list in the project, read by the start script and by nothing else:
+- **What it reads** is named in the project's own library file, as Gulliver has allowed since 0.16.2: a source
+  that is a repository at a version, fetched by `gulliver fetch` and held by `gulliver.lock`. The owner chose
+  this on 2026-12-20, so the list below is **not needed** and is kept only to show what it would have been. A
+  hosted bench fetches when it starts, which needs the fetching reachable from the bench or `gulliver` in the
+  image (PUBLISHING.md, P3).
+- ~~What it reads is a list in the project, read by the start script and by nothing else:~~
 
   ```yaml
   # hosted.yaml, beside bench.yaml: what a hosted bench fetches before it starts.
