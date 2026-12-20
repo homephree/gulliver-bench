@@ -388,8 +388,8 @@ which says `UNLICENSED`.
 1. ~~Run the **Codespace image** workflow.~~ Done: the program starts with no screen, and the image is made.
 2. Open a codespace on this repository. It shows whether the page arrives, and as whom. Half done
    (2026-12-20, below): the bench runs there as the codespace's GitHub account and answers through GitHub's
-   passing-on of the port; the page in a signed-in browser has not been looked at. The image has to be made
-   again first, for the start script's fix to be in it.
+   passing-on of the port, unaided in a codespace made from the 0.16.2 image; the page in a signed-in browser
+   has not been looked at.
 3. Push a change from it, and pull it at a desk.
 4. Decide what is public, then set a real project up.
 
@@ -414,8 +414,10 @@ What it showed:
   `devcontainer.json` adds one (the `sshd` feature), which is how the above was seen. The one for a project
   to copy does not: a person working in a browser has no use for it.
 
-Not seen: the page itself in a browser signed in to GitHub, and a codespace made from the image with the fixed
-script in it (0.16.2), which needs the **Codespace image** workflow run again.
+The **Codespace image** workflow was then run again for 0.16.2 (run 50605331943, passed), and a codespace made
+fresh from that image: the bench came up in it unaided, as the account, and answered `project`.
+
+Not seen: the page itself in a browser signed in to GitHub.
 
 ## 15. The machine in AWS, and what it reaches (2026-12-20)
 
