@@ -1,6 +1,9 @@
 {
   "name": "Gulliver Bench on Corner Clinic",
   "image": "ghcr.io/homephree/gulliver-bench:latest",
+  "features": {
+    "ghcr.io/devcontainers/features/sshd:1": {}
+  },
   "onCreateCommand": "git clone --depth 1 https://github.com/homephree/phase ../phase",
   "forwardPorts": [8796],
   "portsAttributes": {
