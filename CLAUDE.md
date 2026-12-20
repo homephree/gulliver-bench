@@ -10,6 +10,11 @@ Gulliver itself is a sibling checkout at `../gulliver` and is used unchanged.
 - [docs/PROPOSAL.md](docs/PROPOSAL.md): the owner's proposal, as written. Do not edit it.
 - [docs/QUERY-VIEWS.md](docs/QUERY-VIEWS.md): the design of the phase after B8 (steps Q1 to Q4). Q1 to Q4 are built: its §12
   to §15 say what they are.
+- [docs/SERVING.md](docs/SERVING.md) and [docs/HOSTING.md](docs/HOSTING.md): the bench served. A codespace for each person is
+  built (SERVING.md §14). The owner decided on 2026-12-20 that the bench stays a desktop program for now; HOSTING.md is
+  the design of the hosts (steps H1 to H8), and none of it is to be begun until told.
+- [docs/PUBLISHING.md](docs/PUBLISHING.md): the plan to make the repository publishable (steps P1 to P8). Not begun; P1 is
+  the owner's decisions.
 
 ## Where the build stands (2026-12-12)
 

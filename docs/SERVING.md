@@ -3,6 +3,8 @@
 **Status: a design, not built (2026-12-12), and turned on 2026-12-19.** Nothing here is started until the owner
 says. The owner has since decided that a project is worked on as a git repository and that people sign in with
 their git account. **§13 says what that changes and is the current design**; §4 to §12 stand only where §13 says so.
+On 2026-12-20 the owner decided the bench stays a desktop program for now: [HOSTING.md](HOSTING.md) sets the hosts
+side by side, for one person and for many, and says where it differs from this file.
 
 DESIGN.md §8 ends: "Later: serving and sign-in. The same command table answered over HTTP behind a proxy, the person
 taken from the sign-in, and `changes/<person>/` kept on the server." This is that phase worked up. It takes what

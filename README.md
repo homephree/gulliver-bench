@@ -14,6 +14,9 @@ from the command line, to an agent and to a browser.
 - [CHANGELOG.md](CHANGELOG.md): what each version changed.
 - [docs/PROPOSAL.md](docs/PROPOSAL.md): the owner's proposal it is worked out from, as written.
 - [docs/QUERY-VIEWS.md](docs/QUERY-VIEWS.md): the design of the next phase, views made by asking. Not begun.
+- [docs/SERVING.md](docs/SERVING.md) and [docs/HOSTING.md](docs/HOSTING.md): the bench in a browser. A codespace for each
+  person is built; the options on GitHub, AWS, Google Cloud and Azure are designed, and not built.
+- [docs/PUBLISHING.md](docs/PUBLISHING.md): the plan to make this repository one that can be made public. Not begun.
 
 The guide is in the program, behind **?**, and begins with what the program is and how to install it. Its topics are the
 files in `crates/bench-core/guide/`.

@@ -1,0 +1,251 @@
+# Making the repository publishable
+
+**Status: a plan, not begun (2026-12-20).** The owner asked, with the hosting design
+([HOSTING.md](HOSTING.md)), for "a plan to make this desktop bench a publishable repo". Nothing here is started
+until the owner says, and the first step is the owner's decisions (§3).
+
+## 1. What publishable means
+
+Four things, each resting on the one before. The plan reaches all four; the owner may stop at any.
+
+| | a stranger can | what it takes |
+|---|---|---|
+| **Open** | read the repository, and nothing in it or its history should not be read | a licence, and a look at what is in it |
+| **Buildable** | clone it on a clean machine and build it, with the commands the README gives | no checkout beside it that the build does not fetch for itself |
+| **Installable** | download the program and open it without being warned off | releases, signed for macOS and Windows |
+| **Open to others' work** | report a fault, or send a change, and know the terms | the usual files, and checks that run by themselves |
+
+Not in this plan: putting the crates on crates.io (`publish = false` stands; nothing outside depends on them),
+and any of the hosting in HOSTING.md.
+
+## 2. Where it stands
+
+Read from the repository on 2026-12-20. Each row is something the plan answers.
+
+### The licence, and what is linked in
+
+| found | where |
+|---|---|
+| The bench has no licence: `license = "UNLICENSED"`, and no `LICENSE` file. As it stands nobody outside may use it | `Cargo.toml` |
+| 574 Rust packages are locked, three of them the bench's own. Of the rest, all but 23 are under MIT, Apache-2.0, BSD or the like, which ask only that their notices are kept | `Cargo.lock` |
+| **ELK is 18 of the 23**: `elk-layout` and the `org-eclipse-elk-*` crates it brings, a port of the Eclipse Layout Kernel to Rust. "EPL-2.0 OR GPL-3.0-or-later". It is what places every picture, linked unchanged through `bench-view` | DESIGN.md §13, still open |
+| **Five are MPL-2.0**: `cssparser`, `cssparser-macros`, `selectors`, `dtoa-short`, `option-ext`. They come with Tauri, unchanged | `cargo tree -i` |
+| The page ships React and nothing else of anyone's (MIT). Its other packages build it and are not shipped | `web/package.json` |
+| The icons are made here, from `icon.svg`. There is no font or picture from elsewhere | `crates/gulliver-bench/icons/` |
+| Both examples are invented, and Northvale says so. Corner Clinic does not yet say so in so many words | `examples/` |
+
+### What it needs beside it
+
+| found | where |
+|---|---|
+| **Gulliver is linked from a checkout next door**: `gulliver = { path = "../../../gulliver" }`. A clone alone does not build | `crates/bench-core/Cargo.toml` |
+| **PHASe is read from a checkout next door** by both examples, and so by the tests and the check | `examples/*/gulliver.yaml`, `tools/check.sh` |
+| Both are public, both Apache-2.0. Gulliver is at `v0.17.3`, with built programs on its releases, and is not on crates.io. PHASe is at `v0.13.0` | GitHub |
+| The two workflows fetch both at whatever their main branch holds that day, not at a version | `.github/workflows/` |
+| The README, CLAUDE.md, DESIGN.md §11 and §14, and SERVING.md §3 point at two more checkouts, `../gulliver-expert` and `../gulliver-explorer`. Nothing builds from them. Whether they are public was not looked at | |
+
+### What is in it, and in its history
+
+| found | |
+|---|---|
+| 236 files, 68 commits, 28 version tags, one author. The history is 5 MB and holds no file over 150 KB | small enough to publish whole |
+| The whole history was searched for eight marks of a secret: private keys; GitHub, Anthropic, AWS and Slack tokens; a password or a key given a value. **None was found.** A scanner made for the purpose has not been run | to do in P4 |
+| Every commit carries the author's name and address | the owner's to look at: once public it cannot be taken back |
+| `homephree` is named in eight files: the workflows, the codespace's files, a guide topic. `humphries.tech` is the examples' namespace and the program's identifier, `tech.humphries.gulliver-bench` | right if the repository stays where it is |
+| `kevinh` appears twice, as the example of a person's folder | DESIGN.md §3, QUERY-VIEWS.md §5 |
+| No path of this machine is in any file. The `/Users/me/…` in the guide and the start page are examples, and are a Mac's | to make plain for Windows and Linux |
+| `examples/corner-clinic/changes/` is the owner's own work in the example. It is not committed, and nothing stops it being | `.gitignore` |
+| CLAUDE.md says "Private repository", holds the owner's words on the code, and is written to an agent. The README is written to the owner, and one line of it is out of date | |
+
+### How it is checked, packaged and kept safe
+
+| found | where |
+|---|---|
+| **Nothing runs by itself.** Both workflows are started by hand. `tools/check.sh` is run at a desk | `.github/workflows/` |
+| The workflows name the actions they use by a tag that can be moved, not by a commit. Gulliver's name a commit | |
+| **What is packaged is not signed.** macOS is signed ad hoc so that it runs at all; each system warns before opening it. What is made is kept with the run for a fortnight and published nowhere | `tools/package.sh`, the guide's *Installing* |
+| The window's content security policy is off (`"csp": null`), and Tauri's own functions are open to the whole page (`withGlobalTauri`) | `tauri.conf.json` |
+| The repository has no branch protection, secret scanning or alerts on dependencies: on this plan GitHub gives them to public repositories only | GitHub |
+| There is no `LICENSE`, `NOTICE`, `CONTRIBUTING`, `SECURITY`, code of conduct, owners file, or list of permitted licences. Gulliver has each, and PHASe a `NOTICE` and a code of conduct: they are the pattern | `../gulliver`, `../phase` |
+| The codespace's image is private | GitHub's packages |
+
+## 3. For the owner to decide first (P1)
+
+Nothing else can be done well before these, and the first three cannot be undone once the repository is public.
+
+1. **The licence.** Recommended: **Apache-2.0**, as Gulliver and PHASe are. It lets anyone use and change the
+   bench, keeps the notices, and gives a licence to any patent in what is contributed.
+2. **ELK.** Recommended: keep it, and say so. EPL-2.0 is a licence on ELK's own files: it asks that those files
+   and any changes to them stay under it, and it lets a program that links them be under a licence of its own.
+   The bench changes nothing in ELK. What is owed when the program is handed on built is to say that ELK is in
+   it, under EPL-2.0, and where its source is. **This is the usual reading and is not advice**: the licence's
+   own questions and answers on linking and on handing on a built program are to be read, or someone asked who
+   advises on such things, before P2 is called done. It is owed for the image and the installers **whether or
+   not the source is ever public**. The other way is another layout engine, which is a rewrite of `bench-view`.
+3. **The history.** Publish it whole, or start the public repository from one commit. Recommended: whole. It is
+   small, it is searched, and it is the record of why the bench is as it is. It hangs on the address in the
+   commits: if that is not to be public, the history is rewritten first, and every tag with it.
+4. **Which documents go.** Recommended: all of them, as they are. DESIGN.md, the proposal and the designs in
+   `docs/` are how a stranger learns what the bench is for. CLAUDE.md stays as the notes for an agent working
+   here, with what it says of the repository put right. The README is written again (P6).
+5. **Where it lives and what it is called.** `homephree/gulliver-bench`, "Gulliver Bench", and the identifier
+   `tech.humphries.gulliver-bench`. The identifier is where each system keeps what the window remembers, so it
+   is settled before the first release and not after. Whether the name is free to use has not been looked into.
+6. **Signing.** Whether to pay for it: Apple's developer membership, and a certificate or a signing service for
+   Windows. Without them the bench is installable only by someone willing to be warned, and Windows 11 can
+   refuse it outright. Both take days to be granted, so they are asked for early.
+7. **Whose work is taken, and on what terms.** Recommended: as Gulliver, one maintainer, changes by pull
+   request, each commit signed off under the Developer Certificate of Origin.
+
+## 4. The steps
+
+Each ends in something that can be checked. None is begun until told.
+
+| step | what | done when |
+|---|---|---|
+| **P1** | **The decisions** of §3 | each is written into DESIGN.md §13 |
+| **P2** | **The licence and the notices** | the program can say every licence in it, and a check fails for one not allowed |
+| **P3** | **It stands alone** | a fresh clone on a clean machine builds and passes the check, by the README's commands |
+| **P4** | **What is in it** | a scanner finds nothing in the history, and nothing private is in any file |
+| **P5** | **Checked by itself, and looked at for safety** | every push and pull request is checked on GitHub; what the bench trusts is written down |
+| **P6** | **For a stranger** | someone who has never seen it installs it and opens Corner Clinic, from the README alone |
+| **P7** | **Releases** | a tag makes a release, signed where it is to be, with the image beside it |
+| **P8** | **The day** | the repository is public |
+
+### P2. The licence and the notices
+
+- `LICENSE` (the licence's text) and `NOTICE` (what the bench is, whose it is, and that ELK is in it under
+  EPL-2.0 with where its source is).
+- `license` in the workspace's `Cargo.toml` and in `web/package.json`.
+- **A list of every licence in the program, made and not written**: from `Cargo.lock` and the page's lock file,
+  by a tool made for it, into a file that is packaged with the program. The guide gains a topic that shows it,
+  and `gulliver-bench licences` prints it: a feature is a command, a test and a guide topic.
+- **`deny.toml`**, as Gulliver has: the licences allowed, with EPL-2.0 allowed for the ELK crates by name and
+  MPL-2.0 for the five by name, so that a new dependency under either is a decision and not an accident. It also
+  holds the sources allowed, and the advisories. Gulliver sets two aside with its reasons, and the bench
+  inherits both.
+- The image and each installer carry the same list.
+
+### P3. It stands alone
+
+- **Gulliver by its version**: `gulliver = { git = "https://github.com/homephree/gulliver", tag = "v0.17.3" }`.
+  Moving to a new Gulliver becomes a line changed on purpose, and the bench no longer fails to build because the
+  checkout next door is half-way through a change (CLAUDE.md). Someone working on both points the bench at their
+  checkout with a `[patch]` in a Cargo settings file of their own, which is not committed.
+- **PHASe by its version**: a short script fetches what the examples read beside the repository, at the version
+  stated, from the same list a hosted bench reads (HOSTING.md §9). The examples' own files do not change, and
+  nothing of PHASe is copied in: the rule that nothing licensed goes in this repository stands.
+- **Gulliver's own program**, which the check runs on the examples, is fetched from Gulliver's release of the
+  same version.
+- `tools/check.sh` and the README say all of this in one command to run first.
+- The other two checkouts are named as what they are, earlier programs of the owner's, and nothing reads as
+  though a stranger needs them.
+
+### P4. What is in it
+
+- **A secret scanner over the whole history** (gitleaks, or the like), and its report kept. Today's search found
+  nothing, and was eight patterns.
+- **The address in the commits**, as decided in P1.
+- `.gitignore` gains `examples/*/changes/`, so that a person trying an example does not commit their own work.
+- `kevinh` in the two examples of a folder becomes a name that is nobody's.
+- Corner Clinic says it is invented, as Northvale does.
+- CLAUDE.md and the README no longer say the repository is private.
+- The guide's and the start page's example paths are right for the system they are shown on.
+
+### P5. Checked by itself, and looked at for safety
+
+**Checks.** Once public, GitHub's ordinary machines cost nothing for it, so what is run by hand to save the
+owner's minutes can run on every push.
+
+- A workflow on every push and pull request: `tools/check.sh` on Linux, and a build on macOS and Windows.
+- The licence check of P2, and a check of advisories each week.
+- Every action named by its commit; each workflow given only the permissions it uses; nothing that hands a
+  secret to a change from a fork.
+- Updates to dependencies proposed by GitHub, for Rust, the page and the workflows.
+- The main branch protected: a change goes in by pull request with the checks passed.
+
+**Safety.** A look at what the bench trusts, written down as `SECURITY.md`'s scope, before strangers are invited
+to look for themselves:
+
+| what | the question |
+|---|---|
+| A project someone hands you | what can a hostile `bench.yaml`, model, legend or Markdown file make the bench do? Writing by path is held in `files::Place::of`, and a document's HTML is made with nothing a person wrote run. Both are to be tried on purpose |
+| The window | a content security policy as a second fence, in place of `null`; whether the whole page needs Tauri's functions |
+| `serve` | this machine only, and a `Host` that is not this machine is refused. To add: a test that a `POST` from a page of another site is refused |
+| `ask` | it runs a program found on the path, or named in the environment |
+| The commands that reach the machine | `open`, `survey`, `new-project`, `reveal`: what each can be made to touch |
+
+Then on GitHub: reports of a vulnerability taken in private, secret scanning with pushes checked, and alerts on
+dependencies. All three come with a public repository.
+
+### P6. For a stranger
+
+- **The README, written again**: what the bench is in three sentences, a picture of it, how to install it, the
+  first five minutes on Corner Clinic, then how to build it. What it says of the design moves below that.
+- `CONTRIBUTING.md`: how to build and check; the rules a change is held to, from CLAUDE.md (a feature is a
+  command, a test and a guide topic; the page holds no rules; how the code is written); signing off.
+- `SECURITY.md`, from P5. A code of conduct, as PHASe has. An owners file. Forms for a fault and for a request.
+- The guide's *Installing* topic, for a program that is signed.
+- `CHANGELOG.md` stays as it is: it is already written for a reader.
+
+### P7. Releases
+
+- **A tag makes a release.** `vX.Y.Z` pushed: the tag is checked against the version, as Gulliver's is; the
+  program is packaged on the three systems; the release holds what each made, with a checksum for each.
+- **Signed**, if P1 says so: macOS with a Developer ID and Apple's notarisation; Windows with a certificate or a
+  signing service. Their secrets are the repository's, given to the release workflow alone. Linux's packages are
+  not signed, and their checksums are given.
+- **The image**, made public and pushed with the same version, so that a codespace on any repository can use it
+  (HOSTING.md §5).
+- **Not at first: the program updating itself.** Tauri's updater signs with a key of its own, and if that key
+  is lost nobody who has the program can be sent another. The program says its version, and the guide says where
+  the next is.
+- Later, and only if asked for: Homebrew, winget, a package repository for Linux.
+
+### P8. The day
+
+In this order, on one day:
+
+1. The scanner once more, on what is about to be public.
+2. The repository's description, its topics and its address for the guide.
+3. **Public.** Then at once: branch protection, private reports, secret scanning, alerts.
+4. The image's package made public.
+5. The first public release, from a tag.
+6. Issues open; who answers them, and how soon, said in the README as Gulliver says it.
+
+**What cannot be undone after step 3**: the history, with every address and every word in it; and the licence
+on what was published under it.
+
+## 5. The order, and what each waits on
+
+```
+P1 decisions ─▶ P2 licence ─▶ P3 stands alone ─▶ P4 what is in it ─▶ P5 checks, safety ─▶ P6 for a stranger ─┐
+      │                                                                                                    ▼
+      └─▶ signing asked for (days to be granted) ───────────────────────────▶ P7 releases ───────────▶ P8 the day
+```
+
+- **P2 to P4 are small**: files, settings, one script and one new command.
+- **P5 and P6 are the work**: a workflow that passes on three systems, the look at safety, and a README a
+  stranger can follow.
+- **P7 waits on other people**: Apple and a certificate issuer. It is asked for at P1 so that it is ready by P8.
+- **P3 is worth doing even if nothing is published.** It ends the bench failing to build when Gulliver's
+  checkout is mid-change.
+
+## 6. What publishing changes for hosting
+
+- **A public image** is what lets a codespace on someone else's repository run the bench (SERVING.md §14, "What
+  has to be public"). Until then only this repository's codespaces can.
+- **ELK's notice is owed for that image today**, since the image is the built program handed on. It is private,
+  so it has been handed to nobody yet.
+- Every host in HOSTING.md fetches the same image; none needs the source public.
+
+## 7. Not known
+
+- Whether the reading of EPL-2.0 in §3 holds for a port of ELK and a program that links it. To be confirmed
+  before P2 is done.
+- Whether "Gulliver Bench" is free to use as a name.
+- Whether the two earlier repositories the documents name are public, and whether they should be.
+- What a scanner made for the purpose finds in the history.
+- Whether the check passes on Windows and on Linux. It has only been run on a Mac; the package workflow builds
+  on all three and runs no tests.
+- What Apple's and a Windows issuer's terms ask of a program with one author.
