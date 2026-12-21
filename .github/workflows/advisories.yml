@@ -1,13 +1,12 @@
 # Checks what the program is built from against the advisories known for it (deny.toml, [advisories]).
 #
-# Run by hand: Actions, "Advisories", "Run workflow". The weekly run is left out while the repository is private,
-# since it would spend the owner's minutes each week: take the comment marks off `schedule` when it is public
-# (docs/PUBLISHING.md, P8).
+# Runs each Monday morning, and by hand: Actions, "Advisories", "Run workflow". The repository is public, so the
+# weekly run spends none of the owner's minutes (docs/PUBLISHING.md, P8).
 name: Advisories
 
 on:
-  # schedule:
-  #   - cron: "23 6 * * 1"
+  schedule:
+    - cron: "23 6 * * 1"
   workflow_dispatch:
 
 permissions:

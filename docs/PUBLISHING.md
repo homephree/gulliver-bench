@@ -352,6 +352,24 @@ In this order, on one day:
 **What cannot be undone after step 3**: the history, with every address and every word in it; and the licence
 on what was published under it.
 
+**Begun on 21 December 2026, at 0.19.0, on the owner's word; not finished.** The owner chose: the whole history;
+the workflows first run once public; the first release a draft only, since the program is not signed.
+
+- Step 1: gitleaks over all 77 commits found nothing.
+- Step 2: the description was already there; eight topics were added. No address for the guide: there is none.
+- Step 3: **the repository is public**, with its whole history. Then: reports taken in private, alerts and
+  GitHub's proposed fixes, secret scanning with its check on pushes, and two rule sets. `main` cannot be deleted
+  or have its history rewritten; a `v*` tag cannot be deleted, moved or rewritten. A pull request is **not**
+  required for `main`, since this work is made by pushes to it: that is the owner's to tighten.
+- The weekly check of advisories is switched on.
+- **Not done:** no workflow has yet been run by hand, so the build on the three systems, the packages and the
+  release are still unproven; the first push after going public runs *Check* for the first time. Step 4, the
+  image: it is still 0.16.2's and private, so a codespace on this repository fails until the image workflow is
+  run and the package is made public (the owner's, in the package's settings). Step 5, the draft release.
+  Step 6: issues are open, but the README does not yet say who answers them or how soon, which is the owner's
+  to promise. The eleven pull requests from Dependabot are untouched. The guide's *Installing* topic does not
+  yet say where the next version is.
+
 ## 5. The order, and what each waits on
 
 ```
