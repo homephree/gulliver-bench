@@ -3,8 +3,8 @@
 # a checksum for each, and that version's part of the change log. It is a **draft**: the owner looks at it and
 # publishes it.
 #
-# While the repository is private the jobs are skipped, so that pushing a tag spends none of the owner's minutes.
-# To make a release then, run it by hand on the tag: Actions, "Release", "Run workflow", and choose the tag.
+# Were the repository private again the jobs would be skipped, so that pushing a tag spent none of the owner's
+# minutes. To make a release then, run it by hand on the tag: Actions, "Release", "Run workflow", and choose it.
 #
 # Nothing is signed: whether to pay for that is the owner's to decide, and the secrets it needs would be given to
 # this workflow alone. Only the last job may write, and it writes the release and nothing else.

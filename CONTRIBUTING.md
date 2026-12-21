@@ -14,7 +14,10 @@ tools/check.sh
 
 It checks the licences, builds the page and the program with warnings as errors, runs clippy, the documentation
 and every test, and has Gulliver check the two examples. The README lists the same steps for a system with no
-shell. A pull request needs all of it to pass.
+shell. A pull request needs all of it to pass. GitHub runs the same on each pull request, and builds the program
+on macOS and Windows as well.
+
+Nothing goes into `main` but by a pull request that the maintainer has approved.
 
 Format first: `cargo fmt --all`, and `npm run format` in `web/`.
 

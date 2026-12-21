@@ -226,7 +226,7 @@ changes.
 - [docs/QUERY-VIEWS.md](docs/QUERY-VIEWS.md): views made by asking.
 - [docs/SERVING.md](docs/SERVING.md) and [docs/HOSTING.md](docs/HOSTING.md): the bench in a browser. A codespace
   for each person is built; the options on GitHub, AWS, Google Cloud and Azure are designed, and not built.
-- [docs/PUBLISHING.md](docs/PUBLISHING.md): the plan to make this repository public, and how far it has got.
+- [docs/PUBLISHING.md](docs/PUBLISHING.md): how this repository was made public, and what is left.
 - [CLAUDE.md](CLAUDE.md): the notes an agent working on the code reads first.
 
 The guide is in the program, behind **?**. Its topics are the files in `crates/bench-core/guide/`.

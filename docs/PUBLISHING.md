@@ -1,8 +1,8 @@
 # Making the repository publishable
 
-**Status: a plan, not begun (2026-12-20).** The owner asked, with the hosting design
-([HOSTING.md](HOSTING.md)), for "a plan to make this desktop bench a publishable repo". Nothing here is started
-until the owner says, and the first step is the owner's decisions (§3).
+**Status: done (2026-12-21). The repository is public, and 0.19.1 is its first release.** What is left is at the
+foot of P8 (§4). The owner asked, with the hosting design ([HOSTING.md](HOSTING.md)), for "a plan to make this
+desktop bench a publishable repo" on 2026-12-20; each step below says what was planned and then what was built.
 
 ## 1. What publishable means
 
@@ -352,15 +352,22 @@ In this order, on one day:
 **What cannot be undone after step 3**: the history, with every address and every word in it; and the licence
 on what was published under it.
 
-**Begun on 21 December 2026, at 0.19.0, on the owner's word; not finished.** The owner chose: the whole history;
-the workflows first run once public; the first release a draft only, since the program is not signed.
+**Done on 21 December 2026, at 0.19.0 and then 0.19.1, on the owner's word, but for what is listed last.** The
+owner chose: the whole history; the workflows first run once public; the first release drafted and looked at
+before it was published, since the program is not signed.
 
 - Step 1: gitleaks over all 77 commits found nothing.
 - Step 2: the description was already there; eight topics were added. No address for the guide: there is none.
 - Step 3: **the repository is public**, with its whole history. Then: reports taken in private, alerts and
-  GitHub's proposed fixes, secret scanning with its check on pushes, and two rule sets. `main` cannot be deleted
-  or have its history rewritten; a `v*` tag cannot be deleted, moved or rewritten. A pull request is **not**
-  required for `main`, since this work is made by pushes to it: that is the owner's to tighten.
+  GitHub's proposed fixes, secret scanning with its check on pushes, and three rule sets. `main` cannot be
+  deleted or have its history rewritten, by anyone; a `v*` tag cannot be deleted, moved or rewritten. A change
+  to `main` needs a pull request approved by an owner of the code, except from the repository's own
+  administrator, whose pushes this work is made by. A pull request is not held until *Check* passes: its result
+  is shown, and the owner decides. Not tried with a push from anyone else, since there is nobody else yet.
+- Who can change it: the owner alone. Anyone may fork it and open a pull request. Someone invited as a
+  collaborator may write to it, all of it, since a person's account has no finer roles than that; they are
+  held to the pull request. Claude is listed by GitHub as a contributor because each commit names it as a
+  co-author. That is a credit and gives no access; the owner has said to leave it.
 - The weekly check of advisories is switched on.
 - *Check* ran for the first time on the push after going public. Windows built. Linux failed on one test, which
   asked for a checkout of PHASe beside the repository; it now takes PHASe from the fetched library.
@@ -370,10 +377,12 @@ the workflows first run once public; the first release a draft only, since the p
   tag was made before the release workflow was.
 - At 0.19.1 *Check* passed on all three systems, and *Release* drafted the first release: a `.dmg`, an
   installer for Windows, a `.deb` and an `.rpm`, the licences and `SHA256SUMS`. Dependabot closed its eleven
-  proposals itself. Step 5 is done but for the owner publishing the draft. None of the packages has been
-  installed and opened by anyone.
-- **Not done:** the image's package made public, which is the owner's, in the package's settings. Step 6: issues
-  are open, but the README does not yet say who answers them or how soon, which is the owner's to promise.
+  proposals itself. None of the packages has been installed and opened by anyone.
+- Step 5: the owner had the draft published. **0.19.1 is the first public release.**
+- No codespace was left to take down. The image is kept, since a codespace is made from it.
+- **Not done:** the image's package made public, which is the owner's, in the package's settings; and the image
+  is 0.19.0's, not 0.19.1's. Step 6: issues are open, but the README does not yet say who answers them or how
+  soon, which is the owner's to promise. Nothing is signed.
 
 ## 5. The order, and what each waits on
 
