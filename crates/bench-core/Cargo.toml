@@ -18,13 +18,13 @@ bench-view = { path = "../bench-view" }
 gulliver = { git = "https://github.com/homephree/gulliver", tag = "v0.17.3" }
 serde.workspace = true
 serde_json.workspace = true
-serde-saphyr = "1.1.0"
+serde-saphyr = "3"
 jiff = "1"
-walkdir = "2"
+walkdir = "3"
 which = "8"
 wait-timeout = "0.2"
 tempfile = "3"
-opener = { version = "0.8", features = ["reveal"] }
+opener = { version = "0.9", features = ["reveal"] }
 ts-rs = "12"
 thiserror.workspace = true
 strum = { version = "0.28", features = ["derive"] }

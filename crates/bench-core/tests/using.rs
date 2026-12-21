@@ -253,6 +253,23 @@ fn a_failure_of_the_check_names_the_thing_it_is_about() {
     assert_eq!(changes["failures"][0]["things"][0]["name"], "con-lease");
 }
 
+/// Copies PHASe's schemas, as Corner Clinic's library has them fetched, into an empty folder: a
+/// library that is beside a new project and not in it.
+fn phase_beside(name: &str) -> PathBuf {
+    let folder = scratch(name);
+    std::fs::create_dir_all(&folder).unwrap();
+    let demo = Bench::open(&demo()).unwrap();
+    let library = call(&demo, Command::Library, Value::Null);
+    let schemas = entry(&library["ids"], "id", "phase")["files"].clone();
+    for file in schemas.as_array().unwrap() {
+        let named = file.as_str().unwrap();
+        let read = call(&demo, Command::ReadFile, json!({ "file": named }));
+        let name = Path::new(named).file_name().unwrap();
+        std::fs::write(folder.join(name), read["text"].as_str().unwrap()).unwrap();
+    }
+    folder
+}
+
 #[test]
 fn with_no_project_open_a_folder_is_looked_at_and_made_a_project() {
     let folder = scratch("new");
@@ -285,7 +302,8 @@ fn with_no_project_open_a_folder_is_looked_at_and_made_a_project() {
     );
 
     // Making it writes two files and changes none; the new project is then the open one.
-    let phase = "../../../phase/schemas/core/*.schema.yaml";
+    phase_beside("new-phase");
+    let phase = "../b2a-new-phase/*.schema.yaml";
     let made = call(
         &bench,
         Command::NewProject,

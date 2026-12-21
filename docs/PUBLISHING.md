@@ -362,13 +362,14 @@ the workflows first run once public; the first release a draft only, since the p
   or have its history rewritten; a `v*` tag cannot be deleted, moved or rewritten. A pull request is **not**
   required for `main`, since this work is made by pushes to it: that is the owner's to tighten.
 - The weekly check of advisories is switched on.
-- **Not done:** no workflow has yet been run by hand, so the build on the three systems, the packages and the
-  release are still unproven; the first push after going public runs *Check* for the first time. Step 4, the
-  image: it is still 0.16.2's and private, so a codespace on this repository fails until the image workflow is
-  run and the package is made public (the owner's, in the package's settings). Step 5, the draft release.
-  Step 6: issues are open, but the README does not yet say who answers them or how soon, which is the owner's
-  to promise. The eleven pull requests from Dependabot are untouched. The guide's *Installing* topic does not
-  yet say where the next version is.
+- *Check* ran for the first time on the push after going public. Windows built. Linux failed on one test, which
+  asked for a checkout of PHASe beside the repository; it now takes PHASe from the fetched library.
+- Step 4, in part: the image workflow was run and made the image at 0.19.0.
+- 0.19.1: Dependabot's eleven proposals were made by hand in one change and checked here; the guide's
+  *Installing the program* says where each version is. Its tag starts *Release*: `v0.19.0` could not, since that
+  tag was made before the release workflow was.
+- **Not done:** the image's package made public, which is the owner's, in the package's settings. Step 6: issues
+  are open, but the README does not yet say who answers them or how soon, which is the owner's to promise.
 
 ## 5. The order, and what each waits on
 

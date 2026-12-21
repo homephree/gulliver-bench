@@ -3,6 +3,19 @@
 The bench is versioned by [Semantic Versioning](https://semver.org). What counts as its public face, and when each
 number moves, is in CLAUDE.md under "Versions". Newest first.
 
+## 0.19.1 (2026-12-21)
+
+The repository is public (docs/PUBLISHING.md, P8).
+
+- Changed: the guide's *Installing the program* says where each version is, and how to tell that there is a newer
+  one.
+- Changed: the check of advisories runs each week.
+- Changed: what the bench is built from is brought up to date: `walkdir` 3, `serde-saphyr` 3 and `opener` 0.9;
+  Vite 8, TypeScript 7 and the React plugin 6 for the page; the workflows' actions at their newest. Nothing the
+  bench answers has changed. The two advisories in `quick-xml` that were set aside at 0.19.0 are gone with it.
+- Fixed: a test asked for a checkout of PHASe beside the repository, which nobody else has. It takes PHASe from
+  the fetched library.
+
 ## 0.19.0 (2026-12-20)
 
 Checked by itself, and looked at for safety (docs/PUBLISHING.md, P5).

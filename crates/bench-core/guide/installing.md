@@ -9,6 +9,11 @@ Gulliver Bench is **one program**. Its window, its command line, the tools it gi
 a browser are all in it, and so is Gulliver, which reads the files. Nothing else is installed with it, and it asks
 nothing of the network.
 
+## Where it is
+
+Each version is a release on the program's repository: <https://github.com/homephree/gulliver-bench/releases>.
+A release holds what the table below names, the licences, and `SHA256SUMS`, a checksum for each file.
+
 ## What you are given
 
 | system | what you are given | to install it |
@@ -54,7 +59,8 @@ closing it closes the program.
 
 ## A newer version
 
-Install it over the one you have. What the program remembers on this computer, which project was open last and how
+`gulliver-bench --version` says which version you have, and the releases page says which is the newest. The
+program does not look for one itself. Install the newer one over the one you have. What the program remembers on this computer, which project was open last and how
 you left the page, is kept.
 
 ## From its source
