@@ -368,6 +368,10 @@ the workflows first run once public; the first release a draft only, since the p
 - 0.19.1: Dependabot's eleven proposals were made by hand in one change and checked here; the guide's
   *Installing the program* says where each version is. Its tag starts *Release*: `v0.19.0` could not, since that
   tag was made before the release workflow was.
+- At 0.19.1 *Check* passed on all three systems, and *Release* drafted the first release: a `.dmg`, an
+  installer for Windows, a `.deb` and an `.rpm`, the licences and `SHA256SUMS`. Dependabot closed its eleven
+  proposals itself. Step 5 is done but for the owner publishing the draft. None of the packages has been
+  installed and opened by anyone.
 - **Not done:** the image's package made public, which is the owner's, in the package's settings. Step 6: issues
   are open, but the README does not yet say who answers them or how soon, which is the owner's to promise.
 
