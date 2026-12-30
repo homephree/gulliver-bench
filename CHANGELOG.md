@@ -3,6 +3,14 @@
 The bench is versioned by [Semantic Versioning](https://semver.org). What counts as its public face, and when each
 number moves, is in CLAUDE.md under "Versions". Newest first.
 
+## 0.19.2 (2026-12-30)
+
+- Fixed: on Linux the bench was built from `zbus` 5.19.0, which a single message with an unknown header field
+  could cut off from D-Bus ([RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724)). The bench
+  uses it for one thing, showing a file in the file manager (`reveal`). It is built from 5.19.2 now. On macOS and
+  Windows the bench never had it.
+- Changed: `field-offset` 0.3.8, since 0.3.7 was withdrawn. Nothing the bench answers has changed.
+
 ## 0.19.1 (2026-12-21)
 
 The repository is public (docs/PUBLISHING.md, P8).
