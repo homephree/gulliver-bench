@@ -383,6 +383,12 @@ before it was published, since the program is not signed.
 - **Not done:** the image's package made public, which is the owner's, in the package's settings; and the image
   is 0.19.0's, not 0.19.1's. Step 6: issues are open, but the README does not yet say who answers them or how
   soon, which is the owner's to promise. Nothing is signed.
+- **31 December 2026, on the owner's word: Dependabot's small updates merge themselves.** The approval `main`
+  asks for need no longer come from an owner of the code: any approval counts, and only the owner can give one
+  today. GitHub's workflows may approve a pull request. `.github/workflows/dependabot-merge.yml` waits for
+  *Check* on Dependabot's minor-and-patch groups (Rust, the page), and approves and merges by rebase only if
+  every job passed on the commit the pull request points at. Updates to the actions, and any update proposed
+  alone, still wait for the owner. Gulliver does the same with its own workflow.
 
 ## 5. The order, and what each waits on
 

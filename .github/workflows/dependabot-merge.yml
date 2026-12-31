@@ -1,0 +1,56 @@
+# Dependabot's weekly groups of minor and patch updates (Rust, the page) merge themselves once Check passes.
+#
+# A pull request is not held until Check passes (docs/PUBLISHING.md), so this waits for Check itself: it runs
+# when a Check run on a pull request finishes, and merges only if every job in that run passed and the pull
+# request still points at the commit the run tested. It approves the pull request, which is the one approval
+# `main` asks for, and merges by rebase. Only Dependabot's own branches named minor-and-patch are touched:
+# updates to the actions, and any update Dependabot proposes alone (a major one), wait for the owner.
+#
+# It runs from main, checks out nothing and uses no secret. A merge made this way does not start Check on main
+# again: the commit merged is the one Check passed on.
+name: Dependabot merge
+
+on:
+  workflow_run:
+    workflows: [Check]
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: write
+  pull-requests: write
+
+jobs:
+  merge:
+    name: Merge Dependabot's small updates
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      startsWith(github.event.workflow_run.head_branch, 'dependabot/') &&
+      contains(github.event.workflow_run.head_branch, '/minor-and-patch-')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Approve and merge, if every job passed on the commit the pull request points at
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ github.event.workflow_run.id }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          jobs=$(gh api "repos/$GH_REPO/actions/runs/$RUN/jobs" --jq '.jobs | length')
+          failed=$(gh api "repos/$GH_REPO/actions/runs/$RUN/jobs" --jq '[.jobs[] | select(.conclusion != "success")] | length')
+          if [ "$jobs" -eq 0 ] || [ "$failed" -ne 0 ]; then
+            echo "Not every job in Check passed ($failed of $jobs did not); leaving it for the owner."
+            exit 0
+          fi
+          pr=$(gh pr list --head "$BRANCH" --state open --author app/dependabot --json number,headRefOid,isDraft \
+            --jq ".[] | select(.headRefOid == \"$SHA\" and (.isDraft | not)) | .number")
+          if [ -z "$pr" ]; then
+            echo "No open pull request from Dependabot points at $SHA; nothing to merge."
+            exit 0
+          fi
+          gh pr review "$pr" --approve --body "Dependabot's minor and patch group: Check passed on $SHA."
+          gh pr merge "$pr" --rebase --match-head-commit "$SHA"
